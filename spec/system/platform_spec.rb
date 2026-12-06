@@ -142,14 +142,19 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::Memory.total_bytes).to eq(platform_total_memory)
   end
 
-  # What is available moves as the kernel hands out pages, so the two readings are a moment apart: measured over
-  # twenty pairs on a busy 48 GiB Linux host they differed by at most 0.75 MiB, and this allowance is ten times that.
+  # What is available moves as the host hands out pages, so the two readings are a moment apart. On a Linux host both
+  # read the same file within milliseconds: over twenty pairs on a busy 48 GiB host they differed by at most 0.75 MiB,
+  # and this allowance is ten times that. On a Windows runner a PowerShell start of about a second sits between them,
+  # which moved the figure by 18 MiB of 16 GB on one run, a tenth of a per cent, so the allowance there is half a per
+  # cent of the installed total rather than a fixed number of bytes.
   it 'reports the available memory the platform reports, to within what moved between the two readings' do
     platform = platform_available_memory
 
     skip 'macOS states no available figure' if platform.nil?
 
-    expect((System::Memory.available_bytes - platform).abs).to be <= 8 * 1024 * 1024
+    allowance = System::OS.windows? ? System::Memory.total_bytes / 200 : 8 * 1024 * 1024
+
+    expect((System::Memory.available_bytes - platform).abs).to be <= allowance
   end
 
   # Both readings come from the same clock a fraction of a second apart, each truncated to a whole second.
