@@ -26,4 +26,8 @@ end
 require 'system/ruby'
 require 'system/os'
 require 'system/cpu'
+require 'system/environment'
+require 'system/dimensions'
+require 'system/display'
+require 'system/shell'
 require 'system/backwards_compatibility'
