@@ -9,6 +9,30 @@ the library has to name a version with an entry here.
 The first supported release since 0.1.3, which came out in 2012. It keeps every 0.1.3 call working, with the
 exceptions below written out, and adds the modules the 0.1.3 README promised but never implemented.
 
+### Answers that changed
+
+Every answer a 0.1.3 caller holds differently, each with what to change. A call that still answers what it answered is
+not here.
+
+- **`System::OS.name` on `dragonfly`**: `:unknown` in 0.1.3, `:bsd` now, which is the name every BSD answers. A `case`
+  that reached its `:unknown` branch now reaches `:bsd`; ask `System::OS.dragonfly?` for the flavour.
+- **`System::OS.name` on `sunos`**: `:unknown` in 0.1.3, `:solaris` now, the family a SunOS host belongs to.
+- **`System::OS.name` on `aix`**: `:unknown` in 0.1.3, `:aix` now. AIX, IRIX and HP-UX answer names outside the seven
+  constants, so a `case` over those constants needs a branch for one, or a fallback that answers it.
+- **`System::OS.name` on `irix`**: `:unknown` in 0.1.3, `:irix` now.
+- **`System::OS.name` on `hpux`**: `:unknown` in 0.1.3, `:hpux` now.
+- **`System::OS.name` on `mingw`**: `:unknown` in 0.1.3, `:windows` now. Ruby names its own Windows build `mingw32` or
+  `x64-mingw-ucrt`, and neither holds the `win` 0.1.3 looked for, so it named every such host unknown.
+- **`System::Ruby.name` on `windows`**: `nil` in 0.1.3, `:mri` now. 0.1.3's answer for MRI excluded Windows, so it
+  named no interpreter at all on the one platform it was most needed.
+- **`System::Ruby.name` on `truffleruby`**: `:mri` in 0.1.3, `:truffleruby` now, which is the name the interpreter
+  reports for itself. A caller that treated `:mri` as "not a JVM" should compare `System::Ruby.name` with the name it
+  means.
+- **`System::Ruby.language` on `truffleruby`**: `:c` in 0.1.3, `nil` now: the interpreter reports a language that is
+  not one of the ones `System::Ruby::LANGUAGES` lists, and a fact the gem cannot name is answered as unknown.
+- **`System::Ruby.ruby?` on `truffleruby`**: `true` in 0.1.3, `false` now, for the same reason. Ask
+  `System::Ruby.name` when what you mean is "which interpreter", and `System::Ruby.jruby?` when you mean the JVM.
+
 ### Changed, and what to change in your code
 
 - **Ruby 3.1 or later.** 0.1.3 declared no floor and ran on 1.8. Nothing to do on a supported Ruby; RubyGems keeps
@@ -16,16 +40,21 @@ exceptions below written out, and adds the modules the 0.1.3 README promised but
 - **No runtime dependencies.** 0.1.3 required the `version` gem for `System::VERSION`; that constant is now written in
   `lib/system/version.rb`. Nothing to do, and `version` can leave a lockfile that carried it only for this gem.
 - **`System::CPU.count` raises `System::CPU::UnknownCount` where 0.1.3 returned `1`.** The gem answers a platform fact
-  it can establish or says it cannot; a guessed `1` was wrong on every host with more than one CPU. It still counts
-  the CPUs installed, as 0.1.3 did, and answers from memory after the first call. Rescue the error if you need a
-  fallback, or call `System::CPU.usable` for the count this process may use.
-- **`System::OS.unix?` answers `false` on Windows**, where 0.1.3 answered `nil`. A predicate returning `nil` makes
-  `if` and `unless` disagree about what it means. 0.1.3's documented comparisons are unchanged: the seven names are
-  still Symbols, `System::OS.name == System::OS::OSX` still holds, and a `case` over the constants still matches.
+  it can establish or says it cannot; a guessed `1` was wrong on every host with more than one CPU. It answers from
+  memory after the first call. Rescue the error if you need a fallback, or call `System::CPU.usable` for the count this
+  process may use.
+- **`System::CPU.count` reads the CPUs installed, from another source where 0.1.3 read something else.** On a JVM 0.1.3
+  answered `Runtime.availableProcessors`, which is what the process may use rather than what is installed; that number
+  is now `System::CPU.usable`. On Windows it asked `Win32_ComputerSystem` for its `NumberOfProcessors`, which counts the
+  sockets, and the count now comes from `NUMBER_OF_PROCESSORS`, which counts the CPUs and their cores. On a host where
+  `availableProcessors` was the answer you wanted, ask `System::CPU.usable`.
+- **The 0.1.0 calls warn once per process.** `System.os`, `System.operating_system`, `System.java?` and
+  `System.jruby?` answer what they answered and say, once, which call replaces them, under `-W:deprecated` or
+  `Warning[:deprecated]`. Silence them by calling `System::OS.name`, `System::Ruby.java?` and `System::Ruby.jruby?`. A
+  test suite that treats a warning as a failure sees one wherever the old call is made, once.
 - **`System::OS.flavour` is where a family's specific system is named.** `System::OS.name` folds a family to 0.1.3's
   name (`:bsd` on FreeBSD, OpenBSD and NetBSD, `:windows` on Cygwin), so `os.name` and the predicates keep their
-  0.1.3 answers; `System::OS.flavour` answers `:freebsd`, `:openbsd`, `:netbsd`, `:cygwin`. A MinGW host that 0.1.3
-  called `:unknown` is now `:windows`.
+  0.1.3 answers; `System::OS.flavour` answers `:freebsd`, `:openbsd`, `:netbsd`, `:cygwin`.
 
 ### Added
 
@@ -42,9 +71,12 @@ exceptions below written out, and adds the modules the 0.1.3 README promised but
 - `System::Ruby.engine_version` and `engine_version?` as first-class methods, and `System::Ruby.engine`, `version`,
   `patchlevel`, `platform`, `revision`, `release_date`, `copyright`, `description` with `?` forms beside each.
 - One predicate for each system the gem names: `linux?`, `windows?`, `solaris?`, `osx?`, `darwin?`, `bsd?`,
-  `freebsd?`, `openbsd?`, `netbsd?`, `dragonfly?`, `cygwin?`, `aix?`, `irix?`, `hpux?`, `unix?` and `unknown?`.
+  `freebsd?`, `openbsd?`, `netbsd?`, `dragonfly?`, `cygwin?`, `aix?`, `irix?`, `hpux?`, `unix?` and `unknown?`. All but
+  the six 0.1.3 had are new, so a caller whose `System::OS.unix?` raised `NoMethodError` has an answer now.
 - `System::OS.detect`, which names the operating system a given platform string describes, and `System::OS.list`, the
   types the gem knows. Both are what the suite drives the detection ladder with.
+- `System::Helpers::Child::TimedOut`, raised when a tool a module runs overruns the deadline it was given, naming the
+  tool, rather than a call waiting on a wedged `df` or management repository for as long as that host takes to answer.
 
 ### Fixed
 
@@ -59,8 +91,8 @@ exceptions below written out, and adds the modules the 0.1.3 README promised but
 
 The last release before 1.0.0, and the one on RubyGems for fourteen years.
 
-- `System::OS.name` and the seven names as Symbols, with `linux?`, `windows?`, `solaris?`, `bsd?`, `osx?`, `darwin?`
-  and `unix?`.
+- `System::OS.name` and the seven names as Symbols, with `linux?`, `windows?`, `solaris?`, `bsd?`, `osx?` and
+  `darwin?`.
 - `System::CPU.count`.
 - `System::Ruby`: `name`, `language`, `engine_version`, `engine_version?`, `java?`, `ruby?`, `jruby?`.
 - The 0.1.0 calls, deprecated: `System.os`, `System.operating_system`, `System.java?`, `System.jruby?`, and
