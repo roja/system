@@ -56,6 +56,23 @@ RSpec.describe System::Ruby do
     end
   end
 
+  # The interpreter reports the version of the engine it runs, which is not the Ruby language version on JRuby.
+  describe '.engine_version' do
+    it 'reports the version the interpreter was built as' do
+      stub_const('RUBY_ENGINE_VERSION', '3.4.13')
+
+      expect(described_class.engine_version).to eq('3.4.13')
+      expect(described_class.engine_version?).to be(true)
+    end
+
+    it 'answers nil on an interpreter that does not report one' do
+      hide_const('RUBY_ENGINE_VERSION')
+
+      expect(described_class.engine_version).to be_nil
+      expect(described_class.engine_version?).to be(false)
+    end
+  end
+
   describe '#name' do
     subject { described_class.name }
 
@@ -66,10 +83,17 @@ RSpec.describe System::Ruby do
     end
 
     context 'when RUBY_ENGINE is not nil' do
+      # RUBY_ENGINE says "ruby" on MRI, and 0.1.3 published the interpreter's own name for it.
       context "and it is 'ruby'" do
         before { stub_const('RUBY_ENGINE', 'ruby') }
 
-        it { is_expected.to eq(:ruby) }
+        it { is_expected.to eq(:mri) }
+      end
+
+      context "and it is 'truffleruby'" do
+        before { stub_const('RUBY_ENGINE', 'truffleruby') }
+
+        it { is_expected.to eq(:truffleruby) }
       end
 
       context "and it is 'mruby'" do

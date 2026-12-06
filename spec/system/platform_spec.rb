@@ -6,8 +6,8 @@ require 'time'
 # The fixture examples pin what each path parses, on every runner. This one asks the platform's own tool for the same
 # answers, so a parser that drifts from the platform it describes is caught on that platform itself.
 RSpec.describe 'the platform the suite runs on' do
-  # The processors installed, which is the number /proc/cpuinfo and `Etc.nprocessors` both report. `nproc` without
-  # `--all` answers the affinity mask the process was started with instead.
+  # The processors installed, which is the number /proc/cpuinfo reports. `nproc` without `--all` answers the affinity
+  # mask the process was started with instead.
   def linux_count
     tool('nproc', '--all')
   end
@@ -27,6 +27,18 @@ RSpec.describe 'the platform the suite runs on' do
   def platform_count
     if System::OS.linux?
       linux_count
+    elsif System::OS.unix?
+      unix_count
+    else
+      windows_count
+    end
+  end
+
+  # The processors this process may use, which every UNIX states with the affinity-aware tool and Windows states as
+  # the logical processors of the group the process runs in.
+  def platform_usable_count
+    if System::OS.linux?
+      tool('nproc')
     elsif System::OS.unix?
       unix_count
     else
@@ -131,6 +143,10 @@ RSpec.describe 'the platform the suite runs on' do
 
   it 'reports the CPU count the platform reports' do
     expect(System::CPU.count).to eq(Integer(platform_count[/\d+/]))
+  end
+
+  it 'reports the usable CPU count the platform reports' do
+    expect(System::CPU.usable).to eq(Integer(platform_usable_count[/\d+/]))
   end
 
   it 'reports the operating system the platform reports' do

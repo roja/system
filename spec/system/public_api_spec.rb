@@ -14,16 +14,17 @@ RSpec.describe 'the public API' do
   def api
     {
       System => %i[java? jruby? operating_system os],
-      System::OS => %i[aix? bsd? current cygwin? darwin? freebsd? hpux? irix? linux? list name netbsd? openbsd?
-                       osx? solaris? to_sym unix? unknown? windows?],
-      System::CPU => %i[adapter adapter= count],
+      System::OS => %i[aix? bsd? current cygwin? darwin? detect dragonfly? flavour freebsd? hpux? irix? linux? list
+                       name netbsd? openbsd? osx? solaris? unix? unknown? windows?],
+      System::OS::Types => %i[== === flavour list os_name to_sym],
+      System::CPU => %i[adapter adapter= count usable],
       System::Memory => %i[adapter adapter= available_bytes total_bytes],
       System::Uptime => %i[adapter adapter= seconds],
       System::LoadAverage => %i[adapter adapter= fifteen_minutes five_minutes one_minute],
       System::Filesystem => %i[adapter adapter= mounts],
-      System::Ruby => %i[copyright copyright? description description? engine engine? java? jruby? language name
-                         patchlevel patchlevel? platform platform? release_date release_date? revision revision?
-                         ruby? version version?],
+      System::Ruby => %i[copyright copyright? description description? engine engine? engine_version engine_version?
+                         java? jruby? language name patchlevel patchlevel? platform platform? release_date
+                         release_date? revision revision? ruby? version version?],
       System::Environment => %i[executable_exists? exist? path path?],
       System::Env => %i[executable_exists? exist? path path?]
     }
