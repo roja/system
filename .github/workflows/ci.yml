@@ -130,10 +130,10 @@ jobs:
           # than named.
           prepare: pkg install -y ruby
           run: |
-            ruby=$(command -v ruby || ls /usr/local/bin/ruby[0-9]* | head -1)
+            ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect'
-            gem install rspec --no-document
-            $ruby -S rspec spec
+            /usr/local/bin/gem install rspec --no-document
+            $ruby /usr/local/bin/rspec spec
 
   dependents:
     name: The three gems that depend on this one
