@@ -46,6 +46,7 @@ class System
       #
       # @return [Integer] Count of CPU cores.
       # @raise [UnknownCount] when no path on this host can answer.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 0.1.1
       def count
         @count ||= probe
@@ -54,8 +55,12 @@ class System
       # The number of CPUs this process may use, which is fewer than {count} where the process is pinned to a subset.
       # It is read on every call rather than kept, because a running process can be moved between CPUs.
       #
+      # This is the set of CPUs the process may run on, so a cgroup CPU quota, which limits time rather than a set,
+      # does not change it: `--cpus=1` beside `--cpuset-cpus=0-1` still answers 2.
+      #
       # @return [Integer]
       # @raise [UnknownCount] when neither this process's own limit nor {count} can answer.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def usable
         positive(adapter.nprocessors) || count

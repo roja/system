@@ -28,6 +28,7 @@ class System
       # The load average over the last minute.
       #
       # @return [Float, nil] nil on a host that keeps no load average.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def one_minute
         average(0)
@@ -36,6 +37,7 @@ class System
       # The load average over the last five minutes.
       #
       # @return [Float, nil] nil on a host that keeps no load average.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def five_minutes
         average(1)
@@ -44,6 +46,7 @@ class System
       # The load average over the last fifteen minutes.
       #
       # @return [Float, nil] nil on a host that keeps no load average.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def fifteen_minutes
         average(2)

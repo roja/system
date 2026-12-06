@@ -3,15 +3,15 @@
 
 # System
 
-System answers what the host is: its operating system, its CPU count, its memory, the machines it can run on, how long
+System answers what the host is: its operating system, CPU count, memory, the machines it can run on, how long
 it has been up, how loaded it is, what is mounted and what is in the environment. Every answer comes from the source the
 platform itself keeps, so there is nothing to compile and nothing else to install.
 
 It was first written in 2010 by Roja Buck and Ryan Scott Lewis, as the pure Ruby answer to a question their other gems
 each asked in their own way: is this Windows, which UNIX, and how many CPUs may this process use. Its last release,
 0.1.3, came in 2012, and the README then promised modules for memory, uptime, load average and mounts the code never
-carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, with the changes
-in `CHANGELOG.md` written out, and it builds the modules that README promised.
+carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, the changes
+are in `CHANGELOG.md`, and it builds the promised modules.
 
 ## Status
 
@@ -26,7 +26,7 @@ The CI matrix is 15 cells, three operating systems by five Ruby releases, and ea
 the questions this library answers, so a parser that drifts from its platform fails there.
 Beside it: a FreeBSD virtual machine, Ruby head, two locale runs, and a container capped at 256 MiB and two CPUs.
 
-How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
+How fast it is, on one 48-core Linux host and Ruby 3.4.13, against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
 
 | For the CPU count | `require` and first answer | each call after |
@@ -37,11 +37,11 @@ Each row is one `require` and the first answer, then what each answer after that
 | `facter` | 355 ms | 1.5 us |
 | `ohai` | 1.8 s | 0.70 us |
 
-Those are medians of several runs on that one shared host, so read them as magnitudes rather than as digits.
+Medians of several runs on one shared host: read them as magnitudes, not digits.
 `System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
 asking the standard library again; `System::OS.name` costs 19 ms to require and 2.2 us a call, and it reads the
 platform every time. The gem unpacks to 73 KiB, and its `.gem` is 24 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
-together; the readings behind every figure here are in [docs/evidence.md](docs/evidence.md).
+together; every figure here is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
@@ -103,17 +103,20 @@ Symbol, so `System::OS.current == System::OS::OSX` holds too. `System::OS.flavou
 
 `System::CPU.count` is the number of CPUs installed, which changes only on CPU hotplug and so is read once.
 `System::CPU.usable` is the number this process may use, which is smaller where `taskset`, a container's cpuset or a
-JVM limit pinned it, and is read on every call because a running process can be moved between CPUs. Where no path on a
+JVM limit pinned it, and is read on every call because a running process can be moved between CPUs. It counts CPUs rather than a share of
+them, so a cgroup CPU quota is not counted. Where no path on a
 host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather than returning a
 guess.
 
 `System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what
 the process is held to: `/proc/meminfo` states the host's figures even at `--memory=256m`. `System::Filesystem.mounts`
 reads the mount table as bytes and answers each name as UTF-8, with the bytes that are not UTF-8 replaced, so a mount
-point named in the user's own alphabet is a path like any other under `LANG=C`. On
-Windows every drive the system lists is answered, a drive mapped to a network share or substituted for a directory
-among them, with the size of the volume behind a letter where there is one and no size where there is none; on a UNIX
-host every entry in the table is answered.
+point in the user's own alphabet is a path like any other under `LANG=C`. Every platform tool runs under a deadline, so a call raises `System::Helpers::Child::TimedOut` rather than waiting on
+a wedged one.
+
+On
+Windows every drive is answered, a mapped or substituted one among them, with the volume's size behind a letter
+where there is one; on a UNIX host every entry in the table is answered.
 
 ## Working on it
 
