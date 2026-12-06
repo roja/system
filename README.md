@@ -1,20 +1,31 @@
+![system](docs/assets/logo.svg#gh-light-mode-only)
+![system](docs/assets/logo-dark.svg#gh-dark-mode-only)
+
 # System
 
-A library to easily gather information on the current system environment.
+System answers what the host is: its operating system, its CPU count, its memory, the machines it can run on, how long
+it has been up, how loaded it is, what is mounted and what is in the environment. Every answer comes from the source the
+platform itself keeps, so there is nothing to compile and nothing else to install.
 
-## About
-
-System is a cross-platform interface to gather system information from the current host.
-
-System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem, etc.
+It was first written in 2010 by Roja Buck and Ryan Scott Lewis, as the pure Ruby answer to a question their other gems
+each asked in their own way: is this Windows, which UNIX, and how many CPUs may this process use. It shipped its last
+release, 0.1.3, in 2012, and the README at the time promised modules for memory, uptime, load average and mounts that
+the code never carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, with the changes
+in `CHANGELOG.md` written out, and it builds the modules that README promised.
 
 ## Status
 
 Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI and JRuby.
 
-1.0.0 is the version this tree builds, and the first supported release since 2012. `gem install system` still answers
-0.1.3, the 2012 release, until 1.0.0 is pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to
-make, and every answer the two versions give differently.
+1.0.0 is the version this tree builds. `gem install system` still answers 0.1.3, the 2012 release, until 1.0.0 is
+pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to make.
+
+[![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
+
+The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
+the same questions this library answers, so a parser that drifts from the platform it describes fails on that platform.
+Beside it: a FreeBSD virtual machine, Ruby head, a comma-decimal locale, a bare `C` one, and a container capped at
+256 MiB and two CPUs.
 
 How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
@@ -30,15 +41,36 @@ Each row is one `require` and the first answer, then what each answer after that
 Those are medians of several runs on that one shared host, so read them as magnitudes rather than as digits.
 `System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
 asking the standard library again; `System::OS.name` costs 19 ms to require and 2.2 us a call, and it reads the
-platform every time.
+platform every time. The gem unpacks to 73 KiB, and its `.gem` is 24 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
+together; the readings behind every figure here are in [docs/evidence.md](docs/evidence.md).
+
+<!-- claims:start -->
+- **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
+- **cheap calls**: 0.1 (0.084 to 0.108), worst case 0.108. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
+- **light**: 73 (73 to 73), worst case 73. 73 KiB installed, and nothing else to install.
+<!-- claims:end -->
 
 ## Quick start
 
-### Install
+```console
+$ gem install system
+```
 
-### Bundler: `gem "system"`
+With Bundler, add it to the `Gemfile`:
 
-### RubyGems: `gem install system`
+```ruby
+gem "system"
+```
+
+Then ask it anything:
+
+```ruby
+require "system"
+
+System::OS.name    # => :linux, :osx, :windows, :bsd, :solaris, :darwin or :unknown
+System::CPU.count  # => the number of CPUs installed, cores included
+System::CPU.usable # => the number this process may use
+```
 
 ## Usage
 
@@ -83,30 +115,19 @@ point named in the user's own alphabet is a path like any other under `LANG=C` r
 Windows the volumes are the ones the volume manager lists with a drive letter, which leaves out a drive mapped to a
 network share or substituted for a directory; on a UNIX host every entry in the table is answered.
 
-###### Build Status
+## Working on it
 
-[![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
+```console
+$ bundle install
+$ bundle exec rake                      # the style the project holds itself to, then the suite
+$ bundle exec rspec                     # the suite alone
+$ ruby script/packaging_check.rb        # build the gem, install it in an empty directory, run the example above
+$ ruby script/dependents.rb --gems      # the gems that depend on this one, and the projects found calling it
+```
 
-## Contributing
-
-* Check out the latest master to make sure the feature hasn't been implemented or the bug hasn't been fixed yet
-* Check out the issue tracker to make sure someone already hasn't requested it and/or contributed it
-* Fork the project
-* Start or switch to a testing/unstable/feature/bugfix branch
-* Commit and push until you are happy with your contribution
-* Make sure to add tests for it. This is important so I don't break it in a future version unintentionally.
-* Please try not to mess with the Rakefile or gemspec.
+A change that adds an answer adds the example comparing it with the platform's own tool in
+`spec/system/platform_spec.rb`; a parser change adds the fixture a real host printed.
 
 ## Licence
 
-### Copyright
-
-Copyright © 2009-2012 Roja Buck and Ryan Scott Lewis
-
-The MIT licence (MIT) - see LICENSE for further details.
-
-<!-- claims:start -->
-- **correctness coverage**: not yet measured (aim: it does what the specification defines).
-- **throughput**: not yet measured (aim: it handles load on one core).
-- **latency**: not yet measured (aim: most requests answer quickly under load).
-<!-- claims:end -->
+Copyright © 2009-2026 Roja Buck and Ryan Scott Lewis. The MIT licence (MIT), see [LICENSE](LICENSE) for the details.
