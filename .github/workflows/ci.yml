@@ -127,12 +127,11 @@ jobs:
         with:
           usesh: true
           # The ports tree names its Ruby packages after the version they carry, so the interpreter is found rather
-          # than named.
-          prepare: pkg install -y ruby
+          # than named, and the suite's one gem is a package of its own because the interpreter does not carry RubyGems.
+          prepare: pkg install -y ruby rubygem-rspec
           run: |
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect'
-            /usr/local/bin/gem install rspec --no-document
             $ruby /usr/local/bin/rspec spec
 
   dependents:
