@@ -114,7 +114,8 @@ RSpec.describe 'the support the README and the gemspec claim' do
       require 'json'
       spec = Gem::Specification.load('system.gemspec')
       abort 'the gemspec answered nothing' unless spec
-      print JSON.generate([spec.version.to_s, spec.files.size, Dir.glob('{lib/**/*,LICENSE,README.md}').size])
+      globbed = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) }
+      print JSON.generate([spec.version.to_s, spec.files.size, globbed.size])
     RUBY
     output, status = Open3.capture2e({ 'PATH' => '' }, RbConfig.ruby, '-e', script, :chdir => root.to_s)
 
