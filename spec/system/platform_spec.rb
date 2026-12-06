@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'time'
+require 'tmpdir'
 
 # The fixture examples pin what each path parses, on every runner. This one asks the platform's own tool for the same
 # answers, so a parser that drifts from the platform it describes is caught on that platform itself.
@@ -75,10 +76,13 @@ RSpec.describe 'the platform the suite runs on' do
     tool(*command).lines.map(&:chomp).reject(&:empty?)
   end
 
-  # A tool whose output names paths keeps this process's own locale, because a path is whatever bytes the host keeps
-  # for it and it is the locale that decides whether those bytes can be written at all.
+  # A tool whose output names paths runs under the UTF-8 locale the library uses, because a path is whatever bytes
+  # the host keeps for it and it is the locale that decides whether those bytes can be written at all: under `LANG=C`
+  # these tools print `/Volumes/Donne?es` for a volume named `Données`, and the comparison would then hide a library
+  # that did the same.
   def localised(*command)
-    IO.popen(command, :err => File::NULL, &:read).to_s.strip
+    IO.popen({ 'LC_ALL' => 'C.UTF-8' }, command, :err => File::NULL, &:read).to_s
+      .force_encoding(Encoding::BINARY).strip
   end
 
   def localised_lines(*command)
@@ -177,13 +181,13 @@ RSpec.describe 'the platform the suite runs on' do
     numbers&.captures&.map(&:to_f)
   end
 
-  # The mount points the platform lists, from a tool that is not the one the library reads.
+  # The mount points the platform lists, from a tool that is not the one the library reads. Every UNIX has `mount`,
+  # and it writes a path as the bytes the kernel holds rather than in the escapes `findmnt` prints, so a name outside
+  # ASCII is compared as the bytes it is.
   def platform_mount_points
-    if System::OS.linux?
-      # `-l` asks for one target on each line rather than the tree a terminal is shown.
-      localised_lines('findmnt', '-n', '-l', '-o', 'TARGET')
-    elsif System::OS.unix?
-      localised_lines('mount').filter_map { |line| line[/ on (.+) \(/, 1] }
+    if System::OS.unix?
+      # Linux states the filesystem type between the path and its options, and macOS goes straight to the options.
+      localised_lines('mount').filter_map { |line| line[/ on (.+?)(?: type \S+)? \(/, 1] }
     else
       localised_lines('powershell', '-NoProfile', '-NonInteractive', '-Command',
                       '(Get-CimInstance Win32_LogicalDisk).DeviceID')
@@ -194,11 +198,12 @@ RSpec.describe 'the platform the suite runs on' do
     point.sub(%r{/+\z}, '')
   end
 
-  # Under a locale that cannot write a path's own bytes the platform substitutes them (`?` on macOS in the C locale),
-  # so both sides are reduced to the ASCII skeleton a locale cannot change before they are compared. A different mount
-  # point still differs; only the letters the locale mangles are put beyond comparison.
-  def comparable(point)
-    point.dup.force_encoding(Encoding::UTF_8).scrub('?').gsub(/[^\x20-\x7e]/, '?')
+  # The one change the library makes to a name it answers: bytes that are not UTF-8 are replaced, because a caller
+  # cannot be handed a String that raises when it is printed. The platform's own answer is put through the same
+  # replacement so that a mount named in a charset that is not UTF-8 is compared as the library has to answer it;
+  # nothing else is normalised, so a name in the user's own alphabet is compared letter for letter.
+  def named(point)
+    point.dup.force_encoding(Encoding::UTF_8).scrub
   end
 
   it 'reports the CPU count the platform reports' do
@@ -272,8 +277,8 @@ RSpec.describe 'the platform the suite runs on' do
   it 'reports the drives Windows lists, substituted and mapped ones among them' do
     skip 'only Windows keeps a drive list' unless System::OS.windows?
 
-    ours = System::Filesystem.mounts.map { |mount| comparable(strip_root(mount.path)) }
-    theirs = platform_mount_points.map { |point| comparable(strip_root(point)) }
+    ours = System::Filesystem.mounts.map { |mount| named(strip_root(mount.path)) }
+    theirs = platform_mount_points.map { |point| named(strip_root(point)) }
 
     expect(ours - theirs).to be_empty
     expect(theirs - ours).to be_empty
@@ -282,11 +287,34 @@ RSpec.describe 'the platform the suite runs on' do
   # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
   # that nothing this library reports is invented.
   it 'reports a mount point for every mount the platform lists' do
-    ours = System::Filesystem.mounts.map { |mount| comparable(strip_root(mount.path)) }
-    theirs = platform_mount_points.map { |point| comparable(strip_root(point)) }
+    ours = System::Filesystem.mounts.map { |mount| named(strip_root(mount.path)) }
+    theirs = platform_mount_points.map { |point| named(strip_root(point)) }
 
     expect(ours).to include('') if System::OS.unix?
     expect(ours - theirs).to be_empty
+  end
+
+  # A volume whose name is in the user's own alphabet is where the locale shows: under `LANG=C` macOS `df` printed
+  # `/Volumes/Donne?es` for a volume named `Données`, a path that exists nowhere, and the ASCII skeleton this file
+  # used to compare put that beyond the check. The image is attached under that name and read while it is mounted.
+  it 'reports a mount point named in the user\'s own alphabet, as it is named', :slow do
+    skip 'only macOS mounts a disk image under a volume name' unless System::OS.osx?
+
+    volume = 'Données'
+
+    Dir.mktmpdir('system-volume') do |directory|
+      image = File.join(directory, 'accent.dmg')
+
+      tool('hdiutil', 'create', '-size', '1m', '-fs', 'HFS+', '-volname', volume, image)
+
+      begin
+        tool('hdiutil', 'attach', image)
+
+        expect(System::Filesystem.mounts.map(&:path)).to include("/Volumes/#{volume}")
+      ensure
+        tool('hdiutil', 'detach', "/Volumes/#{volume}", '-force')
+      end
+    end
   end
 
   # GNU df can state the same size in bytes, which is the one reading that shows a 1024 multiply went the right way.

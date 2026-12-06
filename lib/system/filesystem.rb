@@ -42,6 +42,14 @@ class System
       # a dash in place of each number, and the row is still a mount.
       DF_LINE = /\A(?<device>.+)\s+(?<blocks>\d+|-)\s+(?<used>\d+|-)\s+(?<available>\d+|-)\s+(?:\d+%|-)\s+(?<path>.+)\z/
 
+      # A byte GNU `df` writes as an escape rather than printing, so a name the tool's locale cannot write arrives
+      # as the text `\xe9` and is decoded back to the byte it stands for: answering that text would name a path that
+      # does not exist.
+      #
+      # Only a byte outside printable ASCII is decoded. Those are the only bytes a locale cannot write and so the only
+      # ones the tool escapes, and leaving the rest alone keeps a name that holds the text `\x41` as the name it is.
+      DF_ESCAPE = /\\x(\h{2})/
+
       private
 
       def from_df
@@ -70,9 +78,17 @@ class System
       # The bytes of a name as a String a caller can use: UTF-8 where they are UTF-8, and with the undecodable bytes
       # replaced where they are not, so a name is never handed out in an encoding that raises when it is printed.
       def name(bytes)
-        name = bytes.dup.force_encoding(Encoding::UTF_8)
+        name = unescaped(bytes).force_encoding(Encoding::UTF_8)
 
         name.valid_encoding? ? name : name.scrub
+      end
+
+      def unescaped(bytes)
+        bytes.gsub(DF_ESCAPE) do
+          byte = Regexp.last_match(1).hex
+
+          byte < 0x20 || byte >= 0x7f ? byte.chr : Regexp.last_match(0)
+        end
       end
 
       # The Windows rows are a drive letter and a size, separated by the bar the adapter prints between them.
