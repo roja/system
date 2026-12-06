@@ -15,8 +15,14 @@ class System
       def count
         return Java::Java.lang.Runtime.getRuntime.availableProcessors if System::Ruby.java?
         return File.read('/proc/cpuinfo').scan(/^processor\s*:/).size if File.exist?('/proc/cpuinfo')
+
         require 'win32ole'
-        WIN32OLE.connect("winmgmts://").ExecQuery("select * from Win32_ComputerSystem").NumberOfProcessors
+        # The query answers with a collection of rows, so ask a row for the count rather than the collection.
+        count = nil
+        WIN32OLE.connect('winmgmts://').ExecQuery('select * from Win32_ComputerSystem').each do |computer_system|
+          count ||= computer_system.NumberOfProcessors
+        end
+        count
       rescue LoadError
         Integer `sysctl -n hw.ncpu 2>/dev/null` rescue 1
       end

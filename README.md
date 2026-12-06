@@ -1,6 +1,6 @@
 # System
 
-System is a pure ruby interface to gather current systems information.
+A library to easily gather information on the current system environment.
 
 ## About
 
@@ -19,53 +19,26 @@ here when they are.
 
 ### Install
 
-### Bundler: `gem 'system'`
+### Bundler: `gem "system"`
 
 ### RubyGems: `gem install system`
 
 ## Usage
 
 ```ruby
-require 'system'
+require "system"
 
 System::Ruby.java?  # => Are we running on java?
 System::Ruby.jruby? # => Are we running on jruby?
 System::OS.name     # => Current OS name as a Symbol i.e. :windows, :linux, :osx, :bsd, :darwin, :solaris
+System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, bsd?, osx? and darwin?
+System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::CPU.count   # => Current number of CPUs, including individual cores
 ```
 
-## TODO
-
-### List
-
-* Separate OS and Implementation specific logic into loadable mixins
-
-    i.e. `require 'system/cpu'` would `require 'system/cpu/java'` if running JRuby.
-
-* SPECS! Decide how to stub out system calls and replace with fixtures.
-
-### System::CPU
-
-```ruby
-System::CPU[0].id                # => The first CPU's physical ID as an integer
-System::CPU[0].vendor            # => The first CPU's vendor as a String
-System::CPU[0].family            # => The first CPU's family as an Integer
-System::CPU[0].model             # => The first CPU's model as an Integer
-System::CPU[0].name              # => The first CPU's model as a String
-System::CPU[0].speed             # => The first CPU's speed in MHz as a Float
-System::CPU[0].cache             # => The first CPU's cache size in KB as an Integer
-System::CPU[0].multi_core?       # => Does the first CPU contain multiple cores?
-```
-
-### System::CPU::Core
-
-```ruby
-System::CPU[0].cores[0]          # => The first CPU's first core as a System::CPU::Core
-System::CPU[0].cores[0].id       # => The ID of the first CPU's first core as an Integer
-System::CPU[0].cores[0].flags    # => An Array containing the Core's flags as Symbols
-System::CPU[0].cores[0].siblings # => An Array containing the other Cores in the CPU
-System::CPU[0].cores[0].siblings # => An Array containing the other Cores in the CPU
-```
+The name is a Symbol, and every known OS is also a class (`System::OS::Linux`, `System::OS::OSX`,
+`System::OS::Windows`, ...). `System::OS.current` returns the class for the host, so `System::OS.current ==
+System::OS::OSX` holds on a Mac where `System::OS.name` is `:osx`.
 
 ###### Build Status
 
@@ -85,7 +58,7 @@ System::CPU[0].cores[0].siblings # => An Array containing the other Cores in the
 
 ### Copyright
 
-Copyright © 2009-2012 Roja Buck and Ryan Scott Lewis.
+Copyright © 2009-2012 Roja Buck and Ryan Scott Lewis
 
 The MIT licence (MIT) - see LICENSE for further details.
 
