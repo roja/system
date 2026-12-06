@@ -17,8 +17,8 @@ in `CHANGELOG.md` written out, and it builds the modules that README promised.
 
 Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 
-1.0.0 is the version this tree builds. `gem install system` still answers 0.1.3, the 2012 release, until 1.0.0 is
-pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to make.
+1.0.0 is the version this tree builds; `~> 0.1.3` still resolves the 2012 release on RubyGems, and `CHANGELOG.md`
+lists every change a 0.1.3 caller has to make.
 
 [![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
 

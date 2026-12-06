@@ -53,6 +53,26 @@ RSpec.describe 'the README example' do
     kinds.any? { |kind| kind.is_a?(Module) ? answer.is_a?(kind) : answer == kind }
   end
 
+  # The Status section, which ships inside the gem and is read before anything else is installed.
+  def status
+    readme[/^## Status\n(.*?)(?=^## )/m, 1].to_s
+  end
+
+  it 'names the version this tree builds, which is the version a release publishes' do
+    version_file = Pathname.new(__dir__).join('..', '..', 'lib', 'system', 'version.rb')
+    version = File.read(version_file)[/VERSION = '([^']+)'/, 1]
+
+    expect(status).to include(version)
+  end
+
+  # What `gem install system` answers changes at the publish, so a sentence about the published gem has to name a
+  # constraint that keeps answering the release it names rather than whatever is newest.
+  it 'asks RubyGems for a version constraint rather than for whatever is newest' do
+    promises = status.lines.select { |line| line.include?('gem install') }
+
+    expect(promises.reject { |line| line.include?('~>') }).to be_empty
+  end
+
   it 'runs against this library, in a fresh interpreter' do
     lib = Pathname.new(__dir__).join('..', '..', 'lib').expand_path
 

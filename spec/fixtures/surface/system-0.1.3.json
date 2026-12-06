@@ -1,0 +1,150 @@
+{
+  "modules": {
+    "System": [
+      "self.java?",
+      "self.jruby?",
+      "self.operating_system",
+      "self.os"
+    ],
+    "System::OS": [
+      "self.bsd?",
+      "self.darwin?",
+      "self.linux?",
+      "self.name",
+      "self.osx?",
+      "self.solaris?",
+      "self.windows?"
+    ],
+    "System::CPU": [
+      "self.count"
+    ],
+    "System::Ruby": [
+      "self.copyright",
+      "self.copyright?",
+      "self.description",
+      "self.description?",
+      "self.engine",
+      "self.engine?",
+      "self.engine_version",
+      "self.engine_version?",
+      "self.java?",
+      "self.jruby?",
+      "self.language",
+      "self.name",
+      "self.patchlevel",
+      "self.patchlevel?",
+      "self.platform",
+      "self.platform?",
+      "self.release_date",
+      "self.release_date?",
+      "self.revision",
+      "self.revision?",
+      "self.ruby?",
+      "self.version",
+      "self.version?"
+    ]
+  },
+  "constants": {
+    "System": [
+      "CPU",
+      "OS",
+      "Ruby",
+      "VERSION"
+    ],
+    "System::OS": [
+      "BSD",
+      "Darwin",
+      "Linux",
+      "OSX",
+      "Solaris",
+      "Unknown",
+      "Windows"
+    ],
+    "System::CPU": [],
+    "System::Ruby": []
+  },
+  "warnings": [],
+  "gem": "system",
+  "version": "0.1.3",
+  "recorded": "2026-12-07",
+  "recorded_with": "`gem install system -v 0.1.3` into an empty GEM_HOME, then `spec/child/surface_child.rb` ran once per host row with that gem on the load path",
+  "hosts": {
+    "linux": {
+      "OS.name": "linux",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "osx": {
+      "OS.name": "osx",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "freebsd": {
+      "OS.name": "bsd",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "dragonfly": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "sunos": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "aix": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "irix": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "hpux": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "mingw": {
+      "OS.name": "unknown",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "windows": {
+      "OS.name": "windows",
+      "Ruby.name": null,
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    },
+    "truffleruby": {
+      "OS.name": "linux",
+      "Ruby.name": "mri",
+      "Ruby.language": "c",
+      "Ruby.ruby?": true,
+      "Ruby.jruby?": false
+    }
+  }
+}
