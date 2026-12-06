@@ -104,6 +104,16 @@ RSpec.describe System::Environment do
       expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
     end
 
+    # Windows is the platform that needs the extension search, and presenting the host as Windows runs it on every
+    # runner: a caller asking for `probe` means the `probe.exe` that is on the search path.
+    it 'searches the extensions Windows lists, on a host presented as Windows' do
+      allow(System::OS).to receive(:windows?).and_return(true)
+      write_executable(@directory, 'extension-probe.exe')
+      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+
+      expect(described_class.executable_exists?('extension-probe')).to be(true)
+    end
+
     it 'does not find a file in a directory that is not on the search path' do
       name = System::OS.windows? ? 'hidden-probe.exe' : 'hidden-probe'
       write_executable(@directory, name)
