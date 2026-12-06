@@ -19,13 +19,29 @@ RSpec.describe 'the public API' do
       System::CPU => %i[adapter adapter= count],
       System::Ruby => %i[copyright copyright? description description? engine engine? java? jruby? language name
                          patchlevel patchlevel? platform platform? release_date release_date? revision revision?
-                         ruby? version version?]
+                         ruby? version version?],
+      System::Environment => %i[executable_exists? exist? path path?],
+      System::Env => %i[executable_exists? exist? path path?]
+    }
+  end
+
+  # The objects a caller holds rather than calls: their instance methods are the contract.
+  def instance_api
+    {
+      System::Dimensions => %i[height height= to_a to_h to_s width width=]
     }
   end
 
   it 'answers exactly the listed methods on each namespace' do
     answered = api.to_h { |namespace, _| [namespace, namespace.methods(false).sort] }
     announced = api.transform_values(&:sort)
+
+    expect(answered).to eq(announced)
+  end
+
+  it 'answers exactly the listed methods on each object a caller is given' do
+    answered = instance_api.to_h { |object, _| [object, object.instance_methods(false).sort] }
+    announced = instance_api.transform_values(&:sort)
 
     expect(answered).to eq(announced)
   end

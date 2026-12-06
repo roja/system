@@ -1,0 +1,153 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'tmpdir'
+
+# `System::Environment` answers about the process's own environment, so a spec presents a host by setting `ENV` and
+# restoring it afterwards rather than by standing anything in for the platform. The last example asks the platform's
+# own tool for the same fact, which is what a parser that drifts from its platform is caught by.
+RSpec.describe System::Environment do
+  around do |example|
+    before = ENV.to_h
+    example.run
+  ensure
+    ENV.replace(before)
+  end
+
+  # A name no host sets, so "not present" is a fact rather than a guess about the runner.
+  def absent
+    'SYSTEM_SPEC_ABSENT_VARIABLE'
+  end
+
+  def tool(*command)
+    IO.popen(command, :err => File::NULL, &:read).to_s
+  rescue SystemCallError
+    nil
+  end
+
+  # The variables the platform's own tool reports, which is the same list `ENV` holds.
+  def platform_variables
+    if System::OS.windows?
+      tool('cmd', '/c', 'set').to_s.lines.map { |line| line[/\A[^=]+/].to_s.strip }
+    else
+      tool('env').to_s.lines.map { |line| line[/\A[^=]+/].to_s.strip }
+    end
+  end
+
+  describe '.exist?' do
+    it 'answers true for a variable the process holds' do
+      ENV['SYSTEM_SPEC_PRESENT'] = 'yes'
+
+      expect(described_class.exist?('SYSTEM_SPEC_PRESENT')).to be(true)
+    end
+
+    it 'answers false for a variable no host sets' do
+      ENV.delete(absent)
+
+      expect(described_class.exist?(absent)).to be(false)
+    end
+
+    it 'answers whether the environment holds any variable at all when given no name' do
+      expect(described_class.exist?).to be(true)
+
+      ENV.clear
+
+      expect(described_class.exist?).to be(false)
+    end
+
+    it 'reads a symbol and a padded string as the variable they name' do
+      ENV['SYSTEM_SPEC_PRESENT'] = 'yes'
+
+      expect(described_class.exist?(:SYSTEM_SPEC_PRESENT)).to be(true)
+      expect(described_class.exist?(' SYSTEM_SPEC_PRESENT ')).to be(true)
+    end
+  end
+
+  describe '.path' do
+    it 'answers the search path the process was given' do
+      ENV['PATH'] = '/one:/two'
+
+      expect(described_class.path).to eq('/one:/two')
+      expect(described_class.path?).to be(true)
+    end
+
+    it 'answers nil and false on a host with no search path' do
+      ENV.delete('PATH')
+
+      expect(described_class.path).to be_nil
+      expect(described_class.path?).to be(false)
+    end
+  end
+
+  describe '.executable_exists?' do
+    # A file the platform will call executable: the execute bits on a UNIX, and a name Windows' own list of
+    # extensions accepts.
+    def write_executable(directory, name)
+      path = File.join(directory, name)
+      File.write(path, '')
+      File.chmod(0o755, path)
+      path
+    end
+
+    around do |example|
+      Dir.mktmpdir('environment-spec') do |directory|
+        @directory = directory
+        example.run
+      end
+    end
+
+    it 'finds an executable in a directory on the search path' do
+      name = System::OS.windows? ? 'found-probe.exe' : 'found-probe'
+      write_executable(@directory, name)
+      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+    end
+
+    it 'does not find a file in a directory that is not on the search path' do
+      name = System::OS.windows? ? 'hidden-probe.exe' : 'hidden-probe'
+      write_executable(@directory, name)
+
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(false)
+    end
+
+    it 'does not find a file on the search path that is not executable' do
+      name = 'not-executable-probe'
+      path = File.join(@directory, name)
+      File.write(path, '')
+      File.chmod(0o644, path)
+      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+
+      expect(described_class.executable_exists?(name)).to be(false)
+    end
+
+    it 'searches every directory on the search path, not only the first' do
+      other = File.join(@directory, 'later')
+      Dir.mkdir(other)
+      name = System::OS.windows? ? 'later-probe.exe' : 'later-probe'
+      write_executable(other, name)
+      ENV['PATH'] = [File.join(@directory, 'first'), other].join(File::PATH_SEPARATOR)
+      Dir.mkdir(File.join(@directory, 'first'))
+
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+    end
+
+    it 'answers false on a host with no search path' do
+      ENV.delete('PATH')
+
+      expect(described_class.executable_exists?('ruby')).to be(false)
+    end
+  end
+
+  # The one example that asks the platform, rather than presenting one: the environment the gem reads has to be the
+  # environment the platform's own tool prints.
+  it "reads the same variables the platform's own tool prints" do
+    reported = platform_variables
+
+    skip 'no platform tool answered' if reported.empty?
+
+    expect(reported).not_to be_empty
+    reported.first(3).each { |name| expect(described_class.exist?(name)).to be(true) }
+    expect(described_class.exist?(absent)).to be(false)
+  end
+end

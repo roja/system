@@ -73,9 +73,6 @@ Lint/UnderscorePrefixedVariableName:
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes.
 Metrics/AbcSize:
   Max: 18
-  Exclude:
-    - 'lib/system/display.rb'
-    - 'lib/system/shell.rb'
 
 # Offense count: 2
 # Configuration parameters: AllowedMethods, AllowedPatterns.
@@ -89,7 +86,6 @@ Metrics/CyclomaticComplexity:
 Metrics/MethodLength:
   Max: 15
   Exclude:
-    - 'lib/system/display.rb'
     - 'lib/system/os.rb'
 
 # Offense count: 4
@@ -97,6 +93,7 @@ Metrics/MethodLength:
 Metrics/BlockLength:
   Exclude:
     - 'spec/system/cpu_platform_spec.rb'
+    - 'spec/system/environment_spec.rb'
     - 'spec/system/cpu_spec.rb'
     - 'spec/system/dimensions_spec.rb'
     - 'spec/system/public_api_spec.rb'
