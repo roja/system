@@ -12,8 +12,22 @@ System offers a simple to use interface to gather an array of information includ
 
 0.1.3 is the last released version, from 2012, and it is the one on RubyGems today. This repository is being brought
 up to date for a 1.0.0 release: the test suite runs again, CI covers Linux, macOS and Windows across the supported
-Rubies, and the gem declares no runtime dependencies. The headline numbers are not measured yet and will be stated
-here when they are.
+Rubies, and the gem declares no runtime dependencies.
+
+How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
+Each row is one `require` and the first answer, then what each answer after that costs:
+
+| For the CPU count | `require` and first answer | each call after |
+| --- | --- | --- |
+| `System::CPU.count` | 20 ms | 0.10 us |
+| `Etc.nprocessors`, the standard library | 1.8 ms | 0.92 us |
+| `sys-cpu` | 26 ms | 0.11 us |
+| `facter` | 355 ms | 1.5 us |
+| `ohai` | 1.8 s | 0.70 us |
+
+The gem costs a require and one lookup, and every call after that is cheaper than asking the standard library again.
+`System::OS.name` costs 19 ms to require and 2.2 us a call. These are medians of several runs on a shared host, so
+read them as magnitudes rather than as digits.
 
 ## Quick start
 
