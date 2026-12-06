@@ -12,9 +12,9 @@ System offers a simple to use interface to gather an array of information includ
 
 Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 
-0.1.3 is the last released version, from 2012, and it is the one on RubyGems today. This repository is being brought
-up to date for a 1.0.0 release: the test suite runs again, the line above is the matrix CI runs, and the gem declares
-no runtime dependencies.
+1.0.0 is the version this tree builds, and the first supported release since 2012. `gem install system` still answers
+0.1.3, the 2012 release, until 1.0.0 is pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to
+make, and every answer the two versions give differently.
 
 How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
