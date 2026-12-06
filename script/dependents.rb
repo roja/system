@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
-# Runs the three published gems that depend on this one against this tree, and prints what each declares about this
-# library beside what each answered. The version each is held at is fixed here, so a new release of a dependent is a
-# deliberate bump rather than a red build nobody asked for.
+# Runs what depends on this library against it, and prints what each declares beside what each answered: the three
+# published gems that depend on it, and the three projects outside RubyGems found calling it. The version each gem is
+# held at is fixed here, so a new release of a dependent is a deliberate bump rather than a red build nobody asked for.
 #
-#   ruby script/dependents.rb                 # fetch the three, run them against this tree
-#   ruby script/dependents.rb --lib DIR       # answer from another tree
-#   ruby script/dependents.rb --gems DIR      # read gems already unpacked there instead of fetching them
+#   ruby script/dependents.rb                         # fetch the gems, run them against this tree
+#   ruby script/dependents.rb --gem system-1.0.0.gem  # answer from that built gem's own files, and say so
+#   ruby script/dependents.rb --lib DIR               # answer from another tree
+#   ruby script/dependents.rb --gems DIR              # read gems already unpacked there instead of fetching them
 #
 # Two of the three declare a requirement this tree does not satisfy (`rbgo` pins `~> 0.1.3`), which is the point: the
 # check finds out whether their calls still work, not whether RubyGems would resolve them.
@@ -18,7 +19,7 @@ require 'tmpdir'
 
 ROOT = Pathname.new(__dir__).join('..').expand_path
 
-# Each dependent: the gem and the version held still, the file its call lives in, the comment a reader sees, and the
+# Each dependent: the gem and the version held still, the file its call lives in, the call a reader sees, and the
 # comparison that shows the call answered rather than fell back to its own rescue.
 DEPENDENTS = [
   {
@@ -63,6 +64,41 @@ DEPENDENTS = [
   }
 ].freeze
 
+# The projects outside RubyGems that were found calling this library, each with the one line it has. These are the
+# callers whose code nobody is watching, so a line that stops working is caught here as well as by the gems.
+USERS = [
+  {
+    :project => 'pepe454/CompModelMatch',
+    :file => 'docker/puma.rb',
+    :whose => 'System::CPU.count',
+    :program => <<~RUBY
+      answer = System::CPU.count
+      abort "answered \#{answer.inspect}, not a count" unless answer.is_a?(Integer) && answer.positive?
+      print answer.inspect
+    RUBY
+  },
+  {
+    :project => 'reitzig/scripts',
+    :file => 'music2thumb.rb',
+    :whose => 'System::CPU.count',
+    :program => <<~RUBY
+      answer = System::CPU.count
+      abort "answered \#{answer.inspect}, not a count" unless answer.is_a?(Integer) && answer.positive?
+      print answer.inspect
+    RUBY
+  },
+  {
+    :project => 'RyanScottLewis/ps2',
+    :file => 'tmp/generate_codes.rb',
+    :whose => 'System::CPU.count * 4',
+    :program => <<~RUBY
+      answer = System::CPU.count * 4
+      abort "answered \#{answer.inspect}, not four times a count" unless answer.is_a?(Integer) && answer.positive?
+      print answer.inspect
+    RUBY
+  }
+].freeze
+
 # The dependencies of a dependent that are not this library: `rbgo` loads a non-blocking IO layer for a scheduler this
 # check never runs, and `rack-jsonz` reads the load average through a native extension. Neither is under test, and both
 # would have to be installed and compiled on every runner, so each is replaced by the smallest thing that lets the call
@@ -72,7 +108,7 @@ STUBS = {
   'usagewatch_ext.rb' => "module Usagewatch\n  def self.uw_load\n    0.0\n  end\nend\n"
 }.freeze
 
-# The least the check needs of a directory: where the gems are, and where this library answers from.
+# A gem unpacked into the working directory, fetched at the version held still unless it is there already.
 def fetch(gem, version, into)
   unpacked = into.join("#{gem}-#{version}")
   return unpacked if unpacked.directory?
@@ -87,6 +123,21 @@ def fetch(gem, version, into)
   unpacked
 end
 
+# The library inside a built gem, unpacked where a child can load it, and the version that gem states for itself.
+def unpack(artefact, into)
+  output, status = Open3.capture2e('gem', 'unpack', artefact.to_s, '--target', into.to_s)
+  raise "gem unpack #{artefact} failed:\n#{output}" unless status.success?
+
+  library = Dir.glob(into.join('*', 'lib')).first
+  raise "#{artefact} carries no lib directory" if library.nil?
+
+  library = Pathname.new(library)
+  version = library.join('system', 'version.rb').read(:encoding => Encoding::UTF_8)[/VERSION = '([^']+)'/, 1]
+  raise "#{artefact} states no version" if version.nil?
+
+  [library, version]
+end
+
 # What a dependent declares about this library, so a reader sees the pin the call is running against.
 def declared(directory)
   gemspec = Dir.glob(directory.join('*.gemspec')).first
@@ -99,15 +150,22 @@ def declared(directory)
   match[1] || 'any version'
 end
 
-# The child that loads this tree, the dependent's own file, and whatever it needs to be reachable.
-def run(dependent, unpacked, lib, stubs)
+# The child that loads this library, whatever the entry needs beside it, and the call itself. A run against a built gem
+# says which version it must see, so a child that quietly loaded another copy fails rather than passes.
+def run(entry, lib, stubs, version)
+  preamble = entry.fetch(:requires, []).map { |file| "require #{file.inspect}" }
+  if version
+    message = "loaded \#{System::VERSION}, not the built #{version}"
+    preamble << "abort #{message.inspect} unless System::VERSION == #{version.inspect}"
+  end
+
   source = <<~RUBY
     require 'system'
-    require #{dependent.fetch(:file).inspect}
-    #{dependent.fetch(:program)}
+    #{preamble.join("\n")}
+    #{entry.fetch(:program)}
   RUBY
 
-  load_path = [lib, unpacked.join('lib'), stubs].flat_map { |path| ['-I', path.to_s] }
+  load_path = [lib, *entry.fetch(:paths, []), stubs].flat_map { |path| ['-I', path.to_s] }
 
   Open3.capture2e(RbConfig.ruby, '-W0', *load_path, '-e', source)
 end
@@ -115,43 +173,75 @@ end
 arguments = ARGV.dup
 lib = ROOT.join('lib')
 gems = nil
+artefact = nil
 
 until arguments.empty?
   case (argument = arguments.shift)
   when '--lib' then lib = Pathname.new(arguments.shift).expand_path
   when '--gems' then gems = Pathname.new(arguments.shift).expand_path
+  when '--gem' then artefact = Pathname.new(arguments.shift).expand_path
   when '--help', '-h'
-    puts 'usage: ruby script/dependents.rb [--lib DIR] [--gems DIR]'
+    puts 'usage: ruby script/dependents.rb [--gem PATH] [--lib DIR] [--gems DIR]'
     exit 0
   else
-    warn "dependents: #{argument} is not an option (--lib DIR, --gems DIR)"
+    warn "dependents: #{argument} is not an option (--gem PATH, --lib DIR, --gems DIR)"
     exit 2
   end
 end
 
-abort "dependents: #{lib} is not a library directory" unless lib.join('system.rb').exist?
+# One entry, run in a child and printed with what it declares, answering whether it was refused.
+def refused?(entry, lib, stubs, version, printed)
+  output, status = run(entry, lib, stubs, version)
+
+  if status.success?
+    puts "ok: #{printed} answered #{output.strip}"
+    false
+  else
+    warn "refused: #{printed}: #{output.strip}"
+    true
+  end
+end
+
+# The gems that declare a dependency on this library, each fetched unless a directory of them was named.
+def answer_dependents(lib, stubs, gems, temporary, version)
+  DEPENDENTS.count do |dependent|
+    name = dependent.fetch(:gem)
+    unpacked = fetch(name, dependent.fetch(:version), gems || temporary)
+    entry = dependent.merge(:requires => [dependent.fetch(:file)], :paths => [unpacked.join('lib')])
+    printed = "#{name} #{dependent.fetch(:version)} (#{declared(unpacked)}): #{dependent.fetch(:whose)}"
+
+    refused?(entry, lib, stubs, version, printed)
+  end
+end
+
+# The projects outside RubyGems found calling this library, each run from its own file.
+def answer_users(lib, stubs, version)
+  USERS.count do |user|
+    printed = "#{user.fetch(:project)} #{user.fetch(:file)} (#{user.fetch(:whose)})"
+
+    refused?(user, lib, stubs, version, printed)
+  end
+end
 
 Dir.mktmpdir('system-dependents') do |temporary|
-  stubs = Pathname.new(temporary).join('stubs')
+  temporary = Pathname.new(temporary)
+  stubs = temporary.join('stubs')
   FileUtils.mkdir_p(stubs)
   STUBS.each { |name, source| stubs.join(name).write(source) }
 
-  refused = 0
-
-  DEPENDENTS.each do |dependent|
-    name = dependent.fetch(:gem)
-    version = dependent.fetch(:version)
-    unpacked = fetch(name, version, gems || Pathname.new(temporary))
-
-    output, status = run(dependent, unpacked, lib, stubs)
-    if status.success?
-      puts "ok: #{name} #{version} (#{declared(unpacked)}): #{dependent.fetch(:whose)} #{output.strip}"
-    else
-      refused += 1
-      warn "refused: #{name} #{version} (#{declared(unpacked)}): #{dependent.fetch(:whose)}: #{output.strip}"
-    end
+  version = nil
+  if artefact
+    lib, version = unpack(artefact, temporary)
+    puts "answering from #{artefact.basename}, which states #{version}"
   end
 
+  abort "dependents: #{lib} is not a library directory" unless lib.join('system.rb').exist?
+
+  refused = answer_dependents(lib, stubs, gems, temporary, version)
   puts "dependents: #{DEPENDENTS.size - refused} of #{DEPENDENTS.size} answered"
-  exit(refused.zero? ? 0 : 1)
+
+  users_refused = answer_users(lib, stubs, version)
+  puts "users: #{USERS.size - users_refused} of #{USERS.size} answered"
+
+  exit(refused.zero? && users_refused.zero? ? 0 : 1)
 end

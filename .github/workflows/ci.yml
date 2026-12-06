@@ -87,6 +87,11 @@ jobs:
       - name: Figures inside a container capped at 256 MiB and two CPUs
         run: docker run --rm --memory=256m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
 
+      # The artefact, not the checkout: the packaging check builds the gem, installs it into an empty gem directory and
+      # runs the README example against it, here inside an image that has never seen this tree or its Gemfile.
+      - name: Build and install the gem in a clean container
+        run: docker run --rm -v "$PWD:/app" -w /app ruby:3.4 ruby script/packaging_check.rb
+
   head:
     name: Ruby head
     runs-on: ubuntu-latest
@@ -163,6 +168,10 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
 
-      # The published `sys_lib_detector`, `rbgo` and `rack-jsonz`, each making its own call against this tree.
-      - name: Run each dependent's own call against this tree
-        run: ruby script/dependents.rb
+      - name: Build the gem
+        run: gem build system.gemspec
+
+      # The published `sys_lib_detector`, `rbgo` and `rack-jsonz`, and the three projects outside RubyGems found calling
+      # this library, each making its own call against the built gem rather than against the checkout.
+      - name: Run each dependent and each known user against the built gem
+        run: ruby script/dependents.rb --gem system-1.0.0.gem
