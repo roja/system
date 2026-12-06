@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# `IO#wait_readable`, which is how a read is given a deadline without a thread.
+require 'io/wait'
+
 class System
   module Helpers
     # Runs a program without a shell, under the environment the tool's output needs, and for no longer than its deadline.
