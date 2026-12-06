@@ -52,6 +52,15 @@ RSpec.describe System::Filesystem do
       end
 
       # Windows names a volume by its drive letter, and the root of that volume is the mount point a caller joins to.
+      # A `df -P` row for a filesystem that cannot state its size prints a dash in every numeric column, and dropping
+      # such a row says the mount point is not mounted at all.
+      it 'keeps a mount whose table states no size, and answers no size for it' do
+        present(:df => fixture('df_kP_network.txt'))
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.path, mount.size_bytes] })
+          .to eq([['server:/export', '/mnt/net', nil], ['/dev/disk1s1', '/', 488_245_288 * 1024]])
+      end
+
       it 'reads the Windows volumes as a drive letter and a root path in bytes' do
         adapter = present(:unix => false, :volumes => fixture('volumes_windows.txt'))
 

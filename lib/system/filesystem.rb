@@ -35,12 +35,13 @@ class System
         adapter.unix? ? from_df : from_volumes
       end
 
-      private
-
       # A `df -P` line is the device, three numbers, the capacity and the mount point, in that order. Both the device
       # and the mount point can hold a space (`map auto_home`, `/Volumes/Time Machine`), so the line is matched from
-      # its numeric columns outwards and the two names keep their spaces.
-      DF_LINE = /\A(?<device>.+)\s+(?<blocks>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+\d+%\s+(?<path>.+)\z/
+      # its numeric columns outwards and the two names keep their spaces. A filesystem that cannot state a size prints
+      # a dash in place of each number, and the row is still a mount.
+      DF_LINE = /\A(?<device>.+)\s+(?<blocks>\d+|-)\s+(?<used>\d+|-)\s+(?<available>\d+|-)\s+(?:\d+%|-)\s+(?<path>.+)\z/
+
+      private
 
       def from_df
         table = adapter.df
@@ -57,7 +58,12 @@ class System
         return unless match
 
         Mount.new(:device => name(match[:device].strip), :path => name(match[:path]),
-                  :size_bytes => match[:blocks].to_i * 1024)
+                  :size_bytes => blocks(match[:blocks]))
+      end
+
+      # The size a row states, in bytes, or nil where the filesystem cannot state one.
+      def blocks(value)
+        value.to_i * 1024 unless value == '-'
       end
 
       # The bytes of a name as a String a caller can use: UTF-8 where they are UTF-8, and with the undecodable bytes
@@ -103,7 +109,7 @@ class System
       # @return [#to_s] Where the filesystem is mounted.
       attr_reader :path
 
-      # @return [Integer] The size of the filesystem in bytes.
+      # @return [Integer, nil] The size of the filesystem in bytes, or nil where the filesystem does not state one.
       attr_reader :size_bytes
     end
 

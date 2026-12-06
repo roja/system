@@ -1,0 +1,3 @@
+Filesystem 1024-blocks Used Available Capacity Mounted on
+server:/export        -     -         -       - /mnt/net
+/dev/disk1s1   488245288 200000000 288245288 41% /
