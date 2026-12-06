@@ -7,14 +7,16 @@ require 'tmpdir'
 # restoring it afterwards rather than by standing anything in for the platform. The last example asks the platform's
 # own tool for the same fact, which is what a parser that drifts from its platform is caught by.
 RSpec.describe System::Environment do
-  # A name no host sets, so "not present" is a fact rather than a guess about the runner.
-  ABSENT = 'SYSTEM_SPEC_ABSENT_VARIABLE'
-
   around do |example|
     before = ENV.to_h
     example.run
   ensure
     ENV.replace(before)
+  end
+
+  # A name no host sets, so "not present" is a fact rather than a guess about the runner.
+  def absent
+    'SYSTEM_SPEC_ABSENT_VARIABLE'
   end
 
   def tool(*command)
@@ -40,9 +42,9 @@ RSpec.describe System::Environment do
     end
 
     it 'answers false for a variable no host sets' do
-      ENV.delete(ABSENT)
+      ENV.delete(absent)
 
-      expect(described_class.exist?(ABSENT)).to be(false)
+      expect(described_class.exist?(absent)).to be(false)
     end
 
     it 'answers whether the environment holds any variable at all when given no name' do
@@ -146,6 +148,6 @@ RSpec.describe System::Environment do
 
     expect(reported).not_to be_empty
     reported.first(3).each { |name| expect(described_class.exist?(name)).to be(true) }
-    expect(described_class.exist?(ABSENT)).to be(false)
+    expect(described_class.exist?(absent)).to be(false)
   end
 end

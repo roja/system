@@ -48,6 +48,10 @@ System::OS.name     # => Current OS name as a Symbol i.e. :windows, :linux, :osx
 System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, bsd?, osx? and darwin?
 System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::CPU.count   # => Current number of CPUs, including individual cores
+
+System::Environment.exist?("HOME")             # => Is HOME set in this process's environment?
+System::Environment.path                       # => The PATH this process was given
+System::Environment.executable_exists?("ruby") # => Is ruby on the PATH?
 ```
 
 The name is a Symbol, and every known OS is also a class (`System::OS::Linux`, `System::OS::OSX`,
