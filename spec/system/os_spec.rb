@@ -76,6 +76,29 @@ RSpec.describe System::OS do
       expect(answer).to eq(:freebsd)
     end
 
+    # A case over the hierarchy is what the classes are for: one branch for every BSD rather than one for each
+    # flavour, with the same branch matching a type and the name that type answers.
+    it 'matches a family for every type below it, and for the name that type answers' do
+      by_type = [System::OS::Types::FreeBSD, System::OS::Types::OSX, System::OS::Types::Linux].map do |type|
+        case type
+        when System::OS::Types::BSD then :bsd
+        when System::OS::Types::UNIX then :unix
+        else :none
+        end
+      end
+
+      by_name = %i[freebsd osx linux].map do |name|
+        case name
+        when System::OS::Types::BSD then :bsd
+        when System::OS::Types::UNIX then :unix
+        else :none
+        end
+      end
+
+      expect(by_type).to eq(%i[bsd bsd unix])
+      expect(by_name).to eq(%i[bsd bsd unix])
+    end
+
     it 'keeps the 0.1.3 hierarchy' do
       expect(System::OS::Types::FreeBSD.ancestors).to include(System::OS::Types::BSD, System::OS::Types::UNIX)
       expect(System::OS::Types::Windows.ancestors).not_to include(System::OS::Types::UNIX)
