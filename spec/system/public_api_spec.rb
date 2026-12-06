@@ -17,6 +17,10 @@ RSpec.describe 'the public API' do
       System::OS => %i[aix? bsd? current cygwin? darwin? freebsd? hpux? irix? linux? list name netbsd? openbsd?
                        osx? solaris? to_sym unix? unknown? windows?],
       System::CPU => %i[adapter adapter= count],
+      System::Memory => %i[adapter adapter= available_bytes total_bytes],
+      System::Uptime => %i[adapter adapter= seconds],
+      System::LoadAverage => %i[adapter adapter= fifteen_minutes five_minutes one_minute],
+      System::Filesystem => %i[adapter adapter= mounts],
       System::Ruby => %i[copyright copyright? description description? engine engine? java? jruby? language name
                          patchlevel patchlevel? platform platform? release_date release_date? revision revision?
                          ruby? version version?],
@@ -28,7 +32,8 @@ RSpec.describe 'the public API' do
   # The objects a caller holds rather than calls: their instance methods are the contract.
   def instance_api
     {
-      System::Dimensions => %i[height height= to_a to_h to_s width width=]
+      System::Dimensions => %i[height height= to_a to_h to_s width width=],
+      System::Filesystem::Mount => %i[device path size_bytes]
     }
   end
 

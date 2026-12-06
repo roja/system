@@ -71,7 +71,7 @@ RSpec.describe System::CPU do
         expect(described_class.count).to eq(12)
       end
 
-      # Ladder 2c: a count this host cannot determine is not a guessed 1, and the message says what was tried.
+      # A count this host cannot determine is not a guessed 1, and the message says what was tried.
       it 'raises UnknownCount naming every path it tried when nothing answers' do
         present
         paths = ['Etc.nprocessors', 'Runtime.availableProcessors', '/proc/cpuinfo', 'sysctl -n hw.ncpu', 'NUMBER_OF_PROCESSORS']

@@ -1,0 +1,129 @@
+# frozen_string_literal: true
+
+require 'system'
+
+class System
+  # The filesystems the current host has mounted.
+  #
+  # `df -P` states each filesystem on one line, with its device, its mount point and its size in 1024-byte blocks,
+  # and is the one table that carries all three on both Linux and macOS. Windows names a volume by its drive letter
+  # and states its size in bytes. A host whose table cannot be read answers nil, because an empty list would say
+  # nothing is mounted, which is not what a failed read means.
+  #
+  # @since 1.0.0
+  module Filesystem
+    class << self
+      # The object that answers the mount table. Replace it to present another host, which is how every platform path
+      # is exercised on every runner.
+      #
+      # @return [Filesystem::Adapter]
+      # @since 1.0.0
+      def adapter
+        @adapter ||= Adapter.new
+      end
+
+      # Replace the mount table this module reads.
+      #
+      # @since 1.0.0
+      attr_writer :adapter
+
+      # Every mounted filesystem of this host.
+      #
+      # @return [Array<Filesystem::Mount>, nil] nil when the platform tool cannot be read.
+      # @since 1.0.0
+      def mounts
+        adapter.unix? ? from_df : from_volumes
+      end
+
+      private
+
+      # A `df -P` line is the device, three numbers, the capacity and the mount point, in that order. Both the device
+      # and the mount point can hold a space (`map auto_home`, `/Volumes/Time Machine`), so the line is matched from
+      # its numeric columns outwards and the two names keep their spaces.
+      DF_LINE = /\A(?<device>.+)\s+(?<blocks>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+\d+%\s+(?<path>.+)\z/
+
+      def from_df
+        adapter.df&.lines&.filter_map { |line| mount_of_df(line.chomp) }
+      end
+
+      def mount_of_df(line)
+        match = DF_LINE.match(line)
+        return unless match
+
+        Mount.new(:device => match[:device].strip, :path => match[:path], :size_bytes => match[:blocks].to_i * 1024)
+      end
+
+      # The Windows rows are a drive letter and a size, separated by the bar the adapter prints between them.
+      def from_volumes
+        adapter.volumes&.lines&.filter_map { |line| mount_of_volume(line) }
+      end
+
+      def mount_of_volume(line)
+        letter, size = line.strip.split('|')
+
+        Mount.new(:device => "#{letter}:", :path => "#{letter}:/", :size_bytes => size.to_i) if size
+      end
+    end
+
+    # One mounted filesystem: the device it came from, where it is mounted and how large it is.
+    #
+    # @since 1.0.0
+    class Mount
+      # @param [#to_h] attributes
+      # @option attributes [#to_s] :device The device, volume or server the filesystem came from.
+      # @option attributes [#to_s] :path Where the filesystem is mounted.
+      # @option attributes [#to_i] :size_bytes The size of the filesystem in bytes.
+      # @since 1.0.0
+      def initialize(attributes = {})
+        attributes = attributes.to_h
+
+        @device = attributes[:device]
+        @path = attributes[:path]
+        @size_bytes = attributes[:size_bytes]
+      end
+
+      # @return [#to_s] The device, volume or server the filesystem came from.
+      attr_reader :device
+
+      # @return [#to_s] Where the filesystem is mounted.
+      attr_reader :path
+
+      # @return [Integer] The size of the filesystem in bytes.
+      attr_reader :size_bytes
+    end
+
+    # The mount tables the current host keeps, one method per platform. The default reads the real host; a spec
+    # replaces it with one whose answers it chooses, so every platform path is exercised on every runner.
+    #
+    # A source answers nil rather than raising when this host cannot provide it.
+    #
+    # @since 1.0.0
+    class Adapter
+      # The POSIX output `df` prints with `-P`: one filesystem on each line, its size in 1024-byte blocks.
+      #
+      # @return [String, nil]
+      def df
+        IO.popen(['df', '-kP'], :err => File::NULL, &:read)
+      rescue SystemCallError
+        nil
+      end
+
+      # Each Windows volume with a drive letter, as a letter and a size in bytes on one line.
+      #
+      # @return [String, nil]
+      def volumes
+        query = 'Get-Volume | Where-Object DriveLetter | ' \
+                'ForEach-Object { "$($_.DriveLetter)|$($_.Size)" }'
+
+        IO.popen(['powershell', '-NoProfile', '-NonInteractive', '-Command', query], :err => File::NULL, &:read)
+      rescue SystemCallError
+        nil
+      end
+
+      # Whether this host has `df`, which Windows does not.
+      def unix?
+        System::OS.unix?
+      end
+    end
+  end
+end

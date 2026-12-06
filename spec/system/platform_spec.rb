@@ -1,0 +1,195 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'time'
+
+# The fixture examples pin what each path parses, on every runner. This one asks the platform's own tool for the same
+# answers, so a parser that drifts from the platform it describes is caught on that platform itself.
+RSpec.describe 'the platform the suite runs on' do
+  # The processors installed, which is the number /proc/cpuinfo and `Etc.nprocessors` both report. `nproc` without
+  # `--all` answers the affinity mask the process was started with instead.
+  def linux_count
+    tool('nproc', '--all')
+  end
+
+  # The kernel's own count on the BSDs and on macOS.
+  def unix_count
+    tool('sysctl', '-n', 'hw.ncpu')
+  end
+
+  # The WMI answer Windows keeps for the number of logical processors, summed over sockets.
+  def windows_count
+    query = '(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum'
+
+    tool('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
+  end
+
+  def platform_count
+    if System::OS.linux?
+      linux_count
+    elsif System::OS.unix?
+      unix_count
+    else
+      windows_count
+    end
+  end
+
+  def platform_name
+    case uname
+    when 'Linux' then [:linux]
+    when 'Darwin' then %i[osx darwin]
+    when /\A(Free|Open|Net)BSD\z/ then [:bsd]
+    when 'SunOS' then [:solaris]
+    else [ENV['OS'] == 'Windows_NT' ? :windows : :unknown]
+    end
+  end
+
+  # The one tool every UNIX has, and the reason a Windows host has no answer here.
+  def uname
+    tool('uname', '-s')
+  rescue SystemCallError
+    nil
+  end
+
+  # Run a tool without a shell, and read only what it prints.
+  def tool(*command)
+    IO.popen(command, :err => File::NULL, &:read).to_s.strip
+  end
+
+  # The same run, for a tool that answers one line per entry rather than one field.
+  def lines(*command)
+    tool(*command).lines.map(&:chomp).reject(&:empty?)
+  end
+
+  # The installed memory, which `free` states in bytes, `sysctl` in bytes on macOS and the Windows operating system
+  # class in kilobytes.
+  def platform_total_memory
+    if System::OS.linux?
+      tool('free', '-b')[/^Mem:\s+(\d+)/, 1].to_i
+    elsif System::OS.unix?
+      tool('sysctl', '-n', 'hw.memsize').to_i
+    else
+      windows_memory('TotalVisibleMemorySize').to_i * 1024
+    end
+  end
+
+  # What the platform says is still available, which macOS answers only by reading page statistics and so is absent
+  # here.
+  def platform_available_memory
+    if System::OS.linux?
+      tool('free', '-b')[/^Mem:.*?\s(\d+)\s*$/, 1].to_i
+    elsif System::OS.windows?
+      windows_memory('FreePhysicalMemory').to_i * 1024
+    end
+  end
+
+  def windows_memory(property)
+    tool('powershell', '-NoProfile', '-NonInteractive', '-Command',
+         "(Get-CimInstance Win32_OperatingSystem).#{property}")
+  end
+
+  # The boot moment the kernel gives this process, which `uptime -s` states on Linux and the boot time elsewhere. A
+  # host whose uptime is masked to a container reports the container's start here, and so does the library, because
+  # that is the figure the kernel gives the process.
+  def platform_uptime
+    if System::OS.linux?
+      Time.now.to_i - Time.parse(tool('uptime', '-s')).to_i
+    elsif System::OS.unix?
+      Time.now.to_i - tool('sysctl', '-n', 'kern.boottime')[/sec = (\d+)/, 1].to_i
+    else
+      tool('powershell', '-NoProfile', '-NonInteractive', '-Command',
+           '$os = Get-CimInstance Win32_OperatingSystem; [int]((Get-Date) - $os.LastBootUpTime).TotalSeconds').to_i
+    end
+  end
+
+  # The three load averages as `uptime` prints them, which separates them with spaces on macOS and with commas on
+  # Linux.
+  def platform_load_averages
+    return if System::OS.windows?
+
+    numbers = tool('uptime').match(/load averages?:\s+([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/)
+
+    numbers&.captures&.map(&:to_f)
+  end
+
+  # The mount points the platform lists, from a tool that is not the one the library reads.
+  def platform_mount_points
+    if System::OS.linux?
+      # `-l` asks for one target on each line rather than the tree a terminal is shown.
+      lines('findmnt', '-n', '-l', '-o', 'TARGET')
+    elsif System::OS.unix?
+      lines('mount').filter_map { |line| line[/ on (.+) \(/, 1] }
+    else
+      lines('powershell', '-NoProfile', '-NonInteractive', '-Command',
+            '(Get-CimInstance Win32_LogicalDisk).DeviceID')
+    end
+  end
+
+  def strip_root(point)
+    point.sub(%r{/+\z}, '')
+  end
+
+  it 'reports the CPU count the platform reports' do
+    expect(System::CPU.count).to eq(Integer(platform_count[/\d+/]))
+  end
+
+  it 'reports the operating system the platform reports' do
+    expect(platform_name).to include(System::OS.name)
+  end
+
+  # The installed total is fixed at boot, so the two readings have to agree exactly rather than nearly.
+  it 'reports the total memory the platform reports' do
+    expect(System::Memory.total_bytes).to eq(platform_total_memory)
+  end
+
+  # What is available moves as the host hands out pages, so the two readings are a moment apart. On a Linux host both
+  # read the same file within milliseconds: over twenty pairs on a busy 48 GiB host they differed by at most 0.75 MiB,
+  # and this allowance is ten times that. On a Windows runner a PowerShell start of about a second sits between them,
+  # which moved the figure by 18 MiB of 16 GB on one run, a tenth of a per cent, so the allowance there is half a per
+  # cent of the installed total rather than a fixed number of bytes.
+  it 'reports the available memory the platform reports, to within what moved between the two readings' do
+    platform = platform_available_memory
+
+    skip 'macOS states no available figure' if platform.nil?
+
+    allowance = System::OS.windows? ? System::Memory.total_bytes / 200 : 8 * 1024 * 1024
+
+    expect((System::Memory.available_bytes - platform).abs).to be <= allowance
+  end
+
+  # Both readings come from the same clock a fraction of a second apart, each truncated to a whole second.
+  it 'reports the uptime the platform reports' do
+    expect((System::Uptime.seconds - platform_uptime).abs).to be <= 2
+  end
+
+  # The load average decays over minutes, so the same figure read twice within milliseconds cannot differ by more than
+  # its second decimal place: twenty pairs on this host agreed exactly. Windows keeps no such figure at all.
+  it 'reports the load averages the platform reports' do
+    ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
+
+    if System::OS.unix?
+      expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.01)
+    else
+      expect(ours).to eq([nil, nil, nil])
+    end
+  end
+
+  # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
+  # that nothing this library reports is invented.
+  it 'reports a mount point for every mount the platform lists' do
+    ours = System::Filesystem.mounts.map { |mount| strip_root(mount.path) }
+    theirs = platform_mount_points.map { |point| strip_root(point) }
+
+    expect(ours).to include('') if System::OS.unix?
+    expect(ours - theirs).to be_empty
+  end
+
+  # GNU df can state the same size in bytes, which is the one reading that shows a 1024 multiply went the right way.
+  it 'reports the size of the root filesystem in the bytes GNU df states' do
+    skip 'only GNU df states bytes' unless System::OS.linux?
+
+    root = System::Filesystem.mounts.find { |mount| mount.path == '/' }
+
+    expect(root.size_bytes).to eq(tool('df', '-B1', '--output=size', '/').lines.last.to_i)
+  end
+end
