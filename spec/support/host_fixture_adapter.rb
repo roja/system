@@ -9,6 +9,8 @@ class HostFixtureAdapter
   ANSWERS = {
     :proc_meminfo => nil,
     :sysctl_memsize => nil,
+    :sysctl_physmem => nil,
+    :sysctl_physmem64 => nil,
     :windows_memory => nil,
     :cgroup_limit => nil,
     :cgroup_usage => nil,

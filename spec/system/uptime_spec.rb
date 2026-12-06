@@ -40,6 +40,14 @@ RSpec.describe System::Uptime do
         expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
       end
 
+      # OpenBSD and NetBSD state the boot time as plain seconds since the epoch, with no structure around them, and
+      # macOS's shape is the only one the parse accepted, so those two hosts answered nil.
+      it 'counts from a boot time stated as plain epoch seconds' do
+        present(:sysctl_boottime => "1764930000\n")
+
+        expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
+      end
+
       it 'reads the seconds since boot the Windows memory class carries, without asking for sysctl' do
         adapter = present(:unix => false, :windows_uptime => fixture('windows_uptime_seconds.txt'))
 

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'json'
+require 'open3'
 require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
@@ -58,7 +60,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
     {
       :ruby => match[1],
       :platforms => match[2].split(/,\s*/).flat_map { |list| list.split(' and ') },
-      :implementations => match[3].split(/,\s*/)
+      :implementations => match[3].split(/\s*,\s*|\s+and\s+/)
     }
   end
 
@@ -96,10 +98,38 @@ RSpec.describe 'the support the README and the gemspec claim' do
   # The prose above the line is where an engine gets claimed by accident: 1.0 dropped the import that made JRuby work,
   # so "cross-implementation" was a promise nothing ran.
   it 'claims nothing in its prose that the support line does not state' do
-    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join
+    # The support line itself is the claim being checked, so it comes out of the prose before the words in it are read
+    # as prose.
+    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join.sub(SUPPORTED_LINE, '')
     claimed = %w[JRuby TruffleRuby mruby rubinius cross-implementation].select { |word| prose.include?(word) }
 
     expect(claimed).to be_empty
+  end
+
+  # A gemspec that cannot be read is one whose claims nothing here can see: Gem::Specification.load answers nil and
+  # every example above fails with a NoMethodError rather than a finding. It reads its file list through the git
+  # command, and a host without one is a host where the gem then ships nothing.
+  it 'can be read on a host with no git command' do
+    script = <<~RUBY
+      require 'json'
+      spec = Gem::Specification.load('system.gemspec')
+      abort 'the gemspec answered nothing' unless spec
+      globbed = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) }
+      print JSON.generate([spec.version.to_s, spec.files.size, globbed.size])
+    RUBY
+    output, status = Open3.capture2e({ 'PATH' => '' }, RbConfig.ruby, '-e', script, :chdir => root.to_s)
+
+    expect(status).to be_success, output
+
+    # An interpreter on a host with nothing on its path still prints what it has to say, so the answer is the line the
+    # example asked for rather than whatever else arrived.
+    answered = output.lines.find { |line| line.start_with?('[') }
+    expect(answered).to_not be_nil, output
+
+    released, files, globbed = JSON.parse(answered)
+    expect(released).to eq(System::VERSION)
+    expect(files).to eq(globbed), "the gemspec listed #{files} files where the glob sees #{globbed}"
+    expect(files).to be > 0
   end
 
   # "Pure Ruby, no native code, and nothing to install beside it" is three claims, and each of them is read off the

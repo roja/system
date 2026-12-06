@@ -41,13 +41,14 @@ class System
         elapsed(answer.to_f.to_i) if answer && !answer.strip.empty?
       end
 
-      # macOS states when the host booted rather than how long it has been up: `{ sec = ..., usec = ... }` and then
-      # the same moment written out. The distance from then to now is the uptime.
+      # A host states when it booted rather than how long it has been up, and the distance from then to now is the
+      # uptime. macOS writes `{ sec = ..., usec = ... }` and then the same moment written out; OpenBSD and NetBSD print
+      # the seconds alone. Both are seconds since the epoch, so both are read the same way once the shape is found.
       def from_sysctl
         return unless adapter.unix?
 
         booted = adapter.sysctl_boottime
-        second = booted && booted[/sec = (\d+)/, 1]
+        second = booted && (booted[/sec = (\d+)/, 1] || booted[/\A\s*(\d{9,})\s*\z/, 1])
 
         elapsed(Time.now.to_i - second.to_i) if second
       end
