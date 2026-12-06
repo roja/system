@@ -128,6 +128,20 @@ RSpec.describe 'the dependents check' do
     end
   end
 
+  # The known users' lines are the ones nobody is watching, so a count that stops being a count has to be refused there
+  # too rather than only for the gems.
+  it 'refuses the known users when the count is no longer a count' do
+    Dir.mktmpdir('system-dependents') do |temporary|
+      dependents(File.join(temporary, 'gems'))
+      library(File.join(temporary, 'lib'), :count => '0')
+
+      output, status = check('--gems', File.join(temporary, 'gems'), '--lib', File.join(temporary, 'lib'))
+
+      expect(status).not_to be_success, output
+      expect(output).to include('users: 0 of 3 answered')
+    end
+  end
+
   it 'refuses a dependent whose name is not the Symbol this library gives' do
     Dir.mktmpdir('system-dependents') do |temporary|
       dependents(File.join(temporary, 'gems'), :os_name => ':faked.to_s')
