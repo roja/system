@@ -156,7 +156,8 @@ RSpec.describe System::Environment do
     # separator is stubbed, so the branch that reads it runs on every runner.
     it 'treats the platform alternative separator as naming a file, not a name to search for' do
       stub_const('File::ALT_SEPARATOR', '!')
-      name = 'probe!nested'
+      # Windows calls a file executable by its extension, so the probe carries one there.
+      name = System::OS.windows? ? 'probe!nested.exe' : 'probe!nested'
       write_executable(@directory, name)
       ENV['PATH'] = File.join(@directory, 'nowhere')
 
