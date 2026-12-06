@@ -59,9 +59,14 @@ RSpec.describe System::Memory do
   end
 
   describe '.available_bytes' do
-    # A number a caller formats or compares, so it answers a plausible figure on this host rather than a guess.
+    # A number a caller formats or compares, so it answers a plausible figure wherever the host states one, and nil
+    # on the host whose memory source carries only the installed total.
     it 'reports the memory still available as a positive Integer of bytes' do
-      expect(described_class.available_bytes).to be_a(Integer).and be > 0
+      if System::OS.linux? || System::OS.windows?
+        expect(described_class.available_bytes).to be_a(Integer).and be > 0
+      else
+        expect(described_class.available_bytes).to be_nil
+      end
     end
 
     context 'when the host is presented by fixtures' do

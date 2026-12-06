@@ -158,11 +158,15 @@ RSpec.describe 'the platform the suite runs on' do
   end
 
   # The load average decays over minutes, so the same figure read twice within milliseconds cannot differ by more than
-  # its second decimal place: twenty pairs on this host agreed exactly.
+  # its second decimal place: twenty pairs on this host agreed exactly. Windows keeps no such figure at all.
   it 'reports the load averages the platform reports' do
     ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
 
-    expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.01)
+    if System::OS.unix?
+      expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.01)
+    else
+      expect(ours).to eq([nil, nil, nil])
+    end
   end
 
   # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
