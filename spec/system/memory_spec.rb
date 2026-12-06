@@ -46,6 +46,14 @@ RSpec.describe System::Memory do
         expect(described_class.total_bytes).to eq(17_179_869_184)
       end
 
+      # A host that has no such name answers nothing at all rather than failing, and an empty answer is still an
+      # answer: reading it as a figure left the three names short-circuiting before the one that does answer.
+      it 'reads the name that answers where an earlier name answers nothing' do
+        present(:sysctl_memsize => '', :sysctl_physmem => fixture('sysctl_hw_physmem.txt'))
+
+        expect(described_class.total_bytes).to eq(17_179_869_184)
+      end
+
       it 'reads hw.physmem64 where the host states its memory in that name' do
         present(:sysctl_physmem64 => fixture('sysctl_hw_physmem.txt'))
 

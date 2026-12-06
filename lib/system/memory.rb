@@ -104,7 +104,10 @@ class System
       def from_sysctl
         return unless adapter.unix?
 
-        bytes(adapter.sysctl_memsize || adapter.sysctl_physmem || adapter.sysctl_physmem64)
+        # A host that does not know one of these names answers an empty string rather than failing, so the first name
+        # that *reads* as a figure is the answer, not the first that answers at all.
+        [adapter.sysctl_memsize, adapter.sysctl_physmem, adapter.sysctl_physmem64]
+          .filter_map { |value| bytes(value) }.first
       end
 
       def from_windows(index = 0)

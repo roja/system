@@ -135,17 +135,7 @@ jobs:
             PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/bin:/usr/local/sbin
             export PATH
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
-            $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect
-              puts ENV["PATH"].inspect
-              puts System::Helpers::Child.run("sysctl", "-n", "hw.physmem").inspect
-              puts [System::OS.unix?, System::Memory::Adapter.new.unix?, System::Memory.adapter.class].inspect
-              puts System::Memory.send(:from_proc).inspect
-              puts System::Memory.send(:from_sysctl).inspect
-              begin
-                puts System::Memory.total_bytes
-              rescue StandardError => error
-                puts error.message
-              end'
+            $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?, System::Memory.total_bytes].inspect'
             $ruby /usr/local/bin/rspec spec
 
   dependents:
