@@ -1,0 +1,122 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'yaml'
+
+# What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
+# The line the README states is compared with the matrix CI runs, so a platform, a Ruby version or an implementation
+# named in the README and not run in CI fails here rather than in a user's application.
+# The runner each platform is tested on, named as the workflow names it.
+PLATFORMS = {
+  'Linux' => 'ubuntu',
+  'macOS' => 'macos',
+  'Windows' => 'windows'
+}.freeze
+
+# The token each implementation's job carries: MRI is the numbered matrix, and another engine is named in the job that
+# runs it exactly as RubyGems names it.
+IMPLEMENTATIONS = {
+  'MRI' => /\bruby-version:\s*'?[\d.]+/,
+  'JRuby' => /jruby/i,
+  'TruffleRuby' => /truffleruby/i
+}.freeze
+
+# The one line a machine can read, which the prose around it then has to agree with:
+#   Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
+SUPPORTED_LINE = /^Supported: Ruby ([\d.]+) and later, on (.+), on ([^.\n]+)\.$/
+
+RSpec.describe 'the support the README and the gemspec claim' do
+  def root
+    Pathname.new(__dir__).join('..', '..')
+  end
+
+  # Both files are UTF-8 by definition, whatever locale the suite runs under.
+  def readme
+    File.read(root.join('README.md'), :encoding => Encoding::UTF_8)
+  end
+
+  def workflow
+    File.read(root.join('.github', 'workflows', 'ci.yml'), :encoding => Encoding::UTF_8)
+  end
+
+  def jobs
+    YAML.safe_load(workflow, :aliases => true).fetch('jobs')
+  end
+
+  def matrix_rubies
+    jobs.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'ruby')) }
+  end
+
+  def matrix_oses
+    jobs.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'os')) }
+  end
+
+  def supported
+    match = readme.match(SUPPORTED_LINE)
+    return unless match
+
+    {
+      :ruby => match[1],
+      :platforms => match[2].split(/,\s*/).flat_map { |list| list.split(' and ') },
+      :implementations => match[3].split(/,\s*/)
+    }
+  end
+
+  it 'states its support in one line, so that the line can be checked against CI' do
+    expect(supported).to_not be_nil,
+                             'the README states no "Supported: Ruby X and later, on <platforms>, on <engines>." line'
+  end
+
+  it 'names only platforms the matrix runs' do
+    stated = supported.fetch(:platforms)
+    runners = stated.map { |platform| PLATFORMS.fetch(platform) { platform.downcase } }
+
+    expect(PLATFORMS.keys).to include(*stated)
+    expect(matrix_oses.join(' ')).to include(*runners)
+  end
+
+  it 'names only implementations CI runs' do
+    stated = supported.fetch(:implementations)
+
+    stated.each do |implementation|
+      token = IMPLEMENTATIONS.fetch(implementation) { /#{implementation}/i }
+
+      expect(workflow).to match(token), "the README names #{implementation} and no job runs it"
+    end
+  end
+
+  it 'requires the oldest Ruby it names, and the matrix runs that version' do
+    floor = supported.fetch(:ruby)
+    declared = Gem::Specification.load(root.join('system.gemspec').to_s).required_ruby_version
+
+    expect(declared.to_s).to include(">= #{floor}")
+    expect(matrix_rubies).to include(floor)
+  end
+
+  # The prose above the line is where an engine gets claimed by accident: 1.0 dropped the import that made JRuby work,
+  # so "cross-implementation" was a promise nothing ran.
+  it 'claims nothing in its prose that the support line does not state' do
+    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join
+    claimed = %w[JRuby TruffleRuby mruby rubinius cross-implementation].select { |word| prose.include?(word) }
+
+    expect(claimed).to be_empty
+  end
+
+  # "Pure Ruby, no native code, and nothing to install beside it" is three claims, and each of them is read off the
+  # gemspec a caller installs.
+  it 'installs nothing beside itself and compiles nothing' do
+    specification = Gem::Specification.load(root.join('system.gemspec').to_s)
+
+    expect(specification.runtime_dependencies).to be_empty
+    expect(specification.extensions).to be_empty
+    expect(specification.files.grep(/\.(c|h|so|bundle|dll)\z/)).to be_empty
+  end
+
+  # The licence the gemspec and the README state is the file the gem ships, under the name RubyGems reads.
+  it 'ships the licence it declares' do
+    specification = Gem::Specification.load(root.join('system.gemspec').to_s)
+
+    expect(specification.license).to eq('MIT')
+    expect(specification.files).to include('LICENSE')
+  end
+end
