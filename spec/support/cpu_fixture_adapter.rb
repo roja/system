@@ -9,6 +9,7 @@ class CpuFixtureAdapter
     :nprocessors => nil,
     :java_processors => nil,
     :proc_cpuinfo => nil,
+    :present_cpus => nil,
     :sysctl => nil,
     :number_of_processors => nil
   }.freeze
@@ -38,6 +39,10 @@ class CpuFixtureAdapter
 
   def proc_cpuinfo
     ask(:proc_cpuinfo)
+  end
+
+  def present_cpus
+    ask(:present_cpus)
   end
 
   def sysctl
