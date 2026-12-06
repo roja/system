@@ -47,6 +47,15 @@ RSpec.describe System::Ruby do
   it_behaves_like 'a System::Ruby class method', 'release_date'
   it_behaves_like 'a System::Ruby class method', 'version'
 
+  # 0.1.3 documented an Integer and returned whatever the interpreter defined. Every Ruby this gem supports defines a
+  # String, which is the type the method now documents, and a caller comparing it to a number would have been wrong
+  # on every one of them.
+  describe '.revision' do
+    it 'reports the revision as a String on an interpreter that reports one' do
+      expect(described_class.revision).to be_a(String)
+    end
+  end
+
   describe '#name' do
     subject { described_class.name }
 
