@@ -8,14 +8,14 @@ it has been up, how loaded it is, what is mounted and what is in the environment
 platform itself keeps, so there is nothing to compile and nothing else to install.
 
 It was first written in 2010 by Roja Buck and Ryan Scott Lewis, as the pure Ruby answer to a question their other gems
-each asked in their own way: is this Windows, which UNIX, and how many CPUs may this process use. It shipped its last
-release, 0.1.3, in 2012, and the README at the time promised modules for memory, uptime, load average and mounts that
-the code never carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, with the changes
+each asked in their own way: is this Windows, which UNIX, and how many CPUs may this process use. Its last release,
+0.1.3, came in 2012, and the README then promised modules for memory, uptime, load average and mounts the code never
+carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, with the changes
 in `CHANGELOG.md` written out, and it builds the modules that README promised.
 
 ## Status
 
-Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI and JRuby.
+Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 
 1.0.0 is the version this tree builds. `gem install system` still answers 0.1.3, the 2012 release, until 1.0.0 is
 pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to make.
@@ -23,9 +23,8 @@ pushed to RubyGems; `CHANGELOG.md` lists every change a 0.1.3 caller has to make
 [![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
 
 The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
-the same questions this library answers, so a parser that drifts from the platform it describes fails on that platform.
-Beside it: a FreeBSD virtual machine, Ruby head, a comma-decimal locale, a bare `C` one, and a container capped at
-256 MiB and two CPUs.
+the questions this library answers, so a parser that drifts from its platform fails there.
+Beside it: a FreeBSD virtual machine, Ruby head, two locale runs, and a container capped at 256 MiB and two CPUs.
 
 How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
@@ -111,7 +110,7 @@ guess.
 `System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what
 the process is held to: `/proc/meminfo` states the host's figures even at `--memory=256m`. `System::Filesystem.mounts`
 reads the mount table as bytes and answers each name as UTF-8, with the bytes that are not UTF-8 replaced, so a mount
-point named in the user's own alphabet is a path like any other under `LANG=C` rather than an `ArgumentError`. On
+point named in the user's own alphabet is a path like any other under `LANG=C`. On
 Windows every drive the system lists is answered, a drive mapped to a network share or substituted for a directory
 among them, with the size of the volume behind a letter where there is one and no size where there is none; on a UNIX
 host every entry in the table is answered.
@@ -126,8 +125,8 @@ $ ruby script/packaging_check.rb        # build the gem, install it in an empty 
 $ ruby script/dependents.rb --gems      # the gems that depend on this one, and the projects found calling it
 ```
 
-A change that adds an answer adds the example comparing it with the platform's own tool in
-`spec/system/platform_spec.rb`; a parser change adds the fixture a real host printed.
+JRuby is supported on Linux and macOS, where CI runs it; a JVM on Windows does not pass the suite yet. A change that adds an answer adds the example comparing it with the
+platform's own tool in `spec/system/platform_spec.rb`; a parser change adds the fixture a real host printed.
 
 ## Licence
 

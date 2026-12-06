@@ -168,8 +168,8 @@ jobs:
       - name: Install the one gem the suite needs
         run: gem install rspec --no-document
 
-      # Windows was claimed for JRuby on the same line as Linux and macOS and had no job at all, so this one says
-      # whether the claim holds. It is allowed to fail while it is being established.
+      # A JVM on Windows does not pass the suite: it is a gap this job states rather than one the support line hides,
+      # and it is allowed to fail until the gaps it prints are closed.
       - name: Test
         run: rspec spec
 
