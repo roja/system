@@ -40,6 +40,11 @@ The name is a Symbol, and every known OS is also a class (`System::OS::Linux`, `
 `System::OS::Windows`, ...). `System::OS.current` returns the class for the host, so `System::OS.current ==
 System::OS::OSX` holds on a Mac where `System::OS.name` is `:osx`.
 
+`System::CPU.count` asks `Etc.nprocessors` first and keeps the first answer for the life of the process, because a
+core cannot appear or disappear beneath a running process. The platform files and variables are only the fallback.
+Where no path on a host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather
+than returning a guess.
+
 ###### Build Status
 
 [![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
