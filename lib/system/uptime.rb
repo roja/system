@@ -44,11 +44,13 @@ class System
 
       private
 
-      # `/proc/uptime` prints the uptime and then the seconds spent idle, and only the first field is the uptime.
+      # `/proc/uptime` prints the uptime and then the seconds spent idle, and only the first field is the uptime. A
+      # file that does not begin with a number says nothing about the uptime, and reading it as zero would say the host
+      # booted a moment ago.
       def from_proc
-        answer = adapter.proc_uptime
+        second = adapter.proc_uptime.to_s[/\A\s*(\d+)/, 1]
 
-        elapsed(answer.to_f.to_i) if answer && !answer.strip.empty?
+        elapsed(second.to_i) if second
       end
 
       # A host states when it booted rather than how long it has been up, and the distance from then to now is the

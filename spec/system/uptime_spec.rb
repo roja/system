@@ -92,6 +92,14 @@ RSpec.describe System::Uptime do
         expect(described_class.seconds).to be_nil
       end
 
+      # /proc/uptime is a file any reader can be handed garbage through, and a parse that turns it into zero says the
+      # host booted a moment ago.
+      it 'answers nil for a /proc/uptime it cannot read as a number' do
+        present(:proc_uptime => "not a number\n")
+
+        expect(described_class.seconds).to be_nil
+      end
+
       it 'answers nil when no path on this host can answer' do
         present
 
