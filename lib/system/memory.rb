@@ -215,6 +215,9 @@ class System
       CGROUP_V2 = '/sys/fs/cgroup'
       CGROUP_V1 = '/sys/fs/cgroup/memory'
 
+      # Where a Linux host states which cgroup this process is in, one line per hierarchy.
+      SELF_CGROUP = '/proc/self/cgroup'
+
       # A limit no host reaches, which is how version 1 says "no limit set" (the number is the largest a signed 64-bit
       # size can hold, rounded down to a page).
       NO_LIMIT = 1 << 60
@@ -223,14 +226,16 @@ class System
       #
       # @return [Integer, nil] nil when no limit is set, or when this host keeps no cgroup.
       def cgroup_limit
-        stated_limit(cgroup(CGROUP_V2, 'memory.max') || cgroup(CGROUP_V1, 'memory.limit_in_bytes'))
+        limit_in(CGROUP_V2, 'memory.max', self_path(:v2)) ||
+          limit_in(CGROUP_V1, 'memory.limit_in_bytes', self_path(:v1))
       end
 
       # The memory the processes in this container are holding, in bytes.
       #
       # @return [Integer, nil] nil when this host keeps no cgroup.
       def cgroup_usage
-        integer(cgroup(CGROUP_V2, 'memory.current') || cgroup(CGROUP_V1, 'memory.usage_in_bytes'))
+        usage_in(CGROUP_V2, 'memory.current', self_path(:v2)) ||
+          usage_in(CGROUP_V1, 'memory.usage_in_bytes', self_path(:v1))
       end
 
       # Whether this host has `sysctl`, which Windows does not.
@@ -239,6 +244,46 @@ class System
       end
 
       private
+
+      # `/proc/self/cgroup` states the cgroup this process is in, one line per hierarchy: version 2 on the line with
+      # no controller, and version 1 on the line naming the memory controller. A host that keeps no such file is a host
+      # with no cgroup, and the root of the hierarchy is then the only directory there is to read.
+      def self_path(version, text = process_cgroups)
+        text.to_s.each_line do |line|
+          number, controllers, path = line.strip.split(':', 3)
+          next unless path
+
+          return path if version == :v2 ? number == '0' : controllers.to_s.split(',').include?('memory')
+        end
+
+        ''
+      end
+
+      def process_cgroups
+        @process_cgroups ||= File.read(SELF_CGROUP)
+      rescue SystemCallError
+        ''
+      end
+
+      # Every directory a limit can sit in, this process's own cgroup first and the root of the hierarchy last. A
+      # systemd unit states its limit below the root, and a container running in the host's cgroup namespace sits below
+      # it too, so the root alone is not where the limit that holds this process is written.
+      def directories(root, path)
+        parts = path.to_s.split('/').reject(&:empty?)
+
+        parts.length.downto(0).map { |depth| File.join(root, *parts.first(depth)) }
+      end
+
+      # The smallest limit in the chain, which is the one the process is held to, or nil where every directory in it
+      # states that no limit is set.
+      def limit_in(root, file, path)
+        directories(root, path).filter_map { |directory| stated_limit(cgroup(directory, file)) }.min
+      end
+
+      # What the nearest directory in the chain states, which is what this process's own cgroup holds.
+      def usage_in(root, file, path)
+        directories(root, path).filter_map { |directory| integer(cgroup(directory, file)) }.first
+      end
 
       # A file beside the hierarchy, read as it was written.
       #

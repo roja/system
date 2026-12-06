@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
+require 'tmpdir'
 
 # The recorded answers live in spec/fixtures/memory: `proc_meminfo_linux.txt` is the `/proc/meminfo` of a 48 GiB Linux
 # host, `sysctl_hw_memsize.txt` holds what `sysctl -n hw.memsize` prints on a 16 GiB macOS host, and
@@ -123,6 +125,46 @@ RSpec.describe System::Memory do
 
         expect([stat.call("max\n"), stat.call((1 << 60).to_s), stat.call("268435456\n")])
           .to eq([nil, nil, 268_435_456])
+      end
+
+      # A systemd unit, or a container running in the host's own cgroup namespace, states its limit on a directory
+      # below the root of the hierarchy. Reading only the root missed it, and the process was held to a limit the
+      # library could not see, so the chain from the process's own cgroup up to the root is walked.
+      it 'takes the smallest limit in the chain above the cgroup this process is in' do
+        Dir.mktmpdir('cgroups') do |root|
+          FileUtils.mkdir_p(File.join(root, 'system.slice'))
+          File.write(File.join(root, 'memory.max'), "max\n")
+          File.write(File.join(root, 'system.slice', 'memory.max'), "268435456\n")
+
+          adapter = described_class::Adapter.new
+
+          expect(adapter.send(:limit_in, root, 'memory.max', '/system.slice/rubyd.service')).to eq(268_435_456)
+        end
+      end
+
+      # The figures the limit is read from are the ones on the cgroup that holds this process, closest first.
+      it 'reads what this process holds from its own cgroup rather than from the root' do
+        Dir.mktmpdir('cgroups') do |root|
+          FileUtils.mkdir_p(File.join(root, 'system.slice'))
+          File.write(File.join(root, 'memory.current'), "999\n")
+          File.write(File.join(root, 'system.slice', 'memory.current'), "134217728\n")
+
+          adapter = described_class::Adapter.new
+
+          expect(adapter.send(:usage_in, root, 'memory.current', '/system.slice')).to eq(134_217_728)
+        end
+      end
+
+      # Which cgroup a process is in is stated once per hierarchy: version 2 on the line with no controller, and
+      # version 1 on the line naming the memory controller.
+      it 'reads which cgroup this process is in, in both hierarchy versions' do
+        adapter = described_class::Adapter.new
+        version_two = "0::/system.slice/rubyd.service\n"
+        version_one = "12:memory:/docker/abc\n11:cpu,cpuacct:/docker/abc\n"
+
+        expect(adapter.send(:self_path, :v2, version_two)).to eq('/system.slice/rubyd.service')
+        expect(adapter.send(:self_path, :v1, version_one)).to eq('/docker/abc')
+        expect(adapter.send(:self_path, :v2, version_one)).to eq('')
       end
 
       # Real PowerShell output ends its lines with CRLF.
