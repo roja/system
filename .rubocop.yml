@@ -98,3 +98,10 @@ Metrics/MethodLength:
   Exclude:
     # A spec helper builds the table an example presents as a host, which is as long as the table.
     - 'spec/**/*'
+
+# `spec/child` holds the programs the suite runs in a fresh interpreter rather than examples: a program replaces the
+# constants an interpreter reports about itself and prints what the library answers, which is what only a child process
+# can do, so the example cops do not describe it.
+RSpec:
+  Exclude:
+    - 'spec/child/**/*'
