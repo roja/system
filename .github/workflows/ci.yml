@@ -130,6 +130,10 @@ jobs:
           # than named, and the suite's one gem is a package of its own because the interpreter does not carry RubyGems.
           prepare: pkg install -y ruby rubygem-rspec rubygem-bundler
           run: |
+            # The shell the virtual machine hands the job carries a minimal path, and the tools this library reads live
+            # in /sbin and /usr/sbin, so the job states the path a process on that host really has.
+            PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/bin:/usr/local/sbin
+            export PATH
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect'
             $ruby /usr/local/bin/rspec spec
