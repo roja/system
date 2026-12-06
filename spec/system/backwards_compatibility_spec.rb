@@ -10,6 +10,9 @@ RSpec.describe System do
   # A deprecation warning belongs to the caller's warning settings: Ruby silences the `:deprecated` category where the
   # caller has, and the line it names is the one the caller wrote rather than one inside this library.
   describe 'the deprecation warning' do
+    # The warning is said once per call per process, so an example starts by forgetting what the last one said.
+    before { System.instance_variable_set(:@deprecated, {}) }
+
     around do |example|
       before = Warning[:deprecated]
       example.run

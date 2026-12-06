@@ -59,6 +59,7 @@ RSpec.describe 'the public API' do
     it 'warns once for each deprecated call and still answers the 0.1.3 result' do
       script = <<~RUBY
         require 'system'
+        Warning[:deprecated] = true
         3.times do
           System.os
           System.operating_system
