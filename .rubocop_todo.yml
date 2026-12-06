@@ -96,6 +96,7 @@ Metrics/MethodLength:
 # Configuration parameters: CountComments, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/BlockLength:
   Exclude:
+    - 'spec/system/cpu_spec.rb'
     - 'spec/system/dimensions_spec.rb'
     - 'spec/system/ruby_spec.rb'
 
