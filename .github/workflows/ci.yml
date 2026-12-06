@@ -36,6 +36,11 @@ jobs:
       - name: Build the gem
         run: gem build system.gemspec
 
+      # The artefact is installed into an empty gem directory and the README example is run against it from outside the
+      # tree, so a file the gemspec left out, or a require that only works in the checkout, fails here.
+      - name: Install the built gem and run the README against it
+        run: ruby script/packaging_check.rb
+
   locale:
     name: A comma-decimal locale, and a bare C one
     runs-on: macos-latest
@@ -64,6 +69,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # /proc/meminfo states the host's memory inside a container capped at 256 MiB, and a process there is killed at
-      # the cap, so both readings have to answer the cap rather than the host.
-      - name: Memory figures inside a 256 MiB container
-        run: docker run --rm --memory=256m -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
+      # the cap, so both readings have to answer the cap rather than the host. The cpuset is the other half: the
+      # installed count stays the host's, and the usable count is the two CPUs the container was given.
+      - name: Figures inside a container capped at 256 MiB and two CPUs
+        run: docker run --rm --memory=256m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
