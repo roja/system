@@ -139,6 +139,47 @@ jobs:
       - name: Test
         run: rspec spec
 
+  jruby-macos:
+    name: JRuby on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JRuby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: jruby
+          bundler-cache: false
+
+      - name: Install the one gem the suite needs
+        run: gem install rspec --no-document
+
+      # A JVM's build configuration names no vendor, so this is the only job where a Mac on JRuby is asked what it is:
+      # it answered :darwin here, where 0.1.3 answered :osx, and the Linux job cannot see the difference.
+      - name: Test
+        run: rspec spec
+
+  jruby-windows:
+    name: JRuby on Windows
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JRuby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: jruby
+          bundler-cache: false
+
+      - name: Install the one gem the suite needs
+        run: gem install rspec --no-document
+
+      # A JVM on Windows does not pass the suite: it is a gap this job states rather than one the support line hides,
+      # and it is allowed to fail until the gaps it prints are closed.
+      - name: Test
+        run: rspec spec
+
   freebsd:
     name: FreeBSD
     runs-on: ubuntu-latest
