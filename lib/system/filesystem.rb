@@ -43,14 +43,29 @@ class System
       DF_LINE = /\A(?<device>.+)\s+(?<blocks>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+\d+%\s+(?<path>.+)\z/
 
       def from_df
-        adapter.df&.lines&.filter_map { |line| mount_of_df(line.chomp) }
+        table = adapter.df
+        return unless table
+
+        # The table is read as bytes: a path is whatever bytes the host keeps for it, and the process's encoding need
+        # not be the one they are in. Under `LANG=C` a mount point a user named in their own alphabet arrives as
+        # US-ASCII-tagged bytes, and matching that raises ArgumentError before any row is read.
+        table.dup.force_encoding(Encoding::BINARY).lines.filter_map { |line| mount_of_df(line.chomp) }
       end
 
       def mount_of_df(line)
         match = DF_LINE.match(line)
         return unless match
 
-        Mount.new(:device => match[:device].strip, :path => match[:path], :size_bytes => match[:blocks].to_i * 1024)
+        Mount.new(:device => name(match[:device].strip), :path => name(match[:path]),
+                  :size_bytes => match[:blocks].to_i * 1024)
+      end
+
+      # The bytes of a name as a String a caller can use: UTF-8 where they are UTF-8, and with the undecodable bytes
+      # replaced where they are not, so a name is never handed out in an encoding that raises when it is printed.
+      def name(bytes)
+        name = bytes.dup.force_encoding(Encoding::UTF_8)
+
+        name.valid_encoding? ? name : name.scrub
       end
 
       # The Windows rows are a drive letter and a size, separated by the bar the adapter prints between them.
@@ -103,9 +118,7 @@ class System
       #
       # @return [String, nil]
       def df
-        IO.popen(['df', '-kP'], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run_bytes('df', '-kP')
       end
 
       # Each Windows volume with a drive letter, as a letter and a size in bytes on one line.
@@ -115,9 +128,7 @@ class System
         query = 'Get-Volume | Where-Object DriveLetter | ' \
                 'ForEach-Object { "$($_.DriveLetter)|$($_.Size)" }'
 
-        IO.popen(['powershell', '-NoProfile', '-NonInteractive', '-Command', query], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
       end
 
       # Whether this host has `df`, which Windows does not.

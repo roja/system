@@ -73,6 +73,11 @@ JVM limit pinned it, and is read on every call because a running process can be 
 host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather than returning a
 guess.
 
+`System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what
+the process is held to: `/proc/meminfo` states the host's figures even at `--memory=256m`. `System::Filesystem.mounts`
+reads the mount table as bytes and answers each name as UTF-8, with the bytes that are not UTF-8 replaced, so a mount
+point named in the user's own alphabet is a path like any other under `LANG=C` rather than an `ArgumentError`.
+
 ###### Build Status
 
 [![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)

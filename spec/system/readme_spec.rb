@@ -5,8 +5,9 @@ require 'spec_helper'
 # The README's example is the only documentation most callers read, so a call it makes has to keep working: a method
 # renamed or removed on this side fails here rather than in their application.
 RSpec.describe 'the README example' do
+  # The README is UTF-8 by definition, whatever locale the suite runs under.
   def readme
-    Pathname.new(__dir__).join('..', '..', 'README.md').read
+    File.read(Pathname.new(__dir__).join('..', '..', 'README.md'), :encoding => Encoding::UTF_8)
   end
 
   # The ruby block under Usage, which is the one a caller copies out.

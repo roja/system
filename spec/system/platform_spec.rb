@@ -63,14 +63,26 @@ RSpec.describe 'the platform the suite runs on' do
     nil
   end
 
-  # Run a tool without a shell, and read only what it prints.
+  # Run a tool without a shell, and read only what it prints. Every tool this example compares numbers with runs under
+  # `LC_ALL=C`, as the library's own children do: macOS localises what `uptime` and `sysctl` print, and an oracle that
+  # read `2,82` as two numbers would disagree with a library that had read it correctly.
   def tool(*command)
-    IO.popen(command, :err => File::NULL, &:read).to_s.strip
+    IO.popen({ 'LC_ALL' => 'C' }, command, :err => File::NULL, &:read).to_s.strip
   end
 
   # The same run, for a tool that answers one line per entry rather than one field.
   def lines(*command)
     tool(*command).lines.map(&:chomp).reject(&:empty?)
+  end
+
+  # A tool whose output names paths keeps this process's own locale, because a path is whatever bytes the host keeps
+  # for it and it is the locale that decides whether those bytes can be written at all.
+  def localised(*command)
+    IO.popen(command, :err => File::NULL, &:read).to_s.strip
+  end
+
+  def localised_lines(*command)
+    localised(*command).lines.map(&:chomp).reject(&:empty?)
   end
 
   # The installed memory, which `free` states in bytes, `sysctl` in bytes on macOS and the Windows operating system
@@ -128,17 +140,24 @@ RSpec.describe 'the platform the suite runs on' do
   def platform_mount_points
     if System::OS.linux?
       # `-l` asks for one target on each line rather than the tree a terminal is shown.
-      lines('findmnt', '-n', '-l', '-o', 'TARGET')
+      localised_lines('findmnt', '-n', '-l', '-o', 'TARGET')
     elsif System::OS.unix?
-      lines('mount').filter_map { |line| line[/ on (.+) \(/, 1] }
+      localised_lines('mount').filter_map { |line| line[/ on (.+) \(/, 1] }
     else
-      lines('powershell', '-NoProfile', '-NonInteractive', '-Command',
-            '(Get-CimInstance Win32_LogicalDisk).DeviceID')
+      localised_lines('powershell', '-NoProfile', '-NonInteractive', '-Command',
+                      '(Get-CimInstance Win32_LogicalDisk).DeviceID')
     end
   end
 
   def strip_root(point)
     point.sub(%r{/+\z}, '')
+  end
+
+  # Under a locale that cannot write a path's own bytes the platform substitutes them (`?` on macOS in the C locale),
+  # so both sides are reduced to the ASCII skeleton a locale cannot change before they are compared. A different mount
+  # point still differs; only the letters the locale mangles are put beyond comparison.
+  def comparable(point)
+    point.dup.force_encoding(Encoding::UTF_8).scrub('?').gsub(/[^\x20-\x7e]/, '?')
   end
 
   it 'reports the CPU count the platform reports' do
@@ -160,17 +179,25 @@ RSpec.describe 'the platform the suite runs on' do
 
   # What is available moves as the host hands out pages, so the two readings are a moment apart. On a Linux host both
   # read the same file within milliseconds: over twenty pairs on a busy 48 GiB host they differed by at most 0.75 MiB,
-  # and this allowance is ten times that. On a Windows runner a PowerShell start of about a second sits between them,
-  # which moved the figure by 18 MiB of 16 GB on one run, a tenth of a per cent, so the allowance there is half a per
-  # cent of the installed total rather than a fixed number of bytes.
+  # and this allowance is ten times that.
+  #
+  # Windows is the other case: each reading starts its own PowerShell, about a second apart, and memory moves across
+  # the whole runner in between. Two measurements bound the allowance rather than a figure picked here: the audit saw
+  # 18 MiB of a 16 GB host move between a pair of readings, and a busy runner has since moved it by 90 MiB. One per
+  # cent of the installed total covers both by a wide margin, and it is still two orders of magnitude below the
+  # mistake this example exists to catch: a container's 256 MiB answering as its host's 40 GiB.
   it 'reports the available memory the platform reports, to within what moved between the two readings' do
     platform = platform_available_memory
 
     skip 'macOS states no available figure' if platform.nil?
 
-    allowance = System::OS.windows? ? System::Memory.total_bytes / 200 : 8 * 1024 * 1024
+    ours = System::Memory.available_bytes
 
-    expect((System::Memory.available_bytes - platform).abs).to be <= allowance
+    expect(ours).to_not be_nil
+
+    allowance = System::OS.windows? ? System::Memory.total_bytes / 100 : 8 * 1024 * 1024
+
+    expect((ours - platform).abs).to be <= allowance
   end
 
   # Both readings come from the same clock a fraction of a second apart, each truncated to a whole second.
@@ -193,8 +220,8 @@ RSpec.describe 'the platform the suite runs on' do
   # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
   # that nothing this library reports is invented.
   it 'reports a mount point for every mount the platform lists' do
-    ours = System::Filesystem.mounts.map { |mount| strip_root(mount.path) }
-    theirs = platform_mount_points.map { |point| strip_root(point) }
+    ours = System::Filesystem.mounts.map { |mount| comparable(strip_root(mount.path)) }
+    theirs = platform_mount_points.map { |point| comparable(strip_root(point)) }
 
     expect(ours).to include('') if System::OS.unix?
     expect(ours - theirs).to be_empty
