@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+# Callers read these answers off the namespace, so a method that appears or disappears unannounced breaks them
+# silently, and a method whose arrival depends on the interpreter's own constants makes the surface move under a
+# caller's feet without a release note. The list below is the contract: changing it is a deliberate edit here.
+RSpec.describe 'the public API' do
+  # Where the child interpreter below finds the tree under test.
+  def lib
+    Pathname.new(__dir__).join('..', '..', 'lib').expand_path.to_s
+  end
+
+  def api
+    {
+      System => %i[java? jruby? operating_system os],
+      System::OS => %i[aix? bsd? current cygwin? darwin? freebsd? hpux? irix? linux? list name netbsd? openbsd?
+                       osx? solaris? to_sym unix? unknown? windows?],
+      System::CPU => %i[adapter adapter= count],
+      System::Ruby => %i[copyright copyright? description description? engine engine? java? jruby? language name
+                         patchlevel patchlevel? platform platform? release_date release_date? revision revision?
+                         ruby? version version?]
+    }
+  end
+
+  it 'answers exactly the listed methods on each namespace' do
+    answered = api.to_h { |namespace, _| [namespace, namespace.methods(false).sort] }
+    announced = api.transform_values(&:sort)
+
+    expect(answered).to eq(announced)
+  end
+
+  # The 0.1 calls go in 2.0 and warn until then, once each. `HostSystem` is a constant, and a constant cannot warn
+  # without closing over constant lookup, so only the calls warn. A fresh interpreter is what makes the count exact:
+  # the warning is process-global, so counting it inside this suite would depend on which example ran first.
+  describe 'the 0.1 compatibility layer' do
+    it 'warns once for each deprecated call and still answers the 0.1.3 result' do
+      script = <<~RUBY
+        require 'system'
+        3.times do
+          System.os
+          System.operating_system
+          System.java?
+          System.jruby?
+        end
+        puts [System.os, System.operating_system, System.java?, System.jruby?, HostSystem == System].inspect
+      RUBY
+
+      output = IO.popen([RbConfig.ruby, '-I', lib, '-e', script], :err => %i[child out], &:read)
+      raise "the run failed: #{output}" unless $?.success?
+
+      warnings, answers = output.lines.map(&:chomp).partition { |line| line.include?('deprecated') }
+      os_name = System::OS.name.inspect
+      calls = %w[System.os System.operating_system System.java? System.jruby?]
+
+      expect(warnings.map { |line| line[/System\.\w+\??/] }).to eq(calls)
+      expect(warnings).to all(include('2.0'))
+      expect(answers).to eq(["[#{os_name}, #{os_name}, #{System::Ruby.java?}, #{System::Ruby.jruby?}, true]"])
+    end
+  end
+end

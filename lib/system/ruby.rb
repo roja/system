@@ -1,164 +1,166 @@
 class System
   # Information about the current Ruby interpreter.
   #
+  # Each accessor reads one constant the interpreter fixes when it is built, and answers nil where an interpreter does
+  # not define it. The methods are written out rather than reflected over the `RUBY_*` constants, so that the surface
+  # a caller sees stays still: a reflected surface grows when an interpreter adds a constant and shrinks when one
+  # goes, and neither is a release note.
+  #
   # @since 0.1.1
   module Ruby
     class << self
-      # @method copyright
       # Get the current Ruby interpreter's copyright.
       #
-      # @since 0.1.1
-      # @return [String] The current Ruby interpreter's copyright.
+      # @return [String, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.copyright # => "ruby - Copyright (C) 1993-2012 Yukihiro Matsumoto"
+      # @since 0.1.1
+      def copyright
+        defined?(RUBY_COPYRIGHT) ? RUBY_COPYRIGHT : nil
+      end
 
-      # @method copyright?
       # Get whether the copyright exists.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.copyright  # => "ruby - Copyright (C) 1993-2012 Yukihiro Matsumoto"
-      #   System::Ruby.copyright? # => true
+      # @since 0.1.3
+      def copyright?
+        !copyright.nil?
+      end
 
-      # @method description
-      # Get the current Ruby interpreter's description which includes the engine, version, release date, revision, and platform.
+      # Get the current Ruby interpreter's description, which includes the engine, version, release date, revision
+      # and platform.
       #
-      # @since 0.1.1
-      # @return [String] The current Ruby interpreter's engine.
+      # @return [String, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.description # => "ruby 1.9.3p327 (2012-11-10 revision 37606) [x86_64-darwin12.2.0]"
+      # @since 0.1.1
+      def description
+        defined?(RUBY_DESCRIPTION) ? RUBY_DESCRIPTION : nil
+      end
 
-      # @method description?
       # Get whether the description exists.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.description  # => "ruby 1.9.3p327 (2012-11-10 revision 37606) [x86_64-darwin12.2.0]"
-      #   System::Ruby.description? # => true
+      # @since 0.1.3
+      def description?
+        !description.nil?
+      end
 
-      # @method engine
       # Get the current Ruby interpreter's engine.
       #
-      # @since 0.1.1
-      # @return [String] The current Ruby interpreter's engine.
+      # @return [String, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.engine # => "ruby"
+      # @since 0.1.1
+      def engine
+        defined?(RUBY_ENGINE) ? RUBY_ENGINE : nil
+      end
 
-      # @method engine?
       # Get whether we have information about the engine.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.engine # => "ruby"
-      #   System::Ruby.engine? # => true
+      # @since 0.1.3
+      def engine?
+        !engine.nil?
+      end
 
-      # @method patchlevel
       # Get the current Ruby interpreter's patch-level.
       #
-      # @since 0.1.1
-      # @return [Integer] The current Ruby interpreter's patch-level.
+      # @return [Integer, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.patchlevel # => 286
+      # @since 0.1.1
+      def patchlevel
+        defined?(RUBY_PATCHLEVEL) ? RUBY_PATCHLEVEL : nil
+      end
 
-      # @method patchlevel?
       # Get whether we have information about the patchlevel.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.patchlevel # => 286
-      #   System::Ruby.patchlevel? # => true
+      # @since 0.1.3
+      def patchlevel?
+        !patchlevel.nil?
+      end
 
-      # @method platform
       # Get the system platform the current Ruby interpreter is running on.
       #
-      # @since 0.1.1
-      # @return [String] The system platform the current Ruby interpreter is running on.
+      # @return [String, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.platform # => "x86_64-darwin12.2.0"
+      # @since 0.1.1
+      def platform
+        defined?(RUBY_PLATFORM) ? RUBY_PLATFORM : nil
+      end
 
-      # @method platform?
       # Get whether we have information about the platform.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.platform # => "x86_64-darwin12.2.0"
-      #   System::Ruby.platform? # => true
-
-      # @method revision
-      # Get the current Ruby interpreter's revision.
-      #
-      # @since 0.1.1
-      # @return [Integer] The current Ruby interpreter's revision.
-      # @example
-      #   System::Ruby.revision # => 37165
-
-      # @method revision?
-      # Get whether we have information about the revision.
-      #
       # @since 0.1.3
-      # @return [true, false]
-      # @example
-      #   System::Ruby.revision # => 37165
-      #   System::Ruby.revision? # => true
+      def platform?
+        !platform.nil?
+      end
 
-      # @method release_date
       # Get the current Ruby interpreter's release date.
       #
+      # @return [String, nil] nil on an interpreter that does not report one.
+      # @example
+      #   System::Ruby.release_date # => "2012-10-12"
       # @since 0.1.1
-      # @return [String] The current Ruby interpreter's release date.
-      # @example
-      #   System::Ruby.release_date # => "2012-10-12"
+      def release_date
+        defined?(RUBY_RELEASE_DATE) ? RUBY_RELEASE_DATE : nil
+      end
 
-      # @method release_date?
-      # Get whether we have information about the release_date.
+      # Get whether we have information about the release date.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.release_date # => "2012-10-12"
-      #   System::Ruby.release_date? # => true
+      # @since 0.1.3
+      def release_date?
+        !release_date.nil?
+      end
 
-      # @method version
+      # Get the current Ruby interpreter's revision.
+      #
+      # @return [String, nil] the revision the interpreter was built from, or nil on an interpreter that does not
+      #   report one. A String since Ruby 3.0; 0.1.3 documented an Integer and returned whatever the interpreter
+      #   defined.
+      # @example
+      #   System::Ruby.revision # => "48857d6f2e"
+      # @since 0.1.1
+      def revision
+        defined?(RUBY_REVISION) ? RUBY_REVISION : nil
+      end
+
+      # Get whether we have information about the revision.
+      #
+      # @return [true, false]
+      # @since 0.1.3
+      def revision?
+        !revision.nil?
+      end
+
       # Get the current Ruby interpreter's version.
       #
-      # @since 0.1.1
-      # @return [String] The current Ruby interpreter's version.
+      # @return [String, nil] nil on an interpreter that does not report one.
       # @example
       #   System::Ruby.version # => "1.9.3"
+      # @since 0.1.1
+      def version
+        defined?(RUBY_VERSION) ? RUBY_VERSION : nil
+      end
 
-      # @method version?
       # Get whether we have information about the version.
       #
-      # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::Ruby.version # => "1.9.3"
-      #   System::Ruby.version? # => true
-
-      %i[copyright description engine patchlevel platform revision release_date version].each do |method_name|
-        const_name = "RUBY_#{method_name.to_s.upcase}"
-
-        define_method(method_name) do
-          return nil unless Object.const_defined?(const_name)
-
-          Object.const_get(const_name)
-        end
-
-        define_method("#{method_name}?") do
-          !send(method_name).nil?
-        end
+      # @since 0.1.3
+      def version?
+        !version.nil?
       end
 
       INTERPRETERS = %i[mri mruby jruby rubinius maglev].freeze
 
       # Get the current Ruby interpreter's name.
       #
-      # @return [nil, Symbol] A symbol from the {INTERPRETERS} hash's values or nil if unknown.
+      # @return [nil, Symbol] A symbol from the {INTERPRETERS} list or nil if unknown.
       # @since 0.1.3
       def name
         return nil unless engine?
