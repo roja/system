@@ -44,6 +44,14 @@ RSpec.describe 'the release check' do
     expect(output).to include(version)
   end
 
+  it 'says a check was skipped rather than passing one it never ran' do
+    output, status = check('--offline')
+
+    expect(status).to be_success, output
+    expect(output).to include('skipped: the version is above every published one')
+    expect(output).not_to include('ok: the version is above every published one')
+  end
+
   it 'refuses a CHANGELOG whose newest entry is not the version the gemspec ships' do
     changelog = "## [0.9.0] - 2026-01-01\n\n- something.\n"
 

@@ -35,7 +35,9 @@ class ReleaseCheck
 
     checks.each do |name, check|
       problem = check.call
-      if problem
+      if problem == :skipped
+        puts "skipped: #{name}"
+      elsif problem
         refusals += 1
         warn "refused: #{name}: #{problem}"
       else
@@ -122,8 +124,9 @@ class ReleaseCheck
   # Publishing a version RubyGems already carries either replaces a released gem or makes a second gem under one
   # number, and both are the fault the version scheme exists to prevent.
   def published
-    # An answer supplied here is the answer, so the query is only skipped when nothing supplied one.
-    return if @offline && @published.nil?
+    # A check that was asked for and not run says so, rather than printing ok beside a query nobody made: a reader of
+    # the output cannot otherwise tell a version placed among the published ones from one that was never placed.
+    return :skipped if @offline && @published.nil?
     return if version.nil?
 
     published = published_versions

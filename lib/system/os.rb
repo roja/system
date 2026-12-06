@@ -73,12 +73,17 @@ class System
           other == to_sym || super
         end
 
-        # The same, for a `case` statement whose subject is a type.
+        # The same, for a `case` statement: a family matches every type below it, and a name matches the type that
+        # answers it, so one branch covers every BSD rather than one branch for each flavour.
         #
-        # @param other [Object]
+        # @param other [Class, Symbol]
         # @return [true, false]
         def ===(other)
-          other == to_sym || super
+          candidate = other.is_a?(Module) ? other : Types.list.find { |known| known.to_sym == other }
+
+          return !!(candidate <= self) if candidate.is_a?(Module) && candidate <= Types
+
+          super
         end
 
         # Every known type, the families included.

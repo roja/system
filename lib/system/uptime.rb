@@ -37,6 +37,7 @@ class System
       # The time since this host booted.
       #
       # @return [Integer, nil] Seconds, or nil when no path on this host can answer.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def seconds
         from_proc || from_sysctl || from_windows

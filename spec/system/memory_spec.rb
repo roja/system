@@ -213,6 +213,18 @@ RSpec.describe System::Memory do
 
         expect(described_class.available_bytes).to eq(8_388_608 * 1024)
       end
+
+      # The installed figure is fixed at boot, so asking what is available must not ask the host for it again: on macOS
+      # that was three `sysctl` processes on every call, spent to answer nil.
+      it 'reads the installed total once, however often the available figure is asked for' do
+        present(:sysctl_memsize => fixture('sysctl_hw_memsize.txt'))
+
+        described_class.total_bytes
+        described_class.available_bytes
+        described_class.available_bytes
+
+        expect(described_class.adapter.asked.count(:sysctl_memsize)).to eq(1)
+      end
     end
   end
 end

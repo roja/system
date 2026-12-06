@@ -5,12 +5,11 @@ require 'rbconfig'
 
 require 'system/version'
 
-# There is deliberately no `java_import java.lang.System` here. On JRuby it replaced this library's own `System`
-# with the
-# Java proxy class, because the import ran after `system/version` had defined the Ruby one, and every module below it
-# went missing. JRuby reaches the JVM's class as `java.lang.System` without an import.
+# There is deliberately no `java_import java.lang.System` here. On JRuby it replaced this library's own `System` with
+# the Java proxy class, because the import ran after `system/version` had defined the Ruby one, and every module below
+# it went missing. JRuby reaches the JVM's class as `java.lang.System` without an import.
 
-# System is a cross-platform and cross-implementation interface to gather system information from the current host.
+# System gathers what the host it runs on reports, across the platforms and interpreters the README supports.
 #
 # System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem, etc..
 #

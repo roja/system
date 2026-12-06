@@ -95,6 +95,14 @@ RSpec.describe 'the support the README and the gemspec claim' do
     expect(matrix_rubies).to include(floor)
   end
 
+  # RubyGems shows one link per name and warns on every build that files the same uri under two, so each uri is stated
+  # once: the build log is what a release reads, and a warning in it hides the next one.
+  it 'files each uri the gemspec states under one name' do
+    metadata = Gem::Specification.load(root.join('system.gemspec').to_s).metadata
+
+    expect(metadata.values.uniq).to eq(metadata.values)
+  end
+
   # A platform and an engine named on one line are one claim: the line says a call works on every combination of them,
   # so every combination has to be a job. Two lists that each name what CI runs are not that claim, and a Mac on JRuby
   # answered :darwin with every job green.

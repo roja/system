@@ -30,6 +30,7 @@ class System
       # Every mounted filesystem of this host.
       #
       # @return [Array<Filesystem::Mount>, nil] nil when the platform tool cannot be read.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def mounts
         adapter.unix? ? from_df : from_volumes

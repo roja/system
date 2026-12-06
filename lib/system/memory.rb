@@ -3,7 +3,7 @@
 require 'system'
 
 class System
-  # Information about the memory the current host has installed and can still hand out.
+  # Information about the memory this host can give a process, and can still hand out.
   #
   # The total is fixed at boot and the answer is in bytes, so a caller can divide by it. What is available moves with
   # every allocation, so it is read afresh each time, and it is an estimate by nature: a host that cannot state one
@@ -40,10 +40,12 @@ class System
         @adapter = new_adapter
       end
 
-      # The memory installed in this host.
+      # The memory this host can give a process: the installed total, or a container's own limit where one is set
+      # below it, because that limit is what the process is held to.
       #
       # @return [Integer] Bytes.
       # @raise [UnknownTotal] when no path on this host can answer.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def total_bytes
         installed = installed_memory
@@ -57,6 +59,7 @@ class System
       # The memory a process can still be given without the host swapping, which is what `MemAvailable` states.
       #
       # @return [Integer, nil] Bytes, or nil on a host that cannot state one.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def available_bytes
         [from_proc_available || from_windows_available, cgroup_available].compact.min
@@ -77,11 +80,20 @@ class System
 
       # The limit a container puts on this process, where it is below the host's own total. A cgroup that holds the
       # whole machine imposes nothing, and the host's own figures then stand.
+      #
+      # The total is the memoised one, because a host states it once at boot and asking again is a process: on macOS
+      # every available-memory call read it three times through `sysctl` only to find no limit and answer nil.
       def container_limit(installed = nil)
         limit = adapter.cgroup_limit
-        installed ||= from_proc || from_sysctl || from_windows
+        return unless limit
 
-        limit if installed && limit && limit < installed
+        installed ||= begin
+          installed_memory
+        rescue UnknownTotal
+          nil
+        end
+
+        limit if installed && limit < installed
       end
 
       # What is left under the container's limit, which `/proc/meminfo` does not state: that file carries the host's
