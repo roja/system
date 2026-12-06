@@ -46,6 +46,43 @@ RSpec.describe System::Memory do
         expect(adapter.asked).to_not include(:sysctl_memsize)
       end
 
+      # A container capped at 256 MiB still reads the host's 40 GiB from /proc/meminfo, and a process there is
+      # killed at the cap, so both figures answer the smaller of the host's and the container's.
+      it 'answers the container limit rather than the host total' do
+        present(:proc_meminfo => fixture('proc_meminfo_linux.txt'),
+                :cgroup_limit => 268_435_456, :cgroup_usage => 134_217_728)
+
+        expect(described_class.total_bytes).to eq(268_435_456)
+        expect(described_class.available_bytes).to eq(268_435_456 - 134_217_728)
+      end
+
+      # A cgroup that holds the whole machine imposes nothing: a limit equal to the host's total is not a container
+      # cap, and the host's own finer figures stand rather than a coarser subtraction from the same number.
+      it 'ignores a limit that is not below the host total' do
+        present(:proc_meminfo => fixture('proc_meminfo_linux.txt'),
+                :cgroup_limit => 50_331_648 * 1024, :cgroup_usage => 40 * 1024 * 1024 * 1024)
+
+        expect(described_class.total_bytes).to eq(50_331_648 * 1024)
+        expect(described_class.available_bytes).to eq(49_937_052 * 1024)
+      end
+
+      # A host without a cgroup, or a container with no limit set, is a host whose own figures stand.
+      it 'answers the host figures when no cgroup sets a limit' do
+        present(:proc_meminfo => fixture('proc_meminfo_linux.txt'), :cgroup_usage => 134_217_728)
+
+        expect(described_class.total_bytes).to eq(50_331_648 * 1024)
+      end
+
+      # Version 2 states the word "max" where no limit is set, and version 1 a number no host reaches: neither is a
+      # two-exabyte container.
+      it 'ignores both ways a cgroup states that no limit is set' do
+        adapter = System::Memory::Adapter.new
+        stat = ->(value) { adapter.send(:stated_limit, value) }
+
+        expect([stat.call("max\n"), stat.call((1 << 60).to_s), stat.call("268435456\n")])
+          .to eq([nil, nil, 268_435_456])
+      end
+
       # A total no path can answer raises and names what was tried, rather than answering zero.
       it 'raises UnknownTotal naming every path it tried when nothing answers' do
         present

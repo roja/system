@@ -10,6 +10,8 @@ class HostFixtureAdapter
     :proc_meminfo => nil,
     :sysctl_memsize => nil,
     :windows_memory => nil,
+    :cgroup_limit => nil,
+    :cgroup_usage => nil,
     :proc_uptime => nil,
     :sysctl_boottime => nil,
     :windows_uptime => nil,

@@ -46,6 +46,23 @@ RSpec.describe System::LoadAverage do
           .to eq([1.23, 1.45, 1.67])
       end
 
+      # macOS localises what sysctl prints: under a German, French or other comma-decimal locale the table is
+      # `{ 2,97 2,36 2,10 }`, and a decimal-point scan reads that as 2, 97 and 2.
+      it 'reads a comma decimal point as a decimal point, not as a separator between numbers' do
+        present(:sysctl_loadavg => fixture('sysctl_vm_loadavg_comma.txt'))
+
+        expect([described_class.one_minute, described_class.five_minutes, described_class.fifteen_minutes])
+          .to eq([2.97, 2.36, 2.10])
+      end
+
+      # Two numbers are not three averages, and answering from them would put a wrong figure in front of a caller.
+      it 'answers nil when the tool prints fewer than three numbers' do
+        present(:sysctl_loadavg => fixture('sysctl_vm_loadavg_two_numbers.txt'))
+
+        expect([described_class.one_minute, described_class.five_minutes, described_class.fifteen_minutes])
+          .to eq([nil, nil, nil])
+      end
+
       # The platform has no such figure, so every average answers nil rather than a zero a caller would chart as a
       # real reading, and nothing is run to look for one.
       it 'answers nil on Windows, which reports no load average' do

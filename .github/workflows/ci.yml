@@ -35,3 +35,35 @@ jobs:
 
       - name: Build the gem
         run: gem build system.gemspec
+
+  locale:
+    name: A comma-decimal locale, and a bare C one
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      # macOS localises what sysctl prints, so this is the run that would read `{ 2,97 2,36 2,10 }` as 2, 97 and 2.
+      - name: German locale
+        run: LC_ALL=de_DE.UTF-8 LANG=de_DE.UTF-8 bundle exec rspec
+
+      # A bare C locale is what systemd, cron and an image without LANG hand a process, and it is where a mount point
+      # named in the user's own alphabet used to raise.
+      - name: C locale
+        run: LC_ALL=C LANG=C bundle exec rspec
+
+  container:
+    name: A container with a memory limit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # /proc/meminfo states the host's memory inside a container capped at 256 MiB, and a process there is killed at
+      # the cap, so both readings have to answer the cap rather than the host.
+      - name: Memory figures inside a 256 MiB container
+        run: docker run --rm --memory=256m -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb

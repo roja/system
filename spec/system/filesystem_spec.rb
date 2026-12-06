@@ -60,6 +60,30 @@ RSpec.describe System::Filesystem do
         expect(adapter.asked).to_not include(:df)
       end
 
+      # A mount point named in the user's own alphabet is a path like any other. Under `LANG=C` the table arrives
+      # tagged US-ASCII, and matching it raised ArgumentError before a single row was read.
+      it 'reads a non-ASCII mount point without raising, whatever encoding the table arrives in' do
+        table = fixture('df_kP_linux_nonascii.txt')
+
+        [Encoding::UTF_8, Encoding::US_ASCII, Encoding::BINARY].each do |encoding|
+          present(:df => table.dup.force_encoding(encoding))
+
+          expect(described_class.mounts.map(&:path)).to include('/mnt/café')
+        end
+      end
+
+      # A path whose bytes are not UTF-8 cannot be answered as UTF-8, and handing one out raises when a caller prints
+      # it, so the undecodable bytes are replaced rather than passed on.
+      it 'answers a path whose bytes are not UTF-8 with the undecodable bytes replaced' do
+        present(:df => fixture('df_kP_linux_nonascii.txt'))
+
+        paths = described_class.mounts.map(&:path)
+        undecodable = paths.find { |path| path.start_with?('/mnt/caf') && path != '/mnt/café' }
+
+        expect(paths).to all(be_valid_encoding)
+        expect(undecodable).to include("\uFFFD")
+      end
+
       # An empty list would say nothing is mounted, which is not what a failed read means.
       it 'answers nil when the platform tool cannot be read' do
         present
