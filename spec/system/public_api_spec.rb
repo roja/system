@@ -51,9 +51,10 @@ RSpec.describe 'the public API' do
 
       warnings, answers = output.lines.map(&:chomp).partition { |line| line.include?('deprecated') }
       os_name = System::OS.name.inspect
+      calls = %w[System.os System.operating_system System.java? System.jruby?]
 
-      expect(warnings.size).to eq(4)
-      expect(warnings).to all(match(/\A.+(System\.(os|operating_system|java\?|jruby\?)).+deprecated/))
+      expect(warnings.map { |line| line[/System\.\w+\??/] }).to eq(calls)
+      expect(warnings).to all(include('2.0'))
       expect(answers).to eq(["[#{os_name}, #{os_name}, #{System::Ruby.java?}, #{System::Ruby.jruby?}, true]"])
     end
   end
