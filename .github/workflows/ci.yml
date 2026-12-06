@@ -30,5 +30,8 @@ jobs:
       - name: Test
         run: bundle exec rspec
 
+      - name: Compare the CPU count and the OS name with the platform's own tools
+        run: bundle exec rspec spec/system/cpu_platform_spec.rb
+
       - name: Build the gem
         run: gem build system.gemspec
