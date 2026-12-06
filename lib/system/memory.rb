@@ -20,7 +20,7 @@ class System
     # The paths the total consults, in the order it consults them, named as a caller would recognise them.
     #
     # @since 1.0.0
-    SOURCES = '/proc/meminfo, sysctl -n hw.memsize and Win32_OperatingSystem'
+    SOURCES = '/proc/meminfo, sysctl -n hw.memsize, hw.physmem or hw.physmem64, and Win32_OperatingSystem'
 
     class << self
       # The object that answers each platform fact these methods consult. Replace it to present another host, which is
@@ -99,10 +99,12 @@ class System
         meminfo_field(/^MemAvailable:\s+(\d+)/)
       end
 
+      # macOS states the installed memory in hw.memsize; FreeBSD states it in hw.physmem, and OpenBSD and NetBSD in
+      # hw.physmem64. Each is a plain count of bytes, and each host answers exactly one of the three names.
       def from_sysctl
         return unless adapter.unix?
 
-        bytes(adapter.sysctl_memsize)
+        bytes(adapter.sysctl_memsize || adapter.sysctl_physmem || adapter.sysctl_physmem64)
       end
 
       def from_windows(index = 0)
@@ -151,6 +153,20 @@ class System
       # @return [String, nil]
       def sysctl_memsize
         Helpers::Child.run('sysctl', '-n', 'hw.memsize')
+      end
+
+      # The installed memory in bytes, as `sysctl -n hw.physmem` prints it on FreeBSD.
+      #
+      # @return [String, nil]
+      def sysctl_physmem
+        Helpers::Child.run('sysctl', '-n', 'hw.physmem')
+      end
+
+      # The installed memory in bytes, as `sysctl -n hw.physmem64` prints it on OpenBSD and NetBSD.
+      #
+      # @return [String, nil]
+      def sysctl_physmem64
+        Helpers::Child.run('sysctl', '-n', 'hw.physmem64')
       end
 
       # The total and the free memory the Windows operating system class reports, in kilobytes on one line.
