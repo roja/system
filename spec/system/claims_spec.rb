@@ -58,7 +58,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
     {
       :ruby => match[1],
       :platforms => match[2].split(/,\s*/).flat_map { |list| list.split(' and ') },
-      :implementations => match[3].split(/,\s*/)
+      :implementations => match[3].split(/\s*,\s*|\s+and\s+/)
     }
   end
 
@@ -96,7 +96,9 @@ RSpec.describe 'the support the README and the gemspec claim' do
   # The prose above the line is where an engine gets claimed by accident: 1.0 dropped the import that made JRuby work,
   # so "cross-implementation" was a promise nothing ran.
   it 'claims nothing in its prose that the support line does not state' do
-    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join
+    # The support line itself is the claim being checked, so it comes out of the prose before the words in it are read
+    # as prose.
+    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join.sub(SUPPORTED_LINE, '')
     claimed = %w[JRuby TruffleRuby mruby rubinius cross-implementation].select { |word| prose.include?(word) }
 
     expect(claimed).to be_empty

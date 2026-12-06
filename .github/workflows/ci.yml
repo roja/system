@@ -126,11 +126,14 @@ jobs:
         uses: vmactions/freebsd-vm@v1
         with:
           usesh: true
-          prepare: pkg install -y ruby32
+          # The ports tree names its Ruby packages after the version they carry, so the interpreter is found rather
+          # than named.
+          prepare: pkg install -y ruby
           run: |
-            ruby32 -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect'
-            gem install rspec --no-document
-            ruby32 -S rspec spec
+            ruby=$(command -v ruby || ls /usr/local/bin/ruby[0-9]* | head -1)
+            $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?].inspect'
+            $ruby -S gem install rspec --no-document
+            $ruby -S rspec spec
 
   dependents:
     name: The three gems that depend on this one
