@@ -36,7 +36,7 @@ class System
       #
       # @since 1.0.0
       def adapter=(new_adapter)
-        @installed = nil
+        @installed_memory = nil
         @adapter = new_adapter
       end
 
@@ -67,7 +67,7 @@ class System
       # The installed memory is fixed at boot, and on Windows stating it meant starting a process on every call, so it
       # is read once and the figure kept. What is available moves with every allocation and is never kept.
       def installed_memory
-        @installed ||= read_installed_memory
+        @installed_memory ||= read_installed_memory
       end
 
       def read_installed_memory

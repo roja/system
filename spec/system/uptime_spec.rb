@@ -13,7 +13,7 @@ RSpec.describe System::Uptime do
 
   # The FILETIME Windows reports for a moment, which counts 100-nanosecond intervals from 1601.
   def filetime(epoch)
-    "#{((epoch + FILETIME_EPOCH) * 10_000_000)}\n"
+    "#{(epoch + FILETIME_EPOCH) * 10_000_000}\n"
   end
 
   describe '.seconds' do

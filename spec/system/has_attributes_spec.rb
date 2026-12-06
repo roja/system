@@ -7,7 +7,7 @@ require 'spec_helper'
 # through whatever it was given, private writers included.
 RSpec.describe System::Helpers::HasAttributes do
   # A class of the shape the helper documents, built per example so nothing is defined globally.
-  def model(*attributes, &body)
+  def model(&body)
     Class.new do
       include System::Helpers::HasAttributes
 
@@ -68,9 +68,8 @@ RSpec.describe System::Helpers::HasAttributes do
 
       private
 
-      def name=(value)
-        @name = value
-      end
+      writer = proc { |value| @name = value }
+      define_method(:name=, &writer)
     end
 
     expect { klass.new.update_attributes(:name => 'Ezio') }.to raise_error(NoMethodError)

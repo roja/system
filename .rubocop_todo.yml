@@ -102,6 +102,7 @@ Metrics/BlockLength:
     - 'spec/system/dependents_spec.rb'
     - 'spec/system/jruby_spec.rb'
     - 'spec/system/child_spec.rb'
+    - 'spec/system/has_attributes_spec.rb'
     - 'spec/system/cpu_spec.rb'
     - 'spec/system/dimensions_spec.rb'
     - 'spec/system/filesystem_spec.rb'
