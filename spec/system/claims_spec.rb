@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'json'
 require 'open3'
 require 'yaml'
 
@@ -109,12 +110,20 @@ RSpec.describe 'the support the README and the gemspec claim' do
   # every example above fails with a NoMethodError rather than a finding. It reads its file list through the git
   # command, and a host without one is a host where the gem then ships nothing.
   it 'can be read on a host with no git command' do
-    script = 'spec = Gem::Specification.load(%q(system.gemspec)); ' \
-             'abort "the gemspec answered nothing" unless spec; print spec.files.size'
+    script = <<~RUBY
+      require 'json'
+      spec = Gem::Specification.load('system.gemspec')
+      abort 'the gemspec answered nothing' unless spec
+      print JSON.generate([spec.version.to_s, spec.files.size, Dir.glob('{lib/**/*,LICENSE,README.md}').size])
+    RUBY
     output, status = Open3.capture2e({ 'PATH' => '' }, RbConfig.ruby, '-e', script, :chdir => root.to_s)
 
     expect(status).to be_success, output
-    expect(output.to_i).to be > 0
+
+    released, files, globbed = JSON.parse(output)
+    expect(released).to eq(System::VERSION)
+    expect(files).to eq(globbed), "the gemspec listed #{files} files where the glob sees #{globbed}"
+    expect(files).to be > 0
   end
 
   # "Pure Ruby, no native code, and nothing to install beside it" is three claims, and each of them is read off the
