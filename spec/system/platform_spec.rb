@@ -90,8 +90,12 @@ RSpec.describe 'the platform the suite runs on' do
   def platform_total_memory
     if System::OS.linux?
       tool('free', '-b')[/^Mem:\s+(\d+)/, 1].to_i
-    elsif System::OS.unix?
+    elsif System::OS.osx? || System::OS.darwin?
       tool('sysctl', '-n', 'hw.memsize').to_i
+    elsif System::OS.bsd?
+      # hw.realmem is the figure a BSD host states for the memory it was given. hw.physmem, which the library reads, is
+      # the same host's own count of what it can use, so it is not the independent answer this comparison needs.
+      tool('sysctl', '-n', 'hw.realmem').to_i
     else
       windows_memory('TotalVisibleMemorySize').to_i * 1024
     end
@@ -172,9 +176,17 @@ RSpec.describe 'the platform the suite runs on' do
     expect(platform_name).to include(System::OS.name)
   end
 
-  # The installed total is fixed at boot, so the two readings have to agree exactly rather than nearly.
+  # The installed total is fixed at boot, so the two readings have to agree rather than nearly. A BSD host states it
+  # twice, as the memory it was given and the memory it can use, and the kernel's own reservations sit between the two,
+  # so there the comparison allows for them.
   it 'reports the total memory the platform reports' do
-    expect(System::Memory.total_bytes).to eq(platform_total_memory)
+    theirs = platform_total_memory
+
+    if System::OS.bsd?
+      expect(System::Memory.total_bytes).to be_within(theirs / 100).of(theirs)
+    else
+      expect(System::Memory.total_bytes).to eq(theirs)
+    end
   end
 
   # What is available moves as the host hands out pages, so the two readings are a moment apart. On a Linux host both
