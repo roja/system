@@ -24,11 +24,9 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
 
+      # The suite carries the comparison with the platform's own tools, so it is not run a second time here.
       - name: Test
         run: bundle exec rspec
-
-      - name: Compare each fact with the platform's own tools
-        run: bundle exec rspec spec/system/platform_spec.rb
 
       - name: Build the gem
         run: gem build system.gemspec
@@ -66,14 +64,16 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
 
-      # macOS localises what sysctl prints, so this is the run that would read `{ 2,97 2,36 2,10 }` as 2, 97 and 2.
+      # macOS localises what sysctl prints, so this is the run that would read `{ 2,97 2,36 2,10 }` as 2, 97 and 2. The
+      # slow tier is the mount of a disk image named outside ASCII, which is a macOS answer and is left out of the
+      # default run for the seconds it takes.
       - name: German locale
-        run: LC_ALL=de_DE.UTF-8 LANG=de_DE.UTF-8 bundle exec rspec
+        run: LC_ALL=de_DE.UTF-8 LANG=de_DE.UTF-8 SPEC_TIERS=fast,slow bundle exec rspec
 
       # A bare C locale is what systemd, cron and an image without LANG hand a process, and it is where a mount point
-      # named in the user's own alphabet used to raise.
+      # named in the user's own alphabet used to come back with a substitute for its letters.
       - name: C locale
-        run: LC_ALL=C LANG=C bundle exec rspec
+        run: LC_ALL=C LANG=C SPEC_TIERS=fast,slow bundle exec rspec
 
   container:
     name: A container with a memory limit
