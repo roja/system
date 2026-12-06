@@ -10,12 +10,12 @@ class System
 
     # Raised when no path on this host can answer with a count, rather than guessing one.
     #
-    # @since 0.2.0
+    # @since 1.0.0
     class UnknownCount < StandardError; end
 
     # The paths the count consults, in the order it consults them, named as a caller would recognise them.
     #
-    # @since 0.2.0
+    # @since 1.0.0
     SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'.freeze
 
     class << self
@@ -24,14 +24,14 @@ class System
       # every path is exercised on every runner.
       #
       # @return [CPU::Adapter]
-      # @since 0.2.0
+      # @since 1.0.0
       def adapter
         @adapter ||= Adapter.new
       end
 
       # Replace the facts {count} consults. Another host means another answer, so the memo of the last one goes.
       #
-      # @since 0.2.0
+      # @since 1.0.0
       def adapter=(new_adapter)
         @adapter = new_adapter
         @count = nil
