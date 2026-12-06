@@ -142,6 +142,26 @@ RSpec.describe System::Environment do
       expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
     end
 
+    # A shell searches the path for a name without a separator in it, and takes a name with one as the file the caller
+    # means, which is why an absolute path was never found here: it was joined onto every directory on the path.
+    it 'answers for a path the caller named in full, without searching the path' do
+      ENV['PATH'] = File.join(@directory, 'nowhere')
+
+      expect(described_class.executable_exists?(RbConfig.ruby)).to be(true)
+      expect(described_class.executable_exists?(File.join(@directory, 'missing', 'probe'))).to be(false)
+    end
+
+    # An empty entry on the search path is the current directory, which is what \`PATH=:/usr/bin\` states.
+    it 'treats an empty entry on the search path as the current directory' do
+      name = System::OS.windows? ? 'here-probe.exe' : 'here-probe'
+      write_executable(@directory, name)
+      ENV['PATH'] = ['', File.join(@directory, 'nowhere')].join(File::PATH_SEPARATOR)
+
+      Dir.chdir(@directory) do
+        expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+      end
+    end
+
     it 'answers false on a host with no search path' do
       ENV.delete('PATH')
 
