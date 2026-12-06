@@ -4,11 +4,9 @@ require 'pathname'
 
 require 'system/version'
 
-# Java includes - Have to load this way to avoid overloading of our classes
-if /java/.match(RUBY_PLATFORM) # TODO: For now, this is a good place for this but it will need abstracting..
-  require 'java'
-  java_import java.lang.System
-end
+# There is deliberately no `java_import java.lang.System` here. On JRuby it replaced this library's own `System` with the
+# Java proxy class, because the import ran after `system/version` had defined the Ruby one, and every module below it
+# went missing. JRuby reaches the JVM's class as `java.lang.System` without an import.
 
 # Prepare LOAD_PATH
 __LIB__ ||= Pathname.new(__FILE__).dirname
