@@ -1,5 +1,100 @@
-inherit_from: .rubocop_todo.yml
+plugins:
+  - rubocop-packaging
+  - rubocop-performance
+  - rubocop-rspec
 
 AllCops:
   TargetRubyVersion: 3.1
-  NewCops: disable
+  NewCops: enable
+
+# The house style keeps hash rockets: a hash written as `{:key => value}` reads the same in a definition and a call, and
+# this project has written them that way since 2010.
+Style/HashSyntax:
+  EnforcedStyle: hash_rockets
+
+# Every library file states its encoding intent rather than inheriting whatever the caller's default is.
+Style/FrozenStringLiteralComment:
+  Enabled: true
+  EnforcedStyle: always
+
+# The house style is one example per behaviour, stating everything that behaviour promises in one place, with the
+# number it was measured with. Splitting those into single-expectation examples moves the comparison a reader needs
+# away from the value beside it, so the length and count cops are off here and on for the library.
+RSpec/MultipleExpectations:
+  Enabled: false
+
+RSpec/ExampleLength:
+  Enabled: false
+
+# A spec presents a host by setting an instance variable inside an `around` hook, which is the only place a per-example
+# fixture can be built and torn down.
+RSpec/InstanceVariable:
+  Enabled: false
+
+RSpec/LeakyLocalVariable:
+  Enabled: false
+
+RSpec/NamedSubject:
+  Enabled: false
+
+RSpec/MultipleDescribes:
+  Enabled: false
+
+# The example files sit beside the behaviour they describe rather than beside the file that defines it: an example
+# file for the child helper covers it through the modules that use it.
+RSpec/SpecFilePathFormat:
+  Enabled: false
+
+# `eq` and `be` are not the same sentence to a reader deciding what an example promises, and several of these examples
+# compare values that happen to be booleans.
+RSpec/BeEq:
+  Enabled: false
+
+# `be` on a boolean predicate reads better beside the predicate, and these examples say what the call answered.
+RSpec/DescribedClass:
+  Enabled: false
+
+# The library is a namespace: `class System` holds nothing itself, and its body is the files required below it.
+Lint/EmptyClass:
+  Exclude:
+    - 'lib/system.rb'
+
+# The gemspec reads its file list from git, which is what keeps the list from going stale, and falls back to a glob
+# where git is not there to ask.
+Packaging/GemspecGit:
+  Enabled: false
+
+# The call this would rewrite is a pair list, not a hash, so `except` does not apply to it.
+Style/HashExcept:
+  Exclude:
+    - 'script/release_check.rb'
+
+# A context names the host it presents, which is what a reader of this suite is looking for; the rule below wants every
+# context to begin with when, with or without.
+RSpec/ContextWording:
+  Enabled: false
+
+# A platform table nests one group deeper than the rule allows: host, family, then the examples for each answer.
+RSpec/NestedGroups:
+  Max: 4
+
+# The seven OS names are 0.1.3's public constants (`System::OS::OSX`, `System::OS::BSD`), and a caller writes them into
+# comparisons, so their spelling is part of the interface rather than a naming mistake.
+Naming/ConstantName:
+  Exclude:
+    - 'lib/system/os.rb'
+
+# The detectors are tables. `OS.match` is one branch for each platform string the gem knows, which a reader checks
+# against the host list; splitting it into five methods would hide that table, and the length of a method here is the
+# length of the source it names.
+Metrics/AbcSize:
+  Max: 18
+
+Metrics/CyclomaticComplexity:
+  Max: 17
+
+Metrics/MethodLength:
+  Max: 17
+  Exclude:
+    # A spec helper builds the table an example presents as a host, which is as long as the table.
+    - 'spec/**/*'

@@ -27,7 +27,7 @@ class System
         # @return [String]
         # @since 1.0.0
         def path
-          directory = DIRECTORIES.filter_map { |name| ENV[name] }.reject(&:empty?).first
+          directory = DIRECTORIES.filter_map { |name| ENV.fetch(name, nil) }.reject(&:empty?).first
           return 'powershell' if directory.nil?
 
           File.join(directory, *PATH)

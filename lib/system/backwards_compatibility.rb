@@ -1,8 +1,10 @@
+# frozen_string_literal: true
+
 require 'system'
 
+# The 0.1.0 calls, kept until 2.0 so that a caller written against the published gem keeps working.
 class System
   class << self
-
     # Get the name of the operating system running on the current host.
     #
     # Delegates to System::OS.name for backwards compatibility with 0.1.0.
@@ -64,9 +66,9 @@ class System
       return if @deprecated[name]
 
       @deprecated[name] = true
-      warn("System.#{name} is deprecated and will be removed in 2.0; use #{replacement}", :category => :deprecated, :uplevel => 2)
+      warn("System.#{name} is deprecated and will be removed in 2.0; use #{replacement}", :category => :deprecated,
+                                                                                          :uplevel => 2)
     end
-
   end
 end
 

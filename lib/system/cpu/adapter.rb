@@ -56,7 +56,7 @@ class System
       #
       # @return [String, nil]
       def number_of_processors
-        ENV['NUMBER_OF_PROCESSORS']
+        ENV.fetch('NUMBER_OF_PROCESSORS', nil)
       end
 
       # Whether this host has `sysctl`, which Windows does not.

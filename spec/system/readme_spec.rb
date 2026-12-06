@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'English'
 require 'spec_helper'
 
 # The README's example is the only documentation most callers read, so a call it makes has to keep working and has to
@@ -42,7 +43,9 @@ RSpec.describe 'the README example' do
 
   # The calls the example makes, without the `require` above them or the comments beside them.
   def calls
-    example.lines.map { |line| line.split('# =>').first.strip }.reject { |line| line.empty? || line.start_with?('require') }
+    stripped = example.lines.map { |line| line.split('# =>').first.strip }
+
+    stripped.reject { |line| line.empty? || line.start_with?('require') }
   end
 
   # A kind is a class, or a value an answer may be.
@@ -55,7 +58,7 @@ RSpec.describe 'the README example' do
 
     output = IO.popen([RbConfig.ruby, '-I', lib.to_s, '-e', example], :err => %i[child out], &:read)
 
-    expect($?).to be_success, "the README example failed:\n#{output}"
+    expect($CHILD_STATUS).to be_success, "the README example failed:\n#{output}"
   end
 
   it 'shows no call whose answer no example here states the kind of' do

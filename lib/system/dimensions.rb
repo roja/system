@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'system/helpers/has_attributes'
 
 class System
@@ -31,7 +33,7 @@ class System
     # @param [#to_i] value
     # @return [Integer]
     # @since 1.0.0
-    attribute(:width) { |value| value.to_i }
+    attribute(:width) { |value, _options| value.to_i }
 
     # @method height
     # Get the height in pixels.
@@ -45,7 +47,7 @@ class System
     # @param [#to_i] value
     # @return [Integer]
     # @since 1.0.0
-    attribute(:height) { |value| value.to_i }
+    attribute(:height) { |value, _options| value.to_i }
 
     # Convert to a String.
     #

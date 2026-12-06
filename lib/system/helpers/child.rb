@@ -5,7 +5,8 @@ require 'io/wait'
 
 class System
   module Helpers
-    # Runs a program without a shell, under the environment the tool's output needs, and for no longer than its deadline.
+    # Runs a program without a shell, under the environment the tool's output needs, and never for longer than its
+    # deadline.
     #
     # A child inherits the caller's locale, and several of the tools these modules read localise what they print:
     # macOS `sysctl -n vm.loadavg` writes `{ 2,97 2,36 2,10 }` where the locale has a comma for the decimal point,

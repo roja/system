@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class System
   module Helpers
     # Adds `.attribute` and `#update_attributes` methods.

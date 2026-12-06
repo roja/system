@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 
 # The captured answers live in spec/fixtures/cpu: `proc_cpuinfo_linux.txt` is the first four processor blocks of a
@@ -65,7 +67,7 @@ RSpec.describe System::CPU do
         adapter = present(:unix => false, :number_of_processors => '16')
 
         expect(described_class.count).to eq(16)
-        expect(adapter.asked).to_not include(:sysctl)
+        expect(adapter.asked).not_to include(:sysctl)
       end
 
       # JRuby's own answer is the processors its JVM may use, which is the last resort on a host that describes its
@@ -156,7 +158,7 @@ RSpec.describe System::CPU do
       adapter = recording_adapter
 
       expect(described_class.count).to be > 0
-      expect(adapter).to_not have_received(:sysctl)
+      expect(adapter).not_to have_received(:sysctl)
     end
 
     it 'asks the C library for the usable count, which is the affinity mask' do

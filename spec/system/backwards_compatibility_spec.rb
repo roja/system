@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 
 RSpec.describe HostSystem do
@@ -23,7 +25,7 @@ RSpec.describe System do
     it 'says nothing where the caller has turned the deprecated category off' do
       Warning[:deprecated] = false
 
-      expect { System.operating_system }.to_not output.to_stderr
+      expect { System.operating_system }.not_to output.to_stderr
     end
 
     it 'names the line the caller wrote, not one inside this library' do

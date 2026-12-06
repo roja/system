@@ -1,7 +1,9 @@
+# frozen_string_literal: true
+
 require 'pathname'
 
-__LIB__ = Pathname.new(__FILE__).join('..', '..', 'lib').expand_path
-$:.unshift(__LIB__.to_s) unless $:.include?(__LIB__.to_s)
+LIB = Pathname.new(__FILE__).join('..', '..', 'lib').expand_path
+$LOAD_PATH.unshift(LIB.to_s) unless $LOAD_PATH.include?(LIB.to_s)
 
 require 'system'
 
@@ -23,4 +25,4 @@ RSpec.configure do |config|
   config.filter_run_excluding :nightly unless tiers.include?('nightly')
 end
 
-Dir[Pathname.new(__FILE__).join('..', 'support', '**', '*').expand_path].sort.each { |filename| require filename }
+Dir[Pathname.new(__FILE__).join('..', 'support', '**', '*').expand_path].each { |filename| require filename }

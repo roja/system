@@ -50,7 +50,7 @@ RSpec.describe 'the release check' do
     tree(:version => '1.0.0', :changelog => changelog) do |temporary|
       output, status = check('--offline', :root => temporary)
 
-      expect(status).to_not be_success, output
+      expect(status).not_to be_success, output
       expect(output).to include('0.9.0').and include('1.0.0')
     end
   end
@@ -62,7 +62,7 @@ RSpec.describe 'the release check' do
     tree(:version => '1.0.0', :changelog => changelog, :source => source) do |temporary|
       output, status = check('--offline', :root => temporary)
 
-      expect(status).to_not be_success, output
+      expect(status).not_to be_success, output
       expect(output).to include('0.2.0')
     end
   end
@@ -70,7 +70,7 @@ RSpec.describe 'the release check' do
   it 'refuses a version RubyGems already carries' do
     output, status = check('--offline', '--published', version)
 
-    expect(status).to_not be_success, output
+    expect(status).not_to be_success, output
     expect(output).to include('already published')
   end
 

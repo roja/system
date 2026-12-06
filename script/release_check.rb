@@ -65,7 +65,7 @@ class ReleaseCheck
 
   # Every tag in the library, as a pair of the version it names and where it sits.
   def tags
-    Dir.glob(@root.join('lib', '**', '*.rb')).sort.flat_map do |path|
+    Dir.glob(@root.join('lib', '**', '*.rb')).flat_map do |path|
       text = File.read(path, :encoding => Encoding::UTF_8)
       text.scan(TAG).flatten.map { |named| [named, Pathname.new(path).relative_path_from(@root).to_s] }
     end

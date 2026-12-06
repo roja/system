@@ -217,7 +217,8 @@ class System
       # @param build_vendor [String, nil] the vendor the interpreter was built for, which separates OSX from Darwin.
       # @return [Class] a subclass of {Types}
       # @since 1.0.0
-      def detect(platform: System::Ruby.platform, host_os: configured('host_os'), build_vendor: configured('build_vendor'))
+      def detect(platform: System::Ruby.platform, host_os: configured('host_os'),
+                 build_vendor: configured('build_vendor'))
         # 0.1.3 asked the build configuration first and fell back to the platform, which is the order that answers on
         # JRuby, whose platform is the string "java".
         [host_os, platform].each do |candidate|

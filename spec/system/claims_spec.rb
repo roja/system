@@ -65,7 +65,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
   end
 
   it 'states its support in one line, so that the line can be checked against CI' do
-    expect(supported).to_not be_nil,
+    expect(supported).not_to be_nil,
                              'the README states no "Supported: Ruby X and later, on <platforms>, on <engines>." line'
   end
 
@@ -124,7 +124,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
     # An interpreter on a host with nothing on its path still prints what it has to say, so the answer is the line the
     # example asked for rather than whatever else arrived.
     answered = output.lines.find { |line| line.start_with?('[') }
-    expect(answered).to_not be_nil, output
+    expect(answered).not_to be_nil, output
 
     released, files, globbed = JSON.parse(answered)
     expect(released).to eq(System::VERSION)

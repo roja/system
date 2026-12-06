@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 
 # Callers start with `System::OS.name` and then ask one of the name predicates, so the namespace has to answer as it did
@@ -19,7 +21,7 @@ RSpec.describe System::OS do
   describe '.unix?' do
     # A caller writes `if System::OS.unix?` and, where it serialises the answer, `== false`; nil breaks both.
     it 'answers true or false, never nil' do
-      expect([true, false]).to include(described_class.unix?)
+      expect(described_class.unix?).to be(true).or be(false)
     end
   end
 
@@ -76,7 +78,7 @@ RSpec.describe System::OS do
 
     it 'keeps the 0.1.3 hierarchy' do
       expect(System::OS::Types::FreeBSD.ancestors).to include(System::OS::Types::BSD, System::OS::Types::UNIX)
-      expect(System::OS::Types::Windows.ancestors).to_not include(System::OS::Types::UNIX)
+      expect(System::OS::Types::Windows.ancestors).not_to include(System::OS::Types::UNIX)
     end
 
     # The classes are the hierarchy, not modules a caller reads a name off, so they keep Module#name intact for error

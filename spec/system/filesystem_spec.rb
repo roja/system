@@ -15,7 +15,7 @@ RSpec.describe System::Filesystem do
     it 'reports the mount points of this host with their devices and sizes' do
       mounts = described_class.mounts
 
-      expect(mounts).to_not be_empty
+      expect(mounts).not_to be_empty
       expect(mounts).to all(be_a(System::Filesystem::Mount))
       expect(mounts.map(&:device)).to all(be_a(String))
       expect(mounts.map(&:path)).to all(be_a(String))
@@ -66,7 +66,7 @@ RSpec.describe System::Filesystem do
 
         expect(described_class.mounts.map { |mount| [mount.device, mount.path, mount.size_bytes] })
           .to eq([['C:', 'C:/', 53_687_091_200], ['D:', 'D:/', 0]])
-        expect(adapter.asked).to_not include(:df)
+        expect(adapter.asked).not_to include(:df)
       end
 
       # A mount point named in the user's own alphabet is a path like any other. Under `LANG=C` the table arrives
@@ -107,7 +107,7 @@ RSpec.describe System::Filesystem do
         adapter = present(:unix => true, :volumes => fixture('volumes_windows.txt'))
 
         expect(described_class.mounts).to be_nil
-        expect(adapter.asked).to_not include(:volumes)
+        expect(adapter.asked).not_to include(:volumes)
       end
 
       # An empty list would say nothing is mounted, which is not what a failed read means.

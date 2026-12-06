@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'system'
 
 class System
@@ -32,7 +34,7 @@ class System
     def path
       return unless exist?('PATH')
 
-      ENV['PATH']
+      ENV.fetch('PATH', nil)
     end
     module_function :path
 

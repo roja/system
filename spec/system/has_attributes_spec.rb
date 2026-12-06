@@ -28,13 +28,13 @@ RSpec.describe System::Helpers::HasAttributes do
     klass = model { attribute(:name, :setter => false) }
 
     expect(klass.new).to respond_to(:name)
-    expect(klass.new).to_not respond_to(:name=)
+    expect(klass.new).not_to respond_to(:name=)
   end
 
   it 'leaves out the getter when the options ask for a setter only' do
     klass = model { attribute(:name, :getter => false) }
 
-    expect(klass.new).to_not respond_to(:name)
+    expect(klass.new).not_to respond_to(:name)
     expect(klass.new).to respond_to(:name=)
   end
 
