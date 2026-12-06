@@ -10,6 +10,13 @@ class System
   #
   # @since 1.0.0
   module Uptime
+    # A FILETIME counts 100-nanosecond intervals, and starts in 1601 rather than at the epoch every clock here counts
+    # from.
+    FILETIME_INTERVALS = 10_000_000
+
+    # The seconds between 1601 and the epoch.
+    FILETIME_EPOCH = 11_644_473_600
+
     class << self
       # The object that answers each platform fact {seconds} consults. Replace it to present another host.
       #
@@ -19,10 +26,13 @@ class System
         @adapter ||= Adapter.new
       end
 
-      # Replace the facts {seconds} consults.
+      # Replace the facts {seconds} consults, and forget the boot moment read from the one before it.
       #
       # @since 1.0.0
-      attr_writer :adapter
+      def adapter=(new_adapter)
+        @booted = nil
+        @adapter = new_adapter
+      end
 
       # The time since this host booted.
       #
@@ -53,13 +63,23 @@ class System
         elapsed(Time.now.to_i - second.to_i) if second
       end
 
-      # The Windows operating system class knows the last boot time, and the platform subtracts it from its own clock.
+      # The Windows operating system class states when the host booted, and this clock does the subtracting. That moment
+      # is read once, because it cannot move, where asking the tool for the difference meant starting a process on every
+      # call to answer a number the caller could have worked out.
       def from_windows
         return if adapter.unix?
 
-        answer = adapter.windows_uptime
+        epoch = (@booted ||= boot_epoch)
+        elapsed(Time.now.to_i - epoch) if epoch
+      end
 
-        elapsed(Integer(answer.strip, :exception => false)) if answer
+      # The last boot as an epoch second, from the FILETIME the Windows operating system class reports: 100-nanosecond
+      # intervals counted from 1601.
+      def boot_epoch
+        ticks = Integer(adapter.windows_boot_time.to_s.strip, :exception => false)
+        return unless ticks
+
+        (ticks / FILETIME_INTERVALS) - FILETIME_EPOCH
       end
 
       # A boot time ahead of the clock reads as a negative age, which is not an answer at all.
@@ -94,12 +114,12 @@ class System
         Helpers::Child.run('sysctl', '-n', 'kern.boottime')
       end
 
-      # The seconds since the last boot, which the Windows operating system class subtracts from its own clock.
+      # The last boot, as the FILETIME the Windows operating system class reports, so that the subtraction happens here
+      # rather than inside a process the call has to start.
       #
       # @return [String, nil]
-      def windows_uptime
-        query = '$os = Get-CimInstance Win32_OperatingSystem; ' \
-                '[int]((Get-Date) - $os.LastBootUpTime).TotalSeconds'
+      def windows_boot_time
+        query = '$os = Get-CimInstance Win32_OperatingSystem; [long]$os.LastBootUpTime.ToFileTimeUtc()'
 
         Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
       end

@@ -16,7 +16,7 @@ class HostFixtureAdapter
     :cgroup_usage => nil,
     :proc_uptime => nil,
     :sysctl_boottime => nil,
-    :windows_uptime => nil,
+    :windows_boot_time => nil,
     :proc_loadavg => nil,
     :sysctl_loadavg => nil,
     :df => nil,
