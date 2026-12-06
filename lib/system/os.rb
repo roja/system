@@ -184,7 +184,9 @@ class System
         when /cygwin/i then Cygwin
         when /darwin/i then defined?(RbConfig::CONFIG) && RbConfig::CONFIG['build_vendor'] == 'apple' ? OSX : Darwin
         when /mac.*?os.*?x/i then OSX
-        when /win/i then Windows # TODO: "win" is in the word "darwin"... had to move down here but need better examples of Windows OS name results...
+        # Ruby names a Windows build `x64-mingw-ucrt` or `x64-mswin64_140`, neither of which holds "win", so the
+        # build's own names are matched too. "win" alone has to stay below darwin, which holds it as a substring.
+        when /win|mingw|mswin/i then Windows
         else; Unknown
         end
       end
