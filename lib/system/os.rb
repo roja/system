@@ -1,99 +1,251 @@
+# frozen_string_literal: true
+
 require 'system'
-require 'system/ruby'
 
 class System
   # Information about the current Operating System (OS) running on the current system.
   #
+  # The seven names are Symbols, as they were in 0.1.3, so `System::OS.name == System::OS::OSX` and a case statement
+  # over the constants are the tests a caller already has. Which operating system within a family the host runs is
+  # {Types}, whose classes compare equal to the Symbol of their own flavour.
+  #
   # @since 0.1.1
-  class OS
+  module OS
     # Unknown OS
     # @since 0.1.1
-    class Unknown < OS; end
+    Unknown = :unknown
+
+    # Any OS running the Linux kernel
+    # @since 0.1.1
+    Linux = :linux
 
     # Any Windows OS
-    # @since 0.2.0
-    class Windows < OS; end
-
-    # Any UNIX OS
-    # @since 0.2.0
-    class UNIX < OS; end
-
-    # Any Linux OS
     # @since 0.1.1
-    class Linux < UNIX; end
+    Windows = :windows
 
     # Any Solaris OS
     # @since 0.1.1
-    class Solaris < UNIX; end
+    Solaris = :solaris
 
-    # Any BSD OS
+    # Any OS running the BSD kernel. Every BSD answers this name, as 0.1.3 did; {flavour} says which one.
     # @since 0.1.1
-    class BSD < UNIX; end
-
-    # Any Cygwin OS
-    # @since 0.2.0
-    class Cygwin < UNIX; end
-
-    # Any AIX OS
-    # @since 0.2.0
-    class AIX < UNIX; end
-
-    # Any IRIX OS
-    # @since 0.2.0
-    class IRIX < UNIX; end
-
-    # Any HPUX OS
-    # @since 0.2.0
-    class HPUX < UNIX; end
-
-    # Any NetBSD OS
-    # @since 0.2.0
-    class NetBSD < BSD; end
-
-    # Any NetBSD OS
-    # @since 0.2.0
-    class FreeBSD < BSD; end
-
-    # Any NetBSD OS
-    # @since 0.2.0
-    class OpenBSD < BSD; end
-
-    # Any Darwin OS
-    # @since 0.1.1
-    class Darwin < BSD; end
+    BSD = :bsd
 
     # Any OSX OS
     # @since 0.1.1
-    class OSX < Darwin; end
+    OSX = :osx
 
-    class << self
-      # A list of all known subclasses of the OS.
-      # When called on {OS}, this will return all known operating systems.
-      #
-      # @return [Array]
-      # @since 0.2.0
-      def list
-        ObjectSpace.each_object(Class).select { |klass| klass < self }
+    # Any OS running the Darwin kernel
+    # @since 0.1.1
+    Darwin = :darwin
+
+    # The operating systems the gem can name, as a hierarchy: `Types::FreeBSD < Types::BSD < Types::UNIX`.
+    #
+    # A class compares equal to the Symbol of its flavour, so `System::OS.current == System::OS::OSX` holds on a Mac.
+    # The comparison does not work the other way round, because `Symbol#==` never asks the class: write
+    # `System::OS.name == System::OS::OSX` when the Symbol is on the left.
+    #
+    # @since 1.0.0
+    class Types
+      class << self
+        # The flavour this type names, as a Symbol: `:osx`, `:freebsd`, `:cygwin`.
+        #
+        # @return [Symbol]
+        def to_sym
+          @to_sym ||= to_s.split('::').last.downcase.to_sym
+        end
+
+        alias flavour to_sym
+
+        # The Symbol {OS.name} answers for a host of this type, which is the family name where 0.1.3 folded a
+        # flavour into one: a FreeBSD host answers `:bsd` and a Cygwin host `:windows`.
+        #
+        # @return [Symbol]
+        def os_name
+          NAMES.fetch(self) { to_sym }
+        end
+
+        # A type stands for the host whose Symbol equals its flavour.
+        #
+        # @param other [Object]
+        # @return [true, false]
+        def ==(other)
+          other == to_sym || super
+        end
+
+        # The same, for a `case` statement whose subject is a type.
+        #
+        # @param other [Object]
+        # @return [true, false]
+        def ===(other)
+          other == to_sym || super
+        end
+
+        # Every known type, the families included.
+        #
+        # @return [Array<Class>]
+        def list
+          ObjectSpace.each_object(Class).select { |klass| klass < self }
+        end
       end
 
-      # If {System::OS}, then use {OS.current} to get the name of the operating system
-      # running on the current host. Otherwise, get the name of the current operating system.
+      # Any UNIX OS
+      # @since 1.0.0
+      class UNIX < Types; end
+
+      # Any Linux OS
+      # @since 1.0.0
+      class Linux < UNIX; end
+
+      # Any Solaris OS
+      # @since 1.0.0
+      class Solaris < UNIX; end
+
+      # Any AIX OS
+      # @since 1.0.0
+      class AIX < UNIX; end
+
+      # Any IRIX OS
+      # @since 1.0.0
+      class IRIX < UNIX; end
+
+      # Any HPUX OS
+      # @since 1.0.0
+      class HPUX < UNIX; end
+
+      # A Cygwin host is a POSIX layer on a Windows kernel, so it answers the 0.1.3 name `:windows` while
+      # {Types.flavour} and {OS.flavour} answer `:cygwin`.
+      # @since 1.0.0
+      class Cygwin < UNIX; end
+
+      # Any BSD OS
+      # @since 1.0.0
+      class BSD < UNIX; end
+
+      # Any FreeBSD OS
+      # @since 1.0.0
+      class FreeBSD < BSD; end
+
+      # Any OpenBSD OS
+      # @since 1.0.0
+      class OpenBSD < BSD; end
+
+      # Any NetBSD OS
+      # @since 1.0.0
+      class NetBSD < BSD; end
+
+      # Any DragonFly OS
+      # @since 1.0.0
+      class DragonFly < BSD; end
+
+      # Any Darwin OS that Apple did not build, whose name 0.1.3 kept apart from OSX
+      # @since 1.0.0
+      class Darwin < BSD; end
+
+      # Any OSX OS
+      # @since 1.0.0
+      class OSX < Darwin; end
+
+      # Any Windows OS
+      # @since 1.0.0
+      class Windows < Types; end
+
+      # Unknown OS
+      # @since 1.0.0
+      class Unknown < Types; end
+
+      # The name a host of each type answers, where 0.1.3 folded the flavour into a family.
+      # @since 1.0.0
+      NAMES = {
+        BSD => :bsd,
+        FreeBSD => :bsd,
+        OpenBSD => :bsd,
+        NetBSD => :bsd,
+        DragonFly => :bsd,
+        Cygwin => :windows
+      }.freeze
+    end
+
+    class << self
+      # The types the gem knows, the families included.
+      #
+      # @return [Array<Class>]
+      # @since 1.0.0
+      def list
+        Types.list
+      end
+
+      # The name of the operating system running on this host, as a Symbol, which is what a 0.1.3 caller compares
+      # against the constants.
       #
       # @return [Symbol] The name of the operating system.
       # @example Return OS name
       #   System::OS.name # => :osx
       # @example Assert current OS
-      #   System::OS.current == System::OS::OSX # => true
+      #   System::OS.name == System::OS::OSX # => true
       # @since 0.1.1
       def name
-        self == OS ? current.to_sym : to_sym
+        current.os_name
       end
 
-      # @since 0.2.0
+      # The operating system within its family, where 0.1.3's name answers the family: `:freebsd` on a host it named
+      # `:bsd`, and `:cygwin` on a host it named `:windows`.
+      #
       # @return [Symbol]
-      def to_sym
-        to_s.split('::').last.downcase.to_sym
+      # @example On a FreeBSD host
+      #   [System::OS.name, System::OS.flavour] # => [:bsd, :freebsd]
+      # @since 1.0.0
+      def flavour
+        current.flavour
       end
+
+      # The type of the operating system running on this host.
+      #
+      # @return [Class] a subclass of {Types}
+      # @example
+      #   System::OS.current == System::OS::OSX # => true on a Mac
+      # @since 1.0.0
+      def current
+        detect
+      end
+
+      # The type a platform string describes. {current} reads this host's own strings and passes them here, so every
+      # row of the table can be asserted on any runner.
+      #
+      # @param platform [String, nil] what the interpreter calls the platform, `RUBY_PLATFORM`.
+      # @param host_os [String, nil] what the build configuration calls the host system.
+      # @param build_vendor [String, nil] the vendor the interpreter was built for, which separates OSX from Darwin.
+      # @return [Class] a subclass of {Types}
+      # @since 1.0.0
+      def detect(platform: System::Ruby.platform, host_os: configured('host_os'), build_vendor: configured('build_vendor'))
+        # 0.1.3 asked the build configuration first and fell back to the platform, which is the order that answers on
+        # JRuby, whose platform is the string "java".
+        [host_os, platform].each do |candidate|
+          type = match(candidate, build_vendor)
+          return type if type
+        end
+
+        Types::Unknown
+      end
+
+      # Get if the host OS is derived from UNIX. Unlike the name predicates this asks about the hierarchy rather
+      # than the name, so every Linux, Solaris and BSD host answers true.
+      #
+      # @return [true, false]
+      # @example On Linux
+      #   System::OS.unix? # => true
+      # @example On Windows
+      #   System::OS.unix? # => false
+      # @since 1.0.0
+      def unix?
+        !!(current <= Types::UNIX)
+      end
+
+      # @method unknown?
+      # Get if the name of the operating system is `System::OS::Unknown`.
+      #
+      # @since 0.1.3
+      # @return [true, false]
 
       # @method linux?
       # Get if the name of the operating system is `System::OS::Linux`.
@@ -105,7 +257,8 @@ class System
       #   System::OS.linux? # => true
 
       # @method windows?
-      # Get if the name of the operating system is `System::OS::Windows`.
+      # Get if the name of the operating system is `System::OS::Windows`. A Cygwin host answers true, as it did in
+      # 0.1.3; ask {cygwin?} for the flavour.
       #
       # @since 0.1.3
       # @return [true, false]
@@ -118,16 +271,13 @@ class System
       #
       # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::OS.name # => :solaris
-      #   System::OS.solaris? # => true
 
       # @method bsd?
-      # Get if the name of the operating system is `System::OS::BSD`.
+      # Get if the name of the operating system is `System::OS::BSD`, which every BSD answers.
       #
       # @since 0.1.3
       # @return [true, false]
-      # @example
+      # @example On FreeBSD
       #   System::OS.name # => :bsd
       #   System::OS.bsd? # => true
 
@@ -136,72 +286,109 @@ class System
       #
       # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::OS.name # => :osx
-      #   System::OS.osx? # => true
 
       # @method darwin?
-      # Get if the name of the operating system is `System::OS::Darwin`.
+      # Get if the name of the operating system is `System::OS::Darwin`, which an Apple build does not answer: it
+      # answers `:osx`.
       #
       # @since 0.1.3
       # @return [true, false]
-      # @example
-      #   System::OS.name # => :darwin
-      #   System::OS.darwin? # => true
 
-      # Every known OS answers to its own name. These are the predicates 0.1.3 callers already used, so they keep
-      # their 0.1.3 meaning: the host OS is named X, which is why `System::OS.darwin?` is false on a Mac, whose
-      # name is `:osx`.
-      OS.list.each do |os|
-        define_method("#{os.to_sym}?") { name == os.to_sym }
-      end
-
-      # Get if the host OS is derived from UNIX. Unlike the name predicates above this asks about the hierarchy
-      # rather than the name, so every Linux, Solaris and BSD host answers true.
+      # @method freebsd?
+      # Get if the host runs the flavour `:freebsd`, whose name is `:bsd`.
       #
-      # @since 0.2.0
+      # @since 1.0.0
       # @return [true, false]
-      # @example On Linux
-      #   System::OS.unix? # => true
-      # @example On Windows
-      #   System::OS.unix? # => false
-      def unix?
-        current <= UNIX
+
+      # @method openbsd?
+      # Get if the host runs the flavour `:openbsd`, whose name is `:bsd`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method netbsd?
+      # Get if the host runs the flavour `:netbsd`, whose name is `:bsd`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method dragonfly?
+      # Get if the host runs the flavour `:dragonfly`, whose name is `:bsd`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method cygwin?
+      # Get if the host runs the flavour `:cygwin`, whose name is `:windows`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method aix?
+      # Get if the host runs the flavour `:aix`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method irix?
+      # Get if the host runs the flavour `:irix`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # @method hpux?
+      # Get if the host runs the flavour `:hpux`.
+      #
+      # @since 1.0.0
+      # @return [true, false]
+
+      # Every name 0.1.3 documented answers true only for the host that has it.
+      [Unknown, Linux, Windows, Solaris, BSD, OSX, Darwin].each do |os|
+        define_method("#{os}?") { name == os }
       end
 
-      def current
-        return @current if defined?(@current)
-
-        @current = case os_name
-        when /linux/i then Linux
-        when /solaris/i then Solaris
-        when /netbsd/i then NetBSD
-        when /freebsd/i then FreeBSD
-        when /openbsd/i then OpenBSD
-        when /aix/i then AIX
-        when /irix/i then IRIX
-        when /hpux/i then HPUX
-        when /cygwin/i then Cygwin
-        when /darwin/i then defined?(RbConfig::CONFIG) && RbConfig::CONFIG['build_vendor'] == 'apple' ? OSX : Darwin
-        when /mac.*?os.*?x/i then OSX
-        # Ruby names a Windows build `x64-mingw-ucrt` or `x64-mswin64_140`, neither of which holds "win", so the
-        # build's own names are matched too. "win" alone has to stay below darwin, which holds it as a substring.
-        when /win|mingw|mswin/i then Windows
-        else; Unknown
-        end
+      # The flavours below a name, so a caller can tell one BSD from another.
+      %i[freebsd openbsd netbsd dragonfly cygwin aix irix hpux].each do |os|
+        define_method("#{os}?") { flavour == os }
       end
 
       private
 
-      # Cross-platform way to retrieve the OS name.
+      # What the build configuration says, on an interpreter that has one.
       #
-      # @return [String]
-      def os_name
-        return Ruby.platform if Ruby.platform?
-        return RbConfig::CONFIG['host_os'] if defined?(RbConfig::CONFIG)
-        return System.getProperty('os.name').downcase if System::Ruby.jruby? # FIXME: NoMethodError: undefined method `getProperty' for #<System:0x007fa1e29967f0>
+      # @return [String, nil]
+      def configured(key)
+        defined?(RbConfig::CONFIG) ? RbConfig::CONFIG[key] : nil
+      end
 
-        nil
+      # The type one platform string describes, or nil when it describes none this gem knows.
+      #
+      # @param os_name [String, nil]
+      # @param build_vendor [String, nil]
+      # @return [Class, nil]
+      def match(os_name, build_vendor)
+        return nil if os_name.nil?
+
+        case os_name
+        when /cygwin/i then Types::Cygwin
+        when /dragonfly/i then Types::DragonFly
+        when /freebsd/i then Types::FreeBSD
+        when /openbsd/i then Types::OpenBSD
+        when /netbsd/i then Types::NetBSD
+        when /aix/i then Types::AIX
+        when /irix/i then Types::IRIX
+        when /hp-?ux/i then Types::HPUX
+        when /solaris|sunos/i then Types::Solaris
+        # Apple's Darwin is OSX, and anyone else's is a kernel without the rest of the system on top of it.
+        when /darwin/i then build_vendor == 'apple' ? Types::OSX : Types::Darwin
+        when /mac.*os.*x/i then Types::OSX
+        # Ruby names a Windows build `x64-mingw-ucrt` or `x64-mswin64_140`, neither of which holds "win", so the
+        # build's own names are matched too. "win" alone stays below darwin, which holds it as a substring.
+        when /win|mingw|mswin/i then Types::Windows
+        when /linux|android/i then Types::Linux
+        # A BSD without a flavour in its string, which is what a bare kernel build reports.
+        when /bsd/i then Types::BSD
+        end
       end
     end
   end

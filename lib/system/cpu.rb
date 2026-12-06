@@ -16,7 +16,7 @@ class System
     # The paths the count consults, in the order it consults them, named as a caller would recognise them.
     #
     # @since 0.2.0
-    SOURCES = 'Etc.nprocessors, Runtime.availableProcessors, /proc/cpuinfo, sysctl -n hw.ncpu and NUMBER_OF_PROCESSORS'.freeze
+    SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'.freeze
 
     class << self
 
@@ -37,11 +37,13 @@ class System
         @count = nil
       end
 
-      # The CPU count of the system, including individual CPU cores.
+      # The number of CPUs installed on this host, including individual cores.
       #
-      # A core cannot appear or disappear under a running process, so the first answer is kept for the life of the
-      # process. When no path answers, this raises rather than guessing, because callers put the count straight into
-      # a pool size or a ratio.
+      # This is what the machine has rather than what this process may use: a process pinned to a subset of the CPUs
+      # with `taskset`, `docker run --cpuset-cpus` or a JVM limit sees fewer, and {usable} answers that figure. The
+      # installed count changes only on CPU hotplug, so the first answer is kept for the life of the process. When no
+      # path answers, this raises rather than guessing, because callers put the count straight into a pool size or a
+      # ratio.
       #
       # @return [Integer] Count of CPU cores.
       # @raise [UnknownCount] when no path on this host can answer.
@@ -50,17 +52,23 @@ class System
         @count ||= probe
       end
 
+      # The number of CPUs this process may use, which is fewer than {count} where the process is pinned to a subset.
+      # It is read on every call rather than kept, because a running process can be moved between CPUs.
+      #
+      # @return [Integer]
+      # @raise [UnknownCount] when neither this process's own limit nor {count} can answer.
+      # @since 1.0.0
+      def usable
+        positive(adapter.nprocessors) || count
+      end
+
       private
 
       def probe
-        count = from_etc || from_java || from_proc || from_sysctl || from_environment
+        count = from_proc || from_sysctl || from_environment || from_java
         return count if count
 
         raise UnknownCount, "the CPU count is unknown on this host: #{SOURCES} all answered nothing"
-      end
-
-      def from_etc
-        positive(adapter.nprocessors)
       end
 
       def from_java

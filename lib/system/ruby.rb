@@ -64,6 +64,26 @@ class System
         !engine.nil?
       end
 
+      # Get the version of the engine the interpreter runs, which its own build reports.
+      #
+      # @return [String, nil] nil on an interpreter that does not report one.
+      # @example MRI
+      #   System::Ruby.engine_version # => "3.4.13"
+      # @example JRuby
+      #   System::Ruby.engine_version # => "9.4.5.0"
+      # @since 0.1.3
+      def engine_version
+        defined?(RUBY_ENGINE_VERSION) ? RUBY_ENGINE_VERSION : nil
+      end
+
+      # Get whether we have information about the engine version.
+      #
+      # @return [true, false]
+      # @since 0.1.3
+      def engine_version?
+        !engine_version.nil?
+      end
+
       # Get the current Ruby interpreter's patch-level.
       #
       # @return [Integer, nil] nil on an interpreter that does not report one.
@@ -156,23 +176,31 @@ class System
         !version.nil?
       end
 
-      INTERPRETERS = %i[mri mruby jruby rubinius maglev].freeze
+      INTERPRETERS = %i[mri mruby jruby rubinius maglev truffleruby].freeze
+
+      # The names an interpreter reports for itself, where {INTERPRETERS} names it differently. RUBY_ENGINE says
+      # "ruby" on MRI, and 0.1.3 published the list's own name for it.
+      #
+      # @since 0.1.3
+      ENGINE_NAMES = {
+        :ruby => :mri,
+        :rbx => :rubinius
+      }.freeze
 
       # Get the current Ruby interpreter's name.
       #
       # @return [nil, Symbol] A symbol from the {INTERPRETERS} list or nil if unknown.
+      # @example
+      #   System::Ruby.name # => :mri
       # @since 0.1.3
       def name
         return nil unless engine?
 
-        name = engine.to_sym
-        name = :rubinius if name == :rbx
-
-        name
+        ENGINE_NAMES.fetch(engine.to_sym, engine.to_sym)
       end
 
       LANGUAGES = {
-        :c => %i[ruby mruby],
+        :c => %i[mri mruby],
         :cpp => [:rubinius],
         :java => [:jruby],
         :smalltalk => [:maglev]

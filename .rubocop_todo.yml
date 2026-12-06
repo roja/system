@@ -87,11 +87,14 @@ Metrics/MethodLength:
   Max: 15
   Exclude:
     - 'lib/system/os.rb'
+    - 'spec/system/public_api_spec.rb'
 
 # Offense count: 4
 # Configuration parameters: CountComments, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/BlockLength:
   Exclude:
+    - 'spec/system/compatibility_spec.rb'
+    - 'spec/system/os_spec.rb'
     - 'spec/system/platform_spec.rb'
     - 'spec/system/environment_spec.rb'
     - 'spec/system/cpu_spec.rb'

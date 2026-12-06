@@ -47,7 +47,8 @@ System::Ruby.jruby? # => Are we running on jruby?
 System::OS.name     # => Current OS name as a Symbol i.e. :windows, :linux, :osx, :bsd, :darwin, :solaris
 System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, bsd?, osx? and darwin?
 System::OS.unix?    # => Is the host's OS derived from UNIX?
-System::CPU.count   # => Current number of CPUs, including individual cores
+System::CPU.count   # => Number of CPUs installed, including individual cores
+System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
 
 System::Memory.total_bytes     # => Installed memory, in bytes
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say
@@ -60,14 +61,17 @@ System::Environment.path                       # => The PATH this process was gi
 System::Environment.executable_exists?("ruby") # => Is ruby on the PATH?
 ```
 
-The name is a Symbol, and every known OS is also a class (`System::OS::Linux`, `System::OS::OSX`,
-`System::OS::Windows`, ...). `System::OS.current` returns the class for the host, so `System::OS.current ==
-System::OS::OSX` holds on a Mac where `System::OS.name` is `:osx`.
+The name is a Symbol and each name is a constant, so `System::OS.name == System::OS::OSX` and a `case` statement over
+the constants are both tests that hold on a Mac. The system within a family is a class in `System::OS::Types`
+(`Types::FreeBSD < Types::BSD < Types::UNIX`), which `System::OS.current` answers and which compares equal to its own
+Symbol, so `System::OS.current == System::OS::OSX` holds too. `System::OS.flavour` names what a family folds together:
+`:freebsd` on a host named `:bsd`, `:cygwin` on a host named `:windows`.
 
-`System::CPU.count` asks `Etc.nprocessors` first and keeps the first answer for the life of the process, because a
-core cannot appear or disappear beneath a running process. The platform files and variables are only the fallback.
-Where no path on a host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather
-than returning a guess.
+`System::CPU.count` is the number of CPUs installed, which changes only on CPU hotplug and so is read once.
+`System::CPU.usable` is the number this process may use, which is smaller where `taskset`, a container's cpuset or a
+JVM limit pinned it, and is read on every call because a running process can be moved between CPUs. Where no path on a
+host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather than returning a
+guess.
 
 ###### Build Status
 

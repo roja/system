@@ -1,7 +1,7 @@
 require 'spec_helper'
 
-# Callers start with `System::OS.name` and then ask one of the name predicates, so the class-based OS
-# hierarchy has to answer both with the 0.1.3 results.
+# Callers start with `System::OS.name` and then ask one of the name predicates, so the namespace has to answer as it did
+# in 0.1.3 while the hierarchy below it names the flavour.
 RSpec.describe System::OS do
   # The names 0.1.3 documented. A host outside this list answers :unknown, which is why it is not asserted on.
   names = %i[linux windows solaris bsd osx darwin].freeze
@@ -16,17 +16,92 @@ RSpec.describe System::OS do
     end
   end
 
-  describe 'the name predicates' do
-    it 'answers every one of them' do
-      missing = names.reject { |name| described_class.respond_to?("#{name}?") }
+  describe '.unix?' do
+    # A caller writes `if System::OS.unix?` and, where it serialises the answer, `== false`; nil breaks both.
+    it 'answers true or false, never nil' do
+      expect([true, false]).to include(described_class.unix?)
+    end
+  end
 
-      expect(missing).to be_empty
+  # Every type the gem knows, presented as the host, with the name it answers, the flavour below it and the predicates
+  # that hold. The table is written out rather than derived from the code, so a predicate that drifts from its
+  # documented meaning fails here.
+  hosts = {
+    System::OS::Types::Linux => [:linux, :linux, %i[linux unix]],
+    System::OS::Types::OSX => [:osx, :osx, %i[osx unix]],
+    System::OS::Types::Darwin => [:darwin, :darwin, %i[darwin unix]],
+    System::OS::Types::FreeBSD => [:bsd, :freebsd, %i[bsd freebsd unix]],
+    System::OS::Types::OpenBSD => [:bsd, :openbsd, %i[bsd openbsd unix]],
+    System::OS::Types::NetBSD => [:bsd, :netbsd, %i[bsd netbsd unix]],
+    System::OS::Types::DragonFly => [:bsd, :dragonfly, %i[bsd dragonfly unix]],
+    System::OS::Types::Cygwin => [:windows, :cygwin, %i[windows cygwin unix]],
+    System::OS::Types::Solaris => [:solaris, :solaris, %i[solaris unix]],
+    System::OS::Types::AIX => [:aix, :aix, %i[aix unix]],
+    System::OS::Types::IRIX => [:irix, :irix, %i[irix unix]],
+    System::OS::Types::HPUX => [:hpux, :hpux, %i[hpux unix]],
+    System::OS::Types::Windows => [:windows, :windows, %i[windows]],
+    System::OS::Types::Unknown => [:unknown, :unknown, %i[unknown]]
+  }.freeze
+
+  predicates = %i[unknown linux windows solaris bsd osx darwin freebsd openbsd netbsd dragonfly cygwin aix irix
+                  hpux unix].freeze
+
+  describe 'each type the gem knows' do
+    hosts.each do |type, (name, flavour, holds)|
+      it "names #{type} #{name.inspect}, flavours it #{flavour.inspect} and answers #{holds.join(', ')}" do
+        allow(described_class).to receive(:current).and_return(type)
+
+        expect(described_class.name).to eq(name)
+        expect(described_class.flavour).to eq(flavour)
+        expect(predicates.select { |predicate| described_class.public_send("#{predicate}?") }).to eq(holds)
+      end
+    end
+  end
+
+  describe 'the types themselves' do
+    # The two idioms a caller has: the name against a constant, and the current type against one.
+    it 'compares equal to the Symbol of its own flavour, and to no other' do
+      expect(System::OS::Types::OSX == :osx).to be(true)
+      expect(System::OS::Types::FreeBSD == :bsd).to be(false)
     end
 
-    it 'answers true only for the host name' do
-      answers = names.map { |name| [name, described_class.public_send("#{name}?")] }
+    it 'matches in a case statement whose subject is a type' do
+      answer = case System::OS::Types::FreeBSD
+               when System::OS::Types::OSX then :osx
+               when System::OS::Types::FreeBSD then :freebsd
+               end
 
-      expect(answers.to_h).to eq(names.to_h { |name| [name, described_class.name == name] })
+      expect(answer).to eq(:freebsd)
+    end
+
+    it 'keeps the 0.1.3 hierarchy' do
+      expect(System::OS::Types::FreeBSD.ancestors).to include(System::OS::Types::BSD, System::OS::Types::UNIX)
+      expect(System::OS::Types::Windows.ancestors).to_not include(System::OS::Types::UNIX)
+    end
+
+    # The classes are the hierarchy, not modules a caller reads a name off, so they keep Module#name intact for error
+    # reporters and serialisers.
+    it 'keeps Module#name a String' do
+      expect([System::OS::Types::FreeBSD, System::OS::Types::UNIX].map(&:name))
+        .to eq(%w[System::OS::Types::FreeBSD System::OS::Types::UNIX])
+    end
+  end
+
+  describe '.detect' do
+    # A platform string the gem does not know is answered rather than guessed at, which is what makes the ladder
+    # safe to extend.
+    it 'answers Unknown when neither string names a system the gem knows' do
+      detected = described_class.detect(:platform => 'java', :host_os => nil, :build_vendor => nil)
+
+      expect(detected).to eq(System::OS::Types::Unknown)
+    end
+  end
+
+  describe '.list' do
+    it 'names every type, the families included' do
+      types = [System::OS::Types::FreeBSD, System::OS::Types::UNIX, System::OS::Types::Windows]
+
+      expect(described_class.list).to include(*types)
     end
   end
 end

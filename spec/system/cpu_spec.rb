@@ -24,27 +24,16 @@ RSpec.describe System::CPU do
 
       after { described_class.adapter = described_class::Adapter.new }
 
-      # Ruby's own answer is a syscall with no child process, so it is the one the hot path takes.
-      it 'prefers Etc.nprocessors to every other path' do
-        present(:nprocessors => 8,
+      # The count is the installed CPUs, which is what the host itself reports about its hardware, and /proc/cpuinfo
+      # is the host stating it in full.
+      it 'counts the processor lines in /proc/cpuinfo, before every other path' do
+        present(:nprocessors => 2,
                 :java_processors => 12,
                 :proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'),
                 :sysctl => fixture('sysctl_hw_ncpu.txt'),
                 :number_of_processors => '16')
 
-        expect(described_class.count).to eq(8)
-      end
-
-      it 'counts the processor lines in /proc/cpuinfo on a host without a usable Etc' do
-        present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'), :sysctl => fixture('sysctl_hw_ncpu.txt'))
-
         expect(described_class.count).to eq(4)
-      end
-
-      it 'counts what sysctl reports on a macOS host, which has no /proc/cpuinfo' do
-        present(:sysctl => fixture('sysctl_hw_ncpu.txt'), :number_of_processors => '16')
-
-        expect(described_class.count).to eq(18)
       end
 
       # Some Linux kernels describe the CPUs without a `processor` line (arm64 does), and the count then has to come
@@ -64,9 +53,10 @@ RSpec.describe System::CPU do
         expect(adapter.asked).to_not include(:sysctl)
       end
 
-      # JRuby's own count comes from the JVM, which knows the affinity mask it was started with.
-      it 'counts the Java processors on JRuby, before reading /proc/cpuinfo' do
-        present(:java_processors => 12, :proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'), :sysctl => '18')
+      # JRuby's own answer is the processors its JVM may use, which is the last resort on a host that describes its
+      # hardware nowhere the gem reads.
+      it 'counts the Java processors on JRuby when no host path answers' do
+        present(:java_processors => 12)
 
         expect(described_class.count).to eq(12)
       end
@@ -74,30 +64,72 @@ RSpec.describe System::CPU do
       # A count this host cannot determine is not a guessed 1, and the message says what was tried.
       it 'raises UnknownCount naming every path it tried when nothing answers' do
         present
-        paths = ['Etc.nprocessors', 'Runtime.availableProcessors', '/proc/cpuinfo', 'sysctl -n hw.ncpu', 'NUMBER_OF_PROCESSORS']
+        paths = ['/proc/cpuinfo', 'sysctl -n hw.ncpu', 'NUMBER_OF_PROCESSORS', 'Runtime.availableProcessors']
 
         expect { described_class.count }.to raise_error(System::CPU::UnknownCount) do |error|
           expect(paths.reject { |path| error.message.include?(path) }).to be_empty
         end
       end
 
-      # A core cannot appear or disappear under a running process, and the memo is what keeps the second call at the
-      # latency the fast-path claim is measured against.
+      # The installed count changes only on CPU hotplug, and the memo is what keeps the second call at the latency the
+      # fast-path claim is measured against.
       it 'answers from the memo on the second call' do
-        adapter = present(:nprocessors => 8)
+        adapter = present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
 
         2.times { described_class.count }
 
-        expect(adapter.asked).to eq([:nprocessors])
+        expect(adapter.asked).to eq([:proc_cpuinfo])
       end
 
       # A different adapter means a different host, which is what the fixture examples above rely on.
       it 'answers afresh once another adapter is presented' do
-        present(:nprocessors => 8)
-        expect(described_class.count).to eq(8)
+        present(:sysctl => '18')
+        expect(described_class.count).to eq(18)
 
-        present(:nprocessors => 2)
-        expect(described_class.count).to eq(2)
+        present(:sysctl => '4')
+        expect(described_class.count).to eq(4)
+      end
+    end
+  end
+
+  # The figure a thread pool should be sized from: what this process may use, which is fewer than the installed count
+  # whenever something pinned it to a subset of the CPUs.
+  describe '.usable' do
+    it 'answers a positive Integer no greater than the installed count' do
+      expect(described_class.usable).to be_a(Integer).and be > 0
+      expect(described_class.usable).to be <= described_class.count
+    end
+
+    context 'when the host is presented by fixtures' do
+      def present(answers = {})
+        described_class.adapter = CpuFixtureAdapter.new(answers)
+      end
+
+      after { described_class.adapter = described_class::Adapter.new }
+
+      it 'answers the CPUs this process may use, which is fewer than the installed ones' do
+        present(:nprocessors => 2, :proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
+
+        expect(described_class.count).to eq(4)
+        expect(described_class.usable).to eq(2)
+      end
+
+      # `taskset`, `docker run --cpuset-cpus` and a cgroup update all move a running process, so the figure cannot be
+      # kept from the first call the way the installed count is.
+      it 'reads the process limit on every call, so a pin applied later shows' do
+        adapter = present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
+        allow(adapter).to receive(:nprocessors).and_return(4, 1)
+
+        expect(described_class.usable).to eq(4)
+        expect(described_class.usable).to eq(1)
+        expect(described_class.count).to eq(4)
+      end
+
+      # On a host that states no limit of its own, a process may use every CPU the host installed.
+      it 'falls back to the installed count when the host states no limit' do
+        present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
+
+        expect(described_class.usable).to eq(4)
       end
     end
   end
