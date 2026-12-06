@@ -15,8 +15,13 @@ Gem::Specification.new do |s|
   s.require_paths = ['lib']
 
   # Shipped files come from git, so the gem never carries a stale hand-written list. The glob is the fallback for a
-  # tree without a checkout, such as one unpacked from a source archive.
-  tracked = `git ls-files -- lib LICENSE README.md`.split("\n")
+  # tree without a checkout, such as one unpacked from a source archive, and for a host with no git command, where
+  # reading the gemspec would otherwise fail and answer nothing at all.
+  tracked = begin
+    `git ls-files -- lib LICENSE README.md`.split("\n")
+  rescue SystemCallError
+    []
+  end
   tracked = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) } if tracked.empty?
   s.files = tracked
   s.metadata = {

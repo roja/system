@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
 require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
@@ -102,6 +103,18 @@ RSpec.describe 'the support the README and the gemspec claim' do
     claimed = %w[JRuby TruffleRuby mruby rubinius cross-implementation].select { |word| prose.include?(word) }
 
     expect(claimed).to be_empty
+  end
+
+  # A gemspec that cannot be read is one whose claims nothing here can see: Gem::Specification.load answers nil and
+  # every example above fails with a NoMethodError rather than a finding. It reads its file list through the git
+  # command, and a host without one is a host where the gem then ships nothing.
+  it 'can be read on a host with no git command' do
+    script = 'spec = Gem::Specification.load(%q(system.gemspec)); ' \
+             'abort "the gemspec answered nothing" unless spec; print spec.files.size'
+    output, status = Open3.capture2e({ 'PATH' => '' }, RbConfig.ruby, '-e', script, :chdir => root.to_s)
+
+    expect(status).to be_success, output
+    expect(output.to_i).to be > 0
   end
 
   # "Pure Ruby, no native code, and nothing to install beside it" is three claims, and each of them is read off the
