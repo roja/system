@@ -99,6 +99,7 @@ Metrics/BlockLength:
     - 'spec/system/cpu_platform_spec.rb'
     - 'spec/system/cpu_spec.rb'
     - 'spec/system/dimensions_spec.rb'
+    - 'spec/system/public_api_spec.rb'
     - 'spec/system/ruby_spec.rb'
 
 # Offense count: 1
