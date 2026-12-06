@@ -112,8 +112,9 @@ guess.
 the process is held to: `/proc/meminfo` states the host's figures even at `--memory=256m`. `System::Filesystem.mounts`
 reads the mount table as bytes and answers each name as UTF-8, with the bytes that are not UTF-8 replaced, so a mount
 point named in the user's own alphabet is a path like any other under `LANG=C` rather than an `ArgumentError`. On
-Windows the volumes are the ones the volume manager lists with a drive letter, which leaves out a drive mapped to a
-network share or substituted for a directory; on a UNIX host every entry in the table is answered.
+Windows every drive the system lists is answered, a drive mapped to a network share or substituted for a directory
+among them, with the size of the volume behind a letter where there is one and no size where there is none; on a UNIX
+host every entry in the table is answered.
 
 ## Working on it
 

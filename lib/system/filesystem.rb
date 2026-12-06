@@ -6,9 +6,9 @@ class System
   # The filesystems the current host has mounted.
   #
   # `df -P` states each filesystem on one line, with its device, its mount point and its size in 1024-byte blocks,
-  # and is the one table that carries all three on both Linux and macOS. Windows names a volume by its drive letter
-  # and states its size in bytes. A host whose table cannot be read answers nil, because an empty list would say
-  # nothing is mounted, which is not what a failed read means.
+  # and is the one table that carries all three on both Linux and macOS. Windows names a drive by its letter, and
+  # states its volume's size in bytes where there is a volume behind the letter. A host whose table cannot be read
+  # answers nil, because an empty list would say nothing is mounted, which is not what a failed read means.
   #
   # @since 1.0.0
   module Filesystem
@@ -79,10 +79,14 @@ class System
         adapter.volumes&.lines&.filter_map { |line| mount_of_volume(line) }
       end
 
+      # A drive is a letter and the size of the volume behind it, in the order the adapter prints them. A drive
+      # substituted for a directory or mapped to a network share has no volume behind its letter and prints an empty
+      # column; it is still mounted, so it is answered with no size rather than dropped. A blank line is not a drive.
       def mount_of_volume(line)
-        letter, size = line.strip.split('|')
+        letter, size = line.strip.split('|', 2)
+        return if letter.nil? || letter.empty?
 
-        Mount.new(:device => "#{letter}:", :path => "#{letter}:/", :size_bytes => size.to_i) if size
+        Mount.new(:device => "#{letter}:", :path => "#{letter}:/", :size_bytes => (size.to_i if size.match?(/\A\d+\z/)))
       end
     end
 
@@ -127,14 +131,23 @@ class System
         Helpers::Child.run_bytes('df', '-kP')
       end
 
-      # Each Windows volume with a drive letter, as a letter and a size in bytes on one line. The volume manager lists
-      # the drives that hold a volume, so a drive substituted for a directory or mapped to a network share is not among
-      # them, where a UNIX mount table would carry it.
+      # Each drive Windows has, as a letter and a size in bytes on one line, from one interpreter. The drive list is
+      # the one that carries every drive the host has, a drive substituted for a directory and one mapped to a network
+      # share among them, where the volume manager lists only the drives that hold a volume. The size comes from the
+      # volume behind a letter where there is one, because those two kinds of drive state none there, so a drive with
+      # no volume behind it prints an empty column rather than being left out.
       #
       # @return [String, nil]
       def volumes
-        query = 'Get-Volume | Where-Object DriveLetter | ' \
-                'ForEach-Object { "$($_.DriveLetter)|$($_.Size)" }'
+        query = <<~POWERSHELL
+          $sizes = @{}
+          Get-Volume | Where-Object DriveLetter | ForEach-Object { $sizes["$($_.DriveLetter)"] = $_.Size }
+          Get-CimInstance Win32_LogicalDisk | ForEach-Object {
+            $letter = $_.DeviceID.Substring(0, 1)
+            $size = if ($sizes.ContainsKey($letter)) { $sizes[$letter] } else { $_.Size }
+            "$letter|$size"
+          }
+        POWERSHELL
 
         Helpers::Child.run(*Helpers::Powershell.query(query))
       end
