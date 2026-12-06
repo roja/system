@@ -41,6 +41,8 @@ class System
       # @return [String, nil]
       def proc_cpuinfo
         File.read(PROCESSOR_INFO) if File.exist?(PROCESSOR_INFO)
+      rescue SystemCallError
+        nil
       end
 
       # What `sysctl -n hw.ncpu` prints on a UNIX host, read without a shell.

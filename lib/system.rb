@@ -22,6 +22,7 @@ end
 
 # Local includes
 require 'system/helpers/child'
+require 'system/helpers/powershell'
 require 'system/ruby'
 require 'system/os'
 require 'system/cpu'

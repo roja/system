@@ -8,6 +8,21 @@ RSpec.describe System::CPU do
     Pathname.new(__dir__).join('..', 'fixtures', 'cpu', name).read
   end
 
+  # Every other source answers nil where this host cannot provide it, and /proc/cpuinfo was the one that raised at a
+  # process that may not read it, which is a container's default.
+  describe 'the adapter' do
+    it 'answers nil where /proc/cpuinfo cannot be read' do
+      path = System::CPU::Adapter::PROCESSOR_INFO
+
+      allow(File).to receive(:exist?).and_call_original
+      allow(File).to receive(:exist?).with(path).and_return(true)
+      allow(File).to receive(:read).and_call_original
+      allow(File).to receive(:read).with(path).and_raise(Errno::EACCES)
+
+      expect(System::CPU::Adapter.new.proc_cpuinfo).to be_nil
+    end
+  end
+
   describe '.count' do
     # Callers put the answer in a numeric setting (a thread pool size, a ratio) without checking it, so it has to
     # be a positive Integer on every supported host rather than an exception or a guessed 1.

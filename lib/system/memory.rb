@@ -32,10 +32,13 @@ class System
         @adapter ||= Adapter.new
       end
 
-      # Replace the facts these methods consult.
+      # Replace the facts these methods consult, and forget the total read from the one before it.
       #
       # @since 1.0.0
-      attr_writer :adapter
+      def adapter=(new_adapter)
+        @installed_memory = nil
+        @adapter = new_adapter
+      end
 
       # The memory installed in this host.
       #
@@ -61,11 +64,15 @@ class System
 
       private
 
+      # The installed memory is fixed at boot, and on Windows stating it meant starting a process on every call, so it
+      # is read once and the figure kept. What is available moves with every allocation and is never kept.
       def installed_memory
-        installed = from_proc || from_sysctl || from_windows
-        return installed if installed
+        @installed_memory ||= read_installed_memory
+      end
 
-        raise UnknownTotal, "the total memory is unknown on this host: #{SOURCES} all answered nothing"
+      def read_installed_memory
+        from_proc || from_sysctl || from_windows ||
+          raise(UnknownTotal, "the total memory is unknown on this host: #{SOURCES} all answered nothing")
       end
 
       # The limit a container puts on this process, where it is below the host's own total. A cgroup that holds the
@@ -179,7 +186,7 @@ class System
         query = '$os = Get-CimInstance Win32_OperatingSystem; ' \
                 '"$($os.TotalVisibleMemorySize) $($os.FreePhysicalMemory)"'
 
-        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
+        Helpers::Child.run(*Helpers::Powershell.query(query))
       end
 
       # The contents of `/proc/meminfo`, on a host that has one.

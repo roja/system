@@ -62,7 +62,7 @@ class System
         # @yieldparam [Hash] options The options given when defining, given to the setter method.
         # @yieldreturn [Object] The value to set the instance variable as.
         # @return [Object]
-        def attribute(name, &block)
+        def attribute(name, options = {}, &block)
           name = name.to_sym
 
           options = options.to_h unless options.is_a?(Hash)
@@ -121,7 +121,7 @@ class System
       # @param [Hash, #to_h] attributes
       # @return [Object]
       def update_attributes(attributes = {})
-        attributes.to_h.each { |name, value| send("#{name}=", value) }
+        attributes.to_h.each { |name, value| public_send("#{name}=", value) }
 
         self
       end

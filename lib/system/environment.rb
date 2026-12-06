@@ -54,16 +54,21 @@ class System
     # @return [true, false]
     # @since 1.0.0
     def executable_exists?(command)
+      name = command.to_s
+
+      # A shell searches the path only for a name with no separator in it, and a name with one is the file the caller
+      # means: an absolute path never lived on the search path, so joining it onto every directory found nothing.
+      return executable_file?(name) if name.include?(File::SEPARATOR)
+
       search_path = path
       return false if search_path.nil?
 
-      names = executable_names(command.to_s)
+      names = executable_names(name)
 
-      search_path.split(File::PATH_SEPARATOR).any? do |directory|
-        names.any? do |name|
-          candidate = File.join(directory, name)
-          File.file?(candidate) && File.executable?(candidate)
-        end
+      # An empty entry on the search path is the current directory, which is how `PATH=:/usr/bin` is read.
+      search_path.split(File::PATH_SEPARATOR, -1).any? do |directory|
+        directory = '.' if directory.empty?
+        names.any? { |candidate| executable_file?(File.join(directory, candidate)) }
       end
     end
     module_function :executable_exists?
@@ -83,6 +88,17 @@ class System
     end
     module_function :executable_names
     private_class_method :executable_names
+
+    # Whether one named file is a program this process may run.
+    #
+    # @param [String] path
+    # @return [true, false]
+    # @since 1.0.0
+    def executable_file?(path)
+      File.file?(path) && File.executable?(path)
+    end
+    module_function :executable_file?
+    private_class_method :executable_file?
   end
 
   # Alias for {Environment}.

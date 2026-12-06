@@ -68,6 +68,26 @@ RSpec.describe System::Memory do
         expect(adapter.asked).to_not include(:sysctl_memsize)
       end
 
+      # The installed memory is fixed at boot, and on Windows stating it meant starting PowerShell for every call.
+      it 'reads the installed total once, however many times it is asked' do
+        adapter = present(:unix => false, :windows_memory => fixture('windows_operating_system.txt'))
+
+        3.times { described_class.total_bytes }
+
+        expect(adapter.asked.count(:windows_memory)).to eq(1)
+      end
+
+      # What is left moves with every allocation, so it is never kept: a kept figure is a forecast, not a reading.
+      it 'reads what is available on every call, whatever it read the time before' do
+        adapter = present(:proc_meminfo => fixture('proc_meminfo_linux.txt'))
+
+        described_class.available_bytes
+        asked_once = adapter.asked.count(:proc_meminfo)
+        described_class.available_bytes
+
+        expect(adapter.asked.count(:proc_meminfo)).to be > asked_once
+      end
+
       # A container capped at 256 MiB still reads the host's 40 GiB from /proc/meminfo, and a process there is
       # killed at the cap, so both figures answer the smaller of the host's and the container's.
       it 'answers the container limit rather than the host total' do

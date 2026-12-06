@@ -64,7 +64,7 @@ class System
       return if @deprecated[name]
 
       @deprecated[name] = true
-      warn "System.#{name} is deprecated and will be removed in 2.0; use #{replacement}"
+      warn("System.#{name} is deprecated and will be removed in 2.0; use #{replacement}", :category => :deprecated, :uplevel => 2)
     end
 
   end

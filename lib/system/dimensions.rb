@@ -1,7 +1,10 @@
 require 'system/helpers/has_attributes'
 
 class System
-  # The dimensions for a display or shell size.
+  # The dimensions for a display or shell size, as a value a caller builds.
+  #
+  # Nothing in this library produces one: it is here for a caller who needs a width and a height with the arithmetic a
+  # value type gets, and it stays because 1.0.0 named it.
   #
   # @since 1.0.0
   class Dimensions

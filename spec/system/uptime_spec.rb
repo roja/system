@@ -4,10 +4,16 @@ require 'spec_helper'
 
 # The captured answers live in spec/fixtures/uptime: `proc_uptime_linux.txt` is the first line of `/proc/uptime` on
 # this host, `sysctl_kern_boottime.txt` is the shape `sysctl -n kern.boottime` prints on macOS, and
-# `windows_uptime_seconds.txt` is the seconds-since-boot the Windows operating system class carries.
+# `windows_boot_filetime.txt` is the last boot the Windows operating system class states, as the FILETIME it reports.
+FILETIME_EPOCH = 11_644_473_600
 RSpec.describe System::Uptime do
   def fixture(name)
     Pathname.new(__dir__).join('..', 'fixtures', 'uptime', name).read
+  end
+
+  # The FILETIME Windows reports for a moment, which counts 100-nanosecond intervals from 1601.
+  def filetime(epoch)
+    "#{(epoch + FILETIME_EPOCH) * 10_000_000}\n"
   end
 
   describe '.seconds' do
@@ -48,23 +54,33 @@ RSpec.describe System::Uptime do
         expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
       end
 
-      it 'reads the seconds since boot the Windows memory class carries, without asking for sysctl' do
-        adapter = present(:unix => false, :windows_uptime => fixture('windows_uptime_seconds.txt'))
+      it 'counts from the boot moment the Windows operating system class states, without asking for sysctl' do
+        adapter = present(:unix => false, :windows_boot_time => filetime(1_764_930_000))
 
-        expect(described_class.seconds).to eq(86_400)
+        expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
         expect(adapter.asked).to_not include(:sysctl_boottime)
       end
 
-      # Real PowerShell output ends its line with CRLF, which is not part of the number.
-      it 'reads a Windows answer that ends with CRLF' do
-        present(:unix => false, :windows_uptime => fixture('windows_uptime_seconds_crlf.txt'))
+      # The boot moment is fixed, and every reading on Windows used to start a new PowerShell to state it and then
+      # subtract the clock, so the call cost about a second and answered the same thing each time.
+      it 'reads the Windows boot moment once, however many times it is asked' do
+        adapter = present(:unix => false, :windows_boot_time => filetime(1_764_930_000))
 
-        expect(described_class.seconds).to eq(123_456)
+        3.times { described_class.seconds }
+
+        expect(adapter.asked.count(:windows_boot_time)).to eq(1)
+      end
+
+      # Real PowerShell output ends its line with CRLF, which is not part of the number.
+      it 'reads an answer that ends with CRLF' do
+        present(:unix => false, :windows_boot_time => filetime(1_764_930_000).sub("\n", "\r\n"))
+
+        expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
       end
 
       # A tool that answered with an error message has not answered with a number.
       it 'reads nothing out of error text' do
-        present(:unix => false, :windows_uptime => 'Get-CimInstance : The RPC server is unavailable.')
+        present(:unix => false, :windows_boot_time => 'Get-CimInstance : The RPC server is unavailable.')
 
         expect(described_class.seconds).to be_nil
       end
@@ -72,6 +88,14 @@ RSpec.describe System::Uptime do
       # A clock that reads a boot time in the future gives a negative uptime, which is not an answer.
       it 'answers nil rather than a negative number when the boot time is ahead of the clock' do
         present(:sysctl_boottime => "{ sec = #{Time.now.to_i + 600}, usec = 0 } Fri Dec  5 10:20:00 2025\n")
+
+        expect(described_class.seconds).to be_nil
+      end
+
+      # /proc/uptime is a file any reader can be handed garbage through, and a parse that turns it into zero says the
+      # host booted a moment ago.
+      it 'answers nil for a /proc/uptime it cannot read as a number' do
+        present(:proc_uptime => "not a number\n")
 
         expect(described_class.seconds).to be_nil
       end
