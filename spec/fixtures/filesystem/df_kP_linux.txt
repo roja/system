@@ -1,0 +1,8 @@
+Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/sda1         31457280   1225088  30232192       4% /
+none                    492         4       488       1% /dev
+efivarfs                128        23       101      19% /sys/firmware/efi/efivars
+/dev/sdb1         156402816   3698560 152704256       3% /srv/data
+tmpfs              65923972         0  65923972       0% /dev/shm
+tmpfs              26369592     25716  26343876       1% /run
+none               31457280   1225088  30232192       4% /opt/app

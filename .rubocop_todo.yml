@@ -92,12 +92,17 @@ Metrics/MethodLength:
 # Configuration parameters: CountComments, CountAsOne, AllowedMethods, AllowedPatterns.
 Metrics/BlockLength:
   Exclude:
-    - 'spec/system/cpu_platform_spec.rb'
+    - 'spec/system/platform_spec.rb'
     - 'spec/system/environment_spec.rb'
     - 'spec/system/cpu_spec.rb'
     - 'spec/system/dimensions_spec.rb'
+    - 'spec/system/filesystem_spec.rb'
+    - 'spec/system/load_average_spec.rb'
+    - 'spec/system/memory_spec.rb'
     - 'spec/system/public_api_spec.rb'
+    - 'spec/system/readme_spec.rb'
     - 'spec/system/ruby_spec.rb'
+    - 'spec/system/uptime_spec.rb'
 
 # Offense count: 1
 # Configuration parameters: AllowedMethods, AllowedPatterns.
