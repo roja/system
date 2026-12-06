@@ -7,7 +7,8 @@ class System
   #
   # The total is fixed at boot and the answer is in bytes, so a caller can divide by it. What is available moves with
   # every allocation, so it is read afresh each time, and it is an estimate by nature: a host that cannot state one
-  # answers nil rather than a made-up figure.
+  # answers nil rather than a made-up figure. In a container, both figures are the smaller of the host's and the
+  # container's own limit, because the limit is what the process is held to.
   #
   # @since 1.0.0
   module Memory
@@ -42,10 +43,12 @@ class System
       # @raise [UnknownTotal] when no path on this host can answer.
       # @since 1.0.0
       def total_bytes
-        total = from_proc || from_sysctl || from_windows
-        return total if total
+        installed = installed_memory
+        limit = container_limit(installed)
 
-        raise UnknownTotal, "the total memory is unknown on this host: #{SOURCES} all answered nothing"
+        # A container states a limit of its own, and a process there is killed at that limit rather than at the
+        # host's total, so the smaller of the two is the memory this process can be given.
+        limit || installed
       end
 
       # The memory a process can still be given without the host swapping, which is what `MemAvailable` states.
@@ -53,10 +56,38 @@ class System
       # @return [Integer, nil] Bytes, or nil on a host that cannot state one.
       # @since 1.0.0
       def available_bytes
-        from_proc_available || from_windows_available
+        [from_proc_available || from_windows_available, cgroup_available].compact.min
       end
 
       private
+
+      def installed_memory
+        installed = from_proc || from_sysctl || from_windows
+        return installed if installed
+
+        raise UnknownTotal, "the total memory is unknown on this host: #{SOURCES} all answered nothing"
+      end
+
+      # The limit a container puts on this process, where it is below the host's own total. A cgroup that holds the
+      # whole machine imposes nothing, and the host's own figures then stand.
+      def container_limit(installed = nil)
+        limit = adapter.cgroup_limit
+        installed ||= from_proc || from_sysctl || from_windows
+
+        limit if installed && limit && limit < installed
+      end
+
+      # What is left under the container's limit, which `/proc/meminfo` does not state: that file carries the host's
+      # figures, so a process capped at 256 MiB reads the host's 40 GiB and is killed long before then. The pages the
+      # container holds count against it, page cache included, so this is a floor a caller can rely on rather than a
+      # forecast of what will be free.
+      def cgroup_available
+        limit = container_limit
+        usage = adapter.cgroup_usage
+        return unless limit && usage
+
+        [limit - usage, 0].max
+      end
 
       def from_proc
         meminfo_field(/^MemTotal:\s+(\d+)/)
@@ -119,9 +150,7 @@ class System
       #
       # @return [String, nil]
       def sysctl_memsize
-        IO.popen(['sysctl', '-n', 'hw.memsize'], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('sysctl', '-n', 'hw.memsize')
       end
 
       # The total and the free memory the Windows operating system class reports, in kilobytes on one line.
@@ -131,9 +160,7 @@ class System
         query = '$os = Get-CimInstance Win32_OperatingSystem; ' \
                 '"$($os.TotalVisibleMemorySize) $($os.FreePhysicalMemory)"'
 
-        IO.popen(['powershell', '-NoProfile', '-NonInteractive', '-Command', query], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
       end
 
       # The contents of `/proc/meminfo`, on a host that has one.
@@ -145,9 +172,56 @@ class System
         nil
       end
 
+      # Where a cgroup states the memory this process is held to: version 2 at the root of the hierarchy, version 1
+      # below it. A host with neither is a host without containers, which is what nil means here.
+      CGROUP_V2 = '/sys/fs/cgroup'
+      CGROUP_V1 = '/sys/fs/cgroup/memory'
+
+      # A limit no host reaches, which is how version 1 says "no limit set" (the number is the largest a signed 64-bit
+      # size can hold, rounded down to a page).
+      NO_LIMIT = 1 << 60
+
+      # The memory limit the container puts on this process, in bytes.
+      #
+      # @return [Integer, nil] nil when no limit is set, or when this host keeps no cgroup.
+      def cgroup_limit
+        stated_limit(cgroup(CGROUP_V2, 'memory.max') || cgroup(CGROUP_V1, 'memory.limit_in_bytes'))
+      end
+
+      # The memory the processes in this container are holding, in bytes.
+      #
+      # @return [Integer, nil] nil when this host keeps no cgroup.
+      def cgroup_usage
+        integer(cgroup(CGROUP_V2, 'memory.current') || cgroup(CGROUP_V1, 'memory.usage_in_bytes'))
+      end
+
       # Whether this host has `sysctl`, which Windows does not.
       def unix?
         System::OS.unix?
+      end
+
+      private
+
+      # A file beside the hierarchy, read as it was written.
+      #
+      # @return [String, nil]
+      def cgroup(directory, file)
+        path = File.join(directory, file)
+        File.read(path) if File.exist?(path)
+      rescue SystemCallError
+        nil
+      end
+
+      # A limit, which version 2 states as the word "max" and version 1 as a number no host reaches when it is unset.
+      def stated_limit(value)
+        return if value.nil? || value.strip == 'max'
+
+        limit = integer(value)
+        limit if limit && limit < NO_LIMIT
+      end
+
+      def integer(value)
+        Integer(value.to_s.strip, :exception => false)
       end
     end
   end
