@@ -87,6 +87,13 @@ jobs:
       - name: Figures inside a container capped at 256 MiB and two CPUs
         run: docker run --rm --memory=256m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
 
+      # The whole suite as well as the script: the readings a container is held to are the ones a contributor runs
+      # into with `docker run --memory`, and a runner that caps memory runs the same path. 512 MiB carries the
+      # interpreter and rspec and is far below the host's own figure, so the oracle and the library are both asked the
+      # smaller number.
+      - name: The suite inside a container with a memory limit and a cpuset
+        run: docker run --rm --memory=512m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 sh -c 'gem install rspec --no-document && rspec spec'
+
       # The artefact, not the checkout: the packaging check builds the gem, installs it into an empty gem directory and
       # runs the README example against it, here inside an image that has never seen this tree or its Gemfile.
       - name: Build and install the gem in a clean container
