@@ -84,6 +84,23 @@ RSpec.describe System::Filesystem do
         expect(undecodable).to include("\uFFFD")
       end
 
+      # Real PowerShell output ends its lines with CRLF, a volume with no size prints an empty column, and the table
+      # ends with a blank line. None of the three is a volume a caller can size, and none of them is an error either.
+      it 'reads CRLF output, skips a volume with no size, and ignores the blank line' do
+        present(:unix => false, :volumes => fixture('volumes_windows_shapes.txt'))
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.path, mount.size_bytes] })
+          .to eq([['C:', 'C:/', 53_687_091_200], ['E:', 'E:/', 21_474_836_480]])
+      end
+
+      # A UNIX host has no volumes to fall back on: an unreadable `df` is nil, not another platform's tool.
+      it 'does not fall through to the Windows volumes on a unix host' do
+        adapter = present(:unix => true, :volumes => fixture('volumes_windows.txt'))
+
+        expect(described_class.mounts).to be_nil
+        expect(adapter.asked).to_not include(:volumes)
+      end
+
       # An empty list would say nothing is mounted, which is not what a failed read means.
       it 'answers nil when the platform tool cannot be read' do
         present

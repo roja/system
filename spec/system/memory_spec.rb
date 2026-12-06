@@ -83,6 +83,37 @@ RSpec.describe System::Memory do
           .to eq([nil, nil, 268_435_456])
       end
 
+      # Real PowerShell output ends its lines with CRLF.
+      it 'reads Windows memory output that ends its lines with CRLF' do
+        present(:unix => false, :windows_memory => fixture('windows_operating_system_crlf.txt'))
+
+        expect([described_class.total_bytes, described_class.available_bytes])
+          .to eq([16_777_216 * 1024, 8_388_608 * 1024])
+      end
+
+      # A tool that answered with an error message has not answered with a figure, and a figure is never made from it.
+      it 'reads nothing out of error text' do
+        present(:unix => false, :windows_memory => 'Get-CimInstance : Access is denied.')
+
+        expect { described_class.total_bytes }.to raise_error(System::Memory::UnknownTotal)
+      end
+
+      # A unix host has no Windows class to ask, so no child process is started there for one, and its total is
+      # unknown rather than another platform's.
+      it 'does not ask the Windows class on a unix host' do
+        present(:unix => true, :windows_memory => fixture('windows_operating_system.txt'))
+
+        expect { described_class.total_bytes }.to raise_error(System::Memory::UnknownTotal)
+      end
+
+      it 'asks no child process for the Windows class on a unix host' do
+        adapter = present(:proc_meminfo => fixture('proc_meminfo_linux.txt'),
+                          :windows_memory => fixture('windows_operating_system.txt'))
+        described_class.total_bytes
+
+        expect(adapter.asked).to_not include(:windows_memory)
+      end
+
       # A total no path can answer raises and names what was tried, rather than answering zero.
       it 'raises UnknownTotal naming every path it tried when nothing answers' do
         present

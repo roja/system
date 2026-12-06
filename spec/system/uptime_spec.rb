@@ -23,7 +23,8 @@ RSpec.describe System::Uptime do
 
       after { described_class.adapter = described_class::Adapter.new }
 
-      # /proc/uptime prints the seconds and then the idle seconds, and only the first field is the uptime.
+      # /proc/uptime prints the seconds and then the idle seconds, and only the first field is the uptime. The two
+      # differ in a real capture, which is what makes reading the right one a test.
       it 'reads the first field of /proc/uptime and answers whole seconds' do
         present(:proc_uptime => fixture('proc_uptime_linux.txt'),
                 :sysctl_boottime => fixture('sysctl_kern_boottime.txt'))
@@ -44,6 +45,20 @@ RSpec.describe System::Uptime do
 
         expect(described_class.seconds).to eq(86_400)
         expect(adapter.asked).to_not include(:sysctl_boottime)
+      end
+
+      # Real PowerShell output ends its line with CRLF, which is not part of the number.
+      it 'reads a Windows answer that ends with CRLF' do
+        present(:unix => false, :windows_uptime => fixture('windows_uptime_seconds_crlf.txt'))
+
+        expect(described_class.seconds).to eq(123_456)
+      end
+
+      # A tool that answered with an error message has not answered with a number.
+      it 'reads nothing out of error text' do
+        present(:unix => false, :windows_uptime => 'Get-CimInstance : The RPC server is unavailable.')
+
+        expect(described_class.seconds).to be_nil
       end
 
       # A clock that reads a boot time in the future gives a negative uptime, which is not an answer.

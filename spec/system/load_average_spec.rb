@@ -63,6 +63,14 @@ RSpec.describe System::LoadAverage do
           .to eq([nil, nil, nil])
       end
 
+      # Neither is a table of four: the reading is not the shape this parses, so no figure is taken from it.
+      it 'answers nil when the tool prints more than three numbers' do
+        present(:sysctl_loadavg => fixture('sysctl_vm_loadavg_four_numbers.txt'))
+
+        expect([described_class.one_minute, described_class.five_minutes, described_class.fifteen_minutes])
+          .to eq([nil, nil, nil])
+      end
+
       # The platform has no such figure, so every average answers nil rather than a zero a caller would chart as a
       # real reading, and nothing is run to look for one.
       it 'answers nil on Windows, which reports no load average' do

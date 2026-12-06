@@ -38,6 +38,20 @@ RSpec.describe System::Dimensions do
     end
   end
 
+  # A caller reading a size out of text passes Strings, and each attribute coerces to an Integer rather than keeping
+  # what it was given.
+  describe 'attributes given as text' do
+    let(:instance) { described_class.new(:width => '1280', :height => '800') }
+
+    it 'coerces each one to an Integer' do
+      expect([instance.width, instance.height]).to eq([1280, 800])
+    end
+
+    it 'prints them as the size they are' do
+      expect(instance.to_s).to eq('1280x800')
+    end
+  end
+
   describe '#width' do
     let(:instance) { described_class.new }
     subject { instance.width }
