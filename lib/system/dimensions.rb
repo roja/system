@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'system/helpers/has_attributes'
 
 class System

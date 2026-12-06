@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class System
 
   # The version of this library, as a semantic version String.

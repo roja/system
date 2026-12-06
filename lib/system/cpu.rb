@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'system'
 require 'system/cpu/adapter'
 
@@ -16,7 +18,7 @@ class System
     # The paths the count consults, in the order it consults them, named as a caller would recognise them.
     #
     # @since 1.0.0
-    SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'.freeze
+    SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'
 
     class << self
 

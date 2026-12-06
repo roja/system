@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class System
   # Information about the current Ruby interpreter.
   #
