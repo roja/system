@@ -45,6 +45,8 @@ HOSTS = [
     :unix => true },
   { 'platform' => 'java', :type => System::OS::Types::Linux, :name => :linux, :flavour => :linux, :unix => true,
     'host_os' => 'linux-gnu' },
+  { 'platform' => 'java', :type => System::OS::Types::OSX, :name => :osx, :flavour => :osx, :unix => true,
+    'host_os' => 'darwin' },
   { 'platform' => 'x86_64-unknown', :type => System::OS::Types::Solaris, :name => :solaris, :flavour => :solaris, :unix => true, 'host_os' => 'sunos5.11' }
 ].freeze
 

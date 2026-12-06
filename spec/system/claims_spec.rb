@@ -95,6 +95,43 @@ RSpec.describe 'the support the README and the gemspec claim' do
     expect(matrix_rubies).to include(floor)
   end
 
+  # A platform and an engine named on one line are one claim: the line says a call works on every combination of them,
+  # so every combination has to be a job. Two lists that each name what CI runs are not that claim, and a Mac on JRuby
+  # answered :darwin with every job green.
+  it 'runs every platform on every implementation the line names' do
+    stated = supported
+    missing = stated.fetch(:platforms).product(stated.fetch(:implementations)) - pairs
+
+    expect(missing).to be_empty, "the README names #{missing.inspect} and no job runs it"
+  end
+
+  # The pairs the workflow runs: the platforms a job's runner names, and the interpreter it sets up. A job whose
+  # interpreter is not one the README can name, such as the interpreter under construction, states no pair.
+  def pairs
+    jobs.values.flat_map do |job|
+      implementation = implementation_of(job)
+
+      platforms_of(job).map { |platform| [platform, implementation] } unless implementation.nil?
+    end.compact.uniq
+  end
+
+  def platforms_of(job)
+    runners = Array(job.dig('strategy', 'matrix', 'os'))
+    runners = [job['runs-on']] if runners.empty?
+
+    runners.filter_map { |runner| PLATFORMS.find { |_, token| runner.to_s.include?(token) }&.first }
+  end
+
+  def implementation_of(job)
+    text = job.to_s
+
+    return 'JRuby' if text.match?(/jruby/i)
+    return 'TruffleRuby' if text.match?(/truffleruby/i)
+    return 'MRI' unless Array(job.dig('strategy', 'matrix', 'ruby')).empty?
+
+    nil
+  end
+
   # The prose above the line is where an engine gets claimed by accident: 1.0 dropped the import that made JRuby work,
   # so "cross-implementation" was a promise nothing ran.
   it 'claims nothing in its prose that the support line does not state' do

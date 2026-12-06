@@ -221,8 +221,10 @@ class System
                  build_vendor: configured('build_vendor'))
         # 0.1.3 asked the build configuration first and fell back to the platform, which is the order that answers on
         # JRuby, whose platform is the string "java".
+        jvm = platform == 'java'
+
         [host_os, platform].each do |candidate|
-          type = match(candidate, build_vendor)
+          type = match(candidate, build_vendor, jvm)
           return type if type
         end
 
@@ -366,8 +368,9 @@ class System
       #
       # @param os_name [String, nil]
       # @param build_vendor [String, nil]
+      # @param jvm [true, false] whether the interpreter runs on a JVM, whose build configuration names no vendor
       # @return [Class, nil]
-      def match(os_name, build_vendor)
+      def match(os_name, build_vendor, jvm)
         return nil if os_name.nil?
 
         case os_name
@@ -380,8 +383,11 @@ class System
         when /irix/i then Types::IRIX
         when /hp-?ux/i then Types::HPUX
         when /solaris|sunos/i then Types::Solaris
-        # Apple's Darwin is OSX, and anyone else's is a kernel without the rest of the system on top of it.
-        when /darwin/i then build_vendor == 'apple' ? Types::OSX : Types::Darwin
+        # Apple's Darwin is OSX, and anyone else's is a kernel without the rest of the system on top of it. A JVM's
+        # build configuration names no vendor, so a Mac on JRuby read as that bare kernel and answered :darwin where
+        # 0.1.3 answered :osx; on a JVM the host is the machine it runs on, and macOS is the only system that reports
+        # darwin there.
+        when /darwin/i then mac?(build_vendor, jvm) ? Types::OSX : Types::Darwin
         when /mac.*os.*x/i then Types::OSX
         # Ruby names a Windows build `x64-mingw-ucrt` or `x64-mswin64_140`, neither of which holds "win", so the
         # build's own names are matched too. "win" alone stays below darwin, which holds it as a substring.
@@ -390,6 +396,16 @@ class System
         # A BSD without a flavour in its string, which is what a bare kernel build reports.
         when /bsd/i then Types::BSD
         end
+      end
+
+      # Whether a `darwin` host is Apple's macOS. The build configuration says so where it names a vendor, and a JVM
+      # names none at all, which leaves the platform string as the only answer there.
+      #
+      # @param build_vendor [String, nil]
+      # @param jvm [true, false]
+      # @return [true, false]
+      def mac?(build_vendor, jvm)
+        build_vendor == 'apple' || (jvm && build_vendor.nil?)
       end
     end
   end
