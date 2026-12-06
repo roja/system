@@ -1,47 +1,32 @@
-# -*- encoding: utf-8 -*-
+require_relative 'lib/system/version'
 
 Gem::Specification.new do |s|
-  s.name = "system"
-  s.version = "0.1.3"
+  s.name        = 'system'
+  s.version     = System::VERSION
+  s.summary     = 'System is a pure ruby interface to gather current systems information; OS, CPU, Filesystem etc...'
+  s.description = 'System is a pure ruby interface to gather systems information from the current host. System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem etc...'
 
-  s.required_rubygems_version = Gem::Requirement.new(">= 0") if s.respond_to? :required_rubygems_version=
-  s.authors = ["Roja Buck", "Ryan Scott Lewis"]
-  s.date = "2012-11-20"
-  s.description = "System is a pure ruby interface to gather systems information from the current host. System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem etc..."
-  s.email = ["roja@arbia.co.uk", "ryan@rynet.us"]
-  s.files = [".gitignore", ".rvmrc", "Gemfile", "Gemfile.lock", "Guardfile", "LICENSE", "NOTES.md", "README.md", "Rakefile", "VERSION", "lib/system.rb", "lib/system/backwards_compatibility.rb", "lib/system/cpu.rb", "lib/system/os.rb", "lib/system/ruby.rb", "spec/spec_helper.rb", "spec/system/backwards_compatibility_spec.rb", "spec/system/version_spec.rb", "system.gemspec"]
-  s.homepage = "http://github.com/roja/system"
-  s.require_paths = ["lib"]
-  s.rubygems_version = "1.8.24"
-  s.summary = "System is a pure ruby interface to gather current systems information; OS, CPU, Filesystem etc..."
+  s.authors     = ['Roja Buck', 'Ryan Scott Lewis']
+  s.email       = ['roja@arbia.co.uk', 'ryan@rynet.us']
+  s.homepage    = 'https://github.com/roja/system'
+  s.license     = 'MIT'
 
-  if s.respond_to? :specification_version then
-    s.specification_version = 3
+  s.required_ruby_version = '>= 3.1'
+  s.require_paths = ['lib']
 
-    if Gem::Version.new(Gem::VERSION) >= Gem::Version.new('1.2.0') then
-      s.add_runtime_dependency(%q<version>, ["~> 1.0.0"])
-      s.add_development_dependency(%q<rake>, ["~> 0.9"])
-      s.add_development_dependency(%q<guard-rspec>, ["~> 2.1.1"])
-      s.add_development_dependency(%q<guard-yard>, ["~> 2.0.1"])
-      s.add_development_dependency(%q<rb-fsevent>, ["~> 0.9.1"])
-      s.add_development_dependency(%q<fuubar>, ["~> 1.1"])
-      s.add_development_dependency(%q<kramdown>, ["~> 0.14.0"])
-    else
-      s.add_dependency(%q<version>, ["~> 1.0.0"])
-      s.add_dependency(%q<rake>, ["~> 0.9"])
-      s.add_dependency(%q<guard-rspec>, ["~> 2.1.1"])
-      s.add_dependency(%q<guard-yard>, ["~> 2.0.1"])
-      s.add_dependency(%q<rb-fsevent>, ["~> 0.9.1"])
-      s.add_dependency(%q<fuubar>, ["~> 1.1"])
-      s.add_dependency(%q<kramdown>, ["~> 0.14.0"])
-    end
-  else
-    s.add_dependency(%q<version>, ["~> 1.0.0"])
-    s.add_dependency(%q<rake>, ["~> 0.9"])
-    s.add_dependency(%q<guard-rspec>, ["~> 2.1.1"])
-    s.add_dependency(%q<guard-yard>, ["~> 2.0.1"])
-    s.add_dependency(%q<rb-fsevent>, ["~> 0.9.1"])
-    s.add_dependency(%q<fuubar>, ["~> 1.1"])
-    s.add_dependency(%q<kramdown>, ["~> 0.14.0"])
-  end
+  # Shipped files come from git, so the gem never carries a stale hand-written list. The glob is the fallback for a
+  # tree without a checkout, such as one unpacked from a source archive.
+  tracked = `git ls-files -- lib LICENSE README.md`.split("\n")
+  tracked = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) } if tracked.empty?
+  s.files = tracked
+  s.metadata = {
+    'homepage_uri' => s.homepage,
+    'source_code_uri' => s.homepage,
+    'changelog_uri' => "#{s.homepage}/blob/master/CHANGELOG.md",
+    'bug_tracker_uri' => "#{s.homepage}/issues",
+    'rubygems_mfa_required' => 'true'
+  }
+
+  # System has no runtime dependencies and no native code, which is the whole point of it.
+  # Development dependencies live in the Gemfile, so the gem itself declares nothing to install.
 end

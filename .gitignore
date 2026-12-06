@@ -19,6 +19,9 @@ rdoc
 doc
 .yardoc
 pkg
+.bundle
+Gemfile.lock
+*.gem
 
 ## Netbeans
 nbproject
