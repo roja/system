@@ -90,9 +90,7 @@ class System
       #
       # @return [String, nil]
       def sysctl_boottime
-        IO.popen(['sysctl', '-n', 'kern.boottime'], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('sysctl', '-n', 'kern.boottime')
       end
 
       # The seconds since the last boot, which the Windows operating system class subtracts from its own clock.
@@ -102,9 +100,7 @@ class System
         query = '$os = Get-CimInstance Win32_OperatingSystem; ' \
                 '[int]((Get-Date) - $os.LastBootUpTime).TotalSeconds'
 
-        IO.popen(['powershell', '-NoProfile', '-NonInteractive', '-Command', query], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
       end
 
       # Whether this host has `sysctl`, which Windows does not.

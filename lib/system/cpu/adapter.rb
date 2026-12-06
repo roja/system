@@ -47,9 +47,7 @@ class System
       #
       # @return [String, nil]
       def sysctl
-        IO.popen(['sysctl', '-n', 'hw.ncpu'], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('sysctl', '-n', 'hw.ncpu')
       end
 
       # The `NUMBER_OF_PROCESSORS` variable Windows sets for every process.

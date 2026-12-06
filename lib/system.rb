@@ -23,6 +23,7 @@ class System
 end
 
 # Local includes
+require 'system/helpers/child'
 require 'system/ruby'
 require 'system/os'
 require 'system/cpu'

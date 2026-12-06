@@ -75,13 +75,16 @@ class System
       def from_sysctl
         answer = adapter.sysctl_loadavg
 
-        floats(answer.scan(/[\d.]+/).first(3)) if answer
+        floats(answer.scan(/\d+(?:[.,]\d+)?/).first(3)) if answer
       end
 
+      # The three averages, or nothing: a locale the child did not control can write the decimal point as a comma,
+      # and a token that is not a number at all means the reading is not one either. Answering three floats from two
+      # numbers would put a wrong figure in front of a caller.
       def floats(tokens)
-        values = tokens.map { |token| Float(token, :exception => false) }
+        values = tokens.map { |token| Float(token.to_s.tr(',', '.'), :exception => false) }
 
-        values if values.length == 3 && values.none?(&:nil?)
+        values if values.length == 3 && values.none? { |value| value.nil? || value.negative? }
       end
     end
 
@@ -108,9 +111,7 @@ class System
       #
       # @return [String, nil]
       def sysctl_loadavg
-        IO.popen(['sysctl', '-n', 'vm.loadavg'], :err => File::NULL, &:read)
-      rescue SystemCallError
-        nil
+        Helpers::Child.run('sysctl', '-n', 'vm.loadavg')
       end
 
       # Whether this host has `sysctl`, which Windows does not.
