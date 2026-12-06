@@ -3,7 +3,6 @@
 class System
   module Helpers
     # Adds `.attribute` and `#update_attributes` methods.
-    # Adds `.attribute` and `#update_attributes` methods.
     module HasAttributes
       # The class methods to extend into the object HasAttributes was included in.
       module ClassMethods

@@ -29,7 +29,6 @@ Gem::Specification.new do |s|
   tracked = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) } if tracked.empty?
   s.files = tracked
   s.metadata = {
-    'homepage_uri' => s.homepage,
     'source_code_uri' => s.homepage,
     'changelog_uri' => "#{s.homepage}/blob/master/CHANGELOG.md",
     'bug_tracker_uri' => "#{s.homepage}/issues",
