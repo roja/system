@@ -61,6 +61,21 @@ RSpec.describe System::CPU do
         expect(described_class.count).to eq(12)
       end
 
+      # `sysctl -n` prints the number alone, but the same key printed with its name is what the tool answers to a
+      # caller who ran it another way, and the count still reads the number out rather than answering zero.
+      it 'reads a count out of a line that carries the key as well' do
+        present(:sysctl => fixture('sysctl_hw_ncpu_with_key.txt'))
+
+        expect(described_class.count).to eq(18)
+      end
+
+      # Windows states the count in an environment variable, and a variable holding something else is no answer.
+      it 'ignores an environment variable that is not a number' do
+        present(:unix => false, :number_of_processors => 'unknown')
+
+        expect { described_class.count }.to raise_error(System::CPU::UnknownCount)
+      end
+
       # A count this host cannot determine is not a guessed 1, and the message says what was tried.
       it 'raises UnknownCount naming every path it tried when nothing answers' do
         present
@@ -89,6 +104,51 @@ RSpec.describe System::CPU do
         present(:sysctl => '4')
         expect(described_class.count).to eq(4)
       end
+    end
+  end
+
+  # The fixtures prove the parsers. This proves the real adapter reaches the source the host actually has, which no
+  # fixture example can: an adapter that never read its file would pass every one of them.
+  describe 'the source this host answers from' do
+    after { described_class.adapter = described_class::Adapter.new }
+
+    def recording_adapter
+      adapter = described_class::Adapter.new
+      %i[proc_cpuinfo sysctl number_of_processors java_processors nprocessors].each do |source|
+        allow(adapter).to receive(source).and_call_original
+      end
+      described_class.adapter = adapter
+      adapter
+    end
+
+    it 'asks the source this host has' do
+      adapter = recording_adapter
+      expected = if System::OS.linux?
+                   :proc_cpuinfo
+                 elsif System::OS.unix?
+                   :sysctl
+                 else
+                   :number_of_processors
+                 end
+
+      expect(described_class.count).to be > 0
+      expect(adapter).to have_received(expected)
+    end
+
+    it 'runs no child process for the count where the kernel states it in a file' do
+      skip 'only Linux states its processors in a file' unless System::OS.linux?
+
+      adapter = recording_adapter
+
+      expect(described_class.count).to be > 0
+      expect(adapter).to_not have_received(:sysctl)
+    end
+
+    it 'asks the C library for the usable count, which is the affinity mask' do
+      adapter = recording_adapter
+
+      expect(described_class.usable).to be > 0
+      expect(adapter).to have_received(:nprocessors)
     end
   end
 

@@ -75,7 +75,7 @@ class System
       def from_sysctl
         answer = adapter.sysctl_loadavg
 
-        floats(answer.scan(/\d+(?:[.,]\d+)?/).first(3)) if answer
+        floats(answer.scan(/\d+(?:[.,]\d+)?/)) if answer
       end
 
       # The three averages, or nothing: a locale the child did not control can write the decimal point as a comma,
