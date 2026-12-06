@@ -205,7 +205,7 @@ RSpec.describe 'the platform the suite runs on' do
 
     ours = System::Memory.available_bytes
 
-    expect(ours).to_not be_nil
+    expect(ours).not_to be_nil
 
     allowance = System::OS.windows? ? System::Memory.total_bytes / 100 : 8 * 1024 * 1024
 

@@ -1,10 +1,14 @@
+# frozen_string_literal: true
+
 require_relative 'lib/system/version'
 
 Gem::Specification.new do |s|
   s.name        = 'system'
   s.version     = System::VERSION
-  s.summary     = 'System is a pure ruby interface to gather current systems information; OS, CPU, Filesystem etc...'
-  s.description = 'System is a pure ruby interface to gather systems information from the current host. System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem etc...'
+  s.summary     = 'A pure ruby interface to the current system: OS, CPU, memory, mounts, and nothing to install.'
+  s.description = 'A pure ruby interface to the current system: the operating system, CPU count, memory, uptime, ' \
+                  'load average, mounted filesystems and environment, each from the sources the platform itself ' \
+                  'keeps, with no runtime dependency and no native code.'
 
   s.authors     = ['Roja Buck', 'Ryan Scott Lewis']
   s.email       = ['roja@arbia.co.uk', 'ryan@rynet.us']

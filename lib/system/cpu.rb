@@ -4,12 +4,10 @@ require 'system'
 require 'system/cpu/adapter'
 
 class System
-
   # Information about the current CPU(s) running on the current system.
   #
   # @since 0.1.1
   class CPU
-
     # Raised when no path on this host can answer with a count, rather than guessing one.
     #
     # @since 1.0.0
@@ -21,7 +19,6 @@ class System
     SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'
 
     class << self
-
       # The object that answers each platform fact {count} consults. Replace it to present another host, which is how
       # every path is exercised on every runner.
       #
@@ -100,7 +97,6 @@ class System
       def positive(value)
         value if value.is_a?(Integer) && value.positive?
       end
-
     end
   end
 end

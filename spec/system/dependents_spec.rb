@@ -123,7 +123,7 @@ RSpec.describe 'the dependents check' do
 
       output, status = check('--gems', File.join(temporary, 'gems'), '--lib', File.join(temporary, 'lib'))
 
-      expect(status).to_not be_success, output
+      expect(status).not_to be_success, output
       expect(output).to include('rbgo').and include('8')
     end
   end
@@ -135,7 +135,7 @@ RSpec.describe 'the dependents check' do
 
       output, status = check('--gems', File.join(temporary, 'gems'), '--lib', File.join(temporary, 'lib'))
 
-      expect(status).to_not be_success, output
+      expect(status).not_to be_success, output
       expect(output).to include('sys_lib_detector').and include('faked')
     end
   end

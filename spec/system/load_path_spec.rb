@@ -22,7 +22,8 @@ RSpec.describe 'requiring the library' do
   # The directory still has to be found the way a caller finds it, which is by name once RubyGems has put the gem's lib
   # on the path.
   it 'loads by name from a directory given to the interpreter, without adding one of its own' do
-    script = 'before = $LOAD_PATH.dup; require "system"; print [defined?(System::VERSION), $LOAD_PATH == before].inspect'
+    script = 'before = $LOAD_PATH.dup; require "system"; ' \
+             'print [defined?(System::VERSION), $LOAD_PATH == before].inspect'
     output, status = Open3.capture2e(RbConfig.ruby, '-I', lib.to_s, '-e', script)
 
     expect(status).to be_success, output

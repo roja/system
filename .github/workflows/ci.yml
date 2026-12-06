@@ -24,9 +24,6 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
 
-      - name: Lint
-        run: bundle exec rubocop
-
       - name: Test
         run: bundle exec rspec
 
@@ -40,6 +37,22 @@ jobs:
       # tree, so a file the gemspec left out, or a require that only works in the checkout, fails here.
       - name: Install the built gem and run the README against it
         run: ruby script/packaging_check.rb
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      # One job, on one interpreter: the rules are about the code rather than the platform it runs on.
+      - name: Rubocop, with the packaging, performance and rspec rules
+        run: bundle exec rubocop --format github
 
   locale:
     name: A comma-decimal locale, and a bare C one

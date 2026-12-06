@@ -65,7 +65,7 @@ RSpec.describe System::Memory do
         adapter = present(:unix => false, :windows_memory => fixture('windows_operating_system.txt'))
 
         expect(described_class.total_bytes).to eq(16_777_216 * 1024)
-        expect(adapter.asked).to_not include(:sysctl_memsize)
+        expect(adapter.asked).not_to include(:sysctl_memsize)
       end
 
       # The installed memory is fixed at boot, and on Windows stating it meant starting PowerShell for every call.
@@ -153,7 +153,7 @@ RSpec.describe System::Memory do
                           :windows_memory => fixture('windows_operating_system.txt'))
         described_class.total_bytes
 
-        expect(adapter.asked).to_not include(:windows_memory)
+        expect(adapter.asked).not_to include(:windows_memory)
       end
 
       # A total no path can answer raises and names what was tried, rather than answering zero.

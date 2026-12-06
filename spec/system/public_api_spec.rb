@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'English'
 require 'spec_helper'
 
 # Callers read these answers off the namespace, so a method that appears or disappears unannounced breaks them
@@ -70,7 +71,7 @@ RSpec.describe 'the public API' do
       RUBY
 
       output = IO.popen([RbConfig.ruby, '-I', lib, '-e', script], :err => %i[child out], &:read)
-      raise "the run failed: #{output}" unless $?.success?
+      raise "the run failed: #{output}" unless $CHILD_STATUS.success?
 
       warnings, answers = output.lines.map(&:chomp).partition { |line| line.include?('deprecated') }
       os_name = System::OS.name.inspect

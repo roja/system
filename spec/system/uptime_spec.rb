@@ -58,7 +58,7 @@ RSpec.describe System::Uptime do
         adapter = present(:unix => false, :windows_boot_time => filetime(1_764_930_000))
 
         expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
-        expect(adapter.asked).to_not include(:sysctl_boottime)
+        expect(adapter.asked).not_to include(:sysctl_boottime)
       end
 
       # The boot moment is fixed, and every reading on Windows used to start a new PowerShell to state it and then

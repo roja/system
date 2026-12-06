@@ -37,7 +37,8 @@ Dir.mktmpdir('system-packaging') do |temporary|
 
   run(['gem', 'install', '--install-dir', installed.to_s, '--no-document', artefact.to_s], :directory => temporary)
 
-  environment = { 'GEM_HOME' => installed.to_s, 'GEM_PATH' => installed.to_s, 'RUBYOPT' => nil, 'BUNDLE_GEMFILE' => nil }
+  environment = { 'GEM_HOME' => installed.to_s, 'GEM_PATH' => installed.to_s, 'RUBYOPT' => nil,
+                  'BUNDLE_GEMFILE' => nil }
   outside = Pathname.new(temporary)
 
   answers = run([RbConfig.ruby, '-e', <<~RUBY], :directory => outside, :env => environment)

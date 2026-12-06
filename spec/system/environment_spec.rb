@@ -99,7 +99,7 @@ RSpec.describe System::Environment do
     it 'finds an executable in a directory on the search path' do
       name = System::OS.windows? ? 'found-probe.exe' : 'found-probe'
       write_executable(@directory, name)
-      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+      ENV['PATH'] = [@directory, ENV.fetch('PATH', nil)].join(File::PATH_SEPARATOR)
 
       expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
     end
@@ -109,7 +109,7 @@ RSpec.describe System::Environment do
     it 'searches the extensions Windows lists, on a host presented as Windows' do
       allow(System::OS).to receive(:windows?).and_return(true)
       write_executable(@directory, 'extension-probe.exe')
-      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+      ENV['PATH'] = [@directory, ENV.fetch('PATH', nil)].join(File::PATH_SEPARATOR)
 
       expect(described_class.executable_exists?('extension-probe')).to be(true)
     end
@@ -126,7 +126,7 @@ RSpec.describe System::Environment do
       path = File.join(@directory, name)
       File.write(path, '')
       File.chmod(0o644, path)
-      ENV['PATH'] = [@directory, ENV['PATH']].join(File::PATH_SEPARATOR)
+      ENV['PATH'] = [@directory, ENV.fetch('PATH', nil)].join(File::PATH_SEPARATOR)
 
       expect(described_class.executable_exists?(name)).to be(false)
     end
