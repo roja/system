@@ -1,13 +1,13 @@
 require 'system'
 
 class System
-  
+
   # Information about the current CPU(s) running on the current system.
-  # 
+  #
   # @since 0.1.1
   class CPU
     class << self
-      
+
       # The CPU count of the system, including individual CPU cores.
       #
       # @return [Integer] Count of CPU cores.
@@ -20,7 +20,7 @@ class System
       rescue LoadError
         Integer `sysctl -n hw.ncpu 2>/dev/null` rescue 1
       end
-      
+
     end
   end
 end
