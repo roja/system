@@ -229,6 +229,19 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
+  # The drive list is what a Windows caller joins a path to, and a drive substituted for a directory or mapped to a
+  # network share is in it: the volume manager's table lists neither, so a table built from it answered fewer drives
+  # than the host has. Both directions are compared, so a missing drive and an invented one both fail here.
+  it 'reports the drives Windows lists, substituted and mapped ones among them' do
+    skip 'only Windows keeps a drive list' unless System::OS.windows?
+
+    ours = System::Filesystem.mounts.map { |mount| comparable(strip_root(mount.path)) }
+    theirs = platform_mount_points.map { |point| comparable(strip_root(point)) }
+
+    expect(ours - theirs).to be_empty
+    expect(theirs - ours).to be_empty
+  end
+
   # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
   # that nothing this library reports is invented.
   it 'reports a mount point for every mount the platform lists' do

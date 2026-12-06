@@ -93,13 +93,41 @@ RSpec.describe System::Filesystem do
         expect(undecodable).to include("\uFFFD")
       end
 
-      # Real PowerShell output ends its lines with CRLF, a volume with no size prints an empty column, and the table
-      # ends with a blank line. None of the three is a volume a caller can size, and none of them is an error either.
-      it 'reads CRLF output, skips a volume with no size, and ignores the blank line' do
+      # Real PowerShell output ends its lines with CRLF, a drive with no volume behind it prints an empty size column,
+      # and the table ends with a blank line. The drive is still mounted, so it is answered with no size; the blank
+      # line is not a drive at all.
+      it 'reads CRLF output, answers no size for a drive that states none, and ignores the blank line' do
         present(:unix => false, :volumes => fixture('volumes_windows_shapes.txt'))
 
         expect(described_class.mounts.map { |mount| [mount.device, mount.path, mount.size_bytes] })
-          .to eq([['C:', 'C:/', 53_687_091_200], ['E:', 'E:/', 21_474_836_480]])
+          .to eq([['C:', 'C:/', 53_687_091_200], ['D:', 'D:/', nil], ['E:', 'E:/', 21_474_836_480]])
+      end
+
+      # A drive substituted for a directory and one mapped to a network share are mounted like any other, and neither
+      # has a volume behind its letter to state a size. The volume manager lists only the drives holding a volume, so
+      # its table answered neither of them and a caller saw two drives where the host has four.
+      it 'keeps a substituted and a mapped drive, and answers no size for each' do
+        present(:unix => false, :volumes => fixture('volumes_windows_mapped.txt'))
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.path, mount.size_bytes] })
+          .to eq([['C:', 'C:/', 53_687_091_200], ['M:', 'M:/', nil], ['S:', 'S:/', nil]])
+      end
+
+      # The drive list is the one Windows keeps for every drive it has, substituted and mapped included, and the
+      # volumes are asked beside it for the size a drive's volume states. One interpreter answers both.
+      it 'asks the drive list, and the volumes beside it for a size, in one query' do
+        statements = []
+
+        allow(System::Helpers::Child).to receive(:run) do |*command|
+          statements << command.last
+          "C|53687091200\r\n"
+        end
+
+        System::Filesystem::Adapter.new.volumes
+
+        expect(statements.length).to eq(1)
+        expect(statements.first).to include('Win32_LogicalDisk')
+        expect(statements.first).to include('Get-Volume')
       end
 
       # A UNIX host has no volumes to fall back on: an unreadable `df` is nil, not another platform's tool.
