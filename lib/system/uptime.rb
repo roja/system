@@ -123,7 +123,7 @@ class System
       def windows_boot_time
         query = '$os = Get-CimInstance Win32_OperatingSystem; [long]$os.LastBootUpTime.ToFileTimeUtc()'
 
-        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
+        Helpers::Child.run(*Helpers::Powershell.query(query))
       end
 
       # Whether this host has `sysctl`, which Windows does not.

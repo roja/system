@@ -134,7 +134,7 @@ class System
         query = 'Get-Volume | Where-Object DriveLetter | ' \
                 'ForEach-Object { "$($_.DriveLetter)|$($_.Size)" }'
 
-        Helpers::Child.run('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
+        Helpers::Child.run(*Helpers::Powershell.query(query))
       end
 
       # Whether this host has `df`, which Windows does not.
