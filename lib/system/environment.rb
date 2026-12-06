@@ -60,7 +60,9 @@ class System
 
       # A shell searches the path only for a name with no separator in it, and a name with one is the file the caller
       # means: an absolute path never lived on the search path, so joining it onto every directory found nothing.
-      return executable_file?(name) if name.include?(File::SEPARATOR)
+      # Windows writes that separator as a backslash, which is `File::ALT_SEPARATOR` there rather than
+      # `File::SEPARATOR`, so a name such as `C:\tools\ruby.exe` is the same file to check and not a name to search.
+      return executable_file?(name) if separator?(name)
 
       search_path = path
       return false if search_path.nil?
@@ -90,6 +92,18 @@ class System
     end
     module_function :executable_names
     private_class_method :executable_names
+
+    # Whether a command names a file rather than a program the search path holds: one separator is enough, and Windows
+    # has two.
+    #
+    # @param [String] command
+    # @return [true, false]
+    # @since 1.0.0
+    def separator?(command)
+      [File::SEPARATOR, File::ALT_SEPARATOR].compact.any? { |separator| command.include?(separator) }
+    end
+    module_function :separator?
+    private_class_method :separator?
 
     # Whether one named file is a program this process may run.
     #

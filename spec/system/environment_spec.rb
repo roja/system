@@ -151,7 +151,21 @@ RSpec.describe System::Environment do
       expect(described_class.executable_exists?(File.join(@directory, 'missing', 'probe'))).to be(false)
     end
 
-    # An empty entry on the search path is the current directory, which is what \`PATH=:/usr/bin\` states.
+    # Windows separates the directories of a path with a backslash, which `File::SEPARATOR` is not there, so a name
+    # holding one was joined onto every entry of the search path and the file the caller named was never checked. The
+    # separator is stubbed, so the branch that reads it runs on every runner.
+    it 'treats the platform alternative separator as naming a file, not a name to search for' do
+      stub_const('File::ALT_SEPARATOR', '!')
+      name = 'probe!nested'
+      write_executable(@directory, name)
+      ENV['PATH'] = File.join(@directory, 'nowhere')
+
+      Dir.chdir(@directory) do
+        expect(described_class.executable_exists?(name)).to be(true)
+      end
+    end
+
+    # An empty entry on the search path is the current directory, which is what `PATH=:/usr/bin` states.
     it 'treats an empty entry on the search path as the current directory' do
       name = System::OS.windows? ? 'here-probe.exe' : 'here-probe'
       write_executable(@directory, name)
