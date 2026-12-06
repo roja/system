@@ -8,7 +8,16 @@ System is a cross-platform and cross-implementation interface to gather system i
 
 System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem, etc.
 
-## Install
+## Status
+
+0.1.3 is the last released version, from 2012, and it is the one on RubyGems today. This repository is being brought
+up to date for a 1.0.0 release: the test suite runs again, CI covers Linux, macOS and Windows across the supported
+Rubies, and the gem declares no runtime dependencies. The headline numbers are not measured yet and will be stated
+here when they are.
+
+## Quick start
+
+### Install
 
 ### Bundler: `gem 'system'`
 
@@ -60,7 +69,7 @@ System::CPU[0].cores[0].siblings # => An Array containing the other Cores in the
 
 ###### Build Status
 
-[![Build Status](https://secure.travis-ci.org/roja/system.png)](http://travis-ci.org/roja/system)
+[![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
 
 ## Contributing
 
@@ -70,10 +79,18 @@ System::CPU[0].cores[0].siblings # => An Array containing the other Cores in the
 * Start or switch to a testing/unstable/feature/bugfix branch
 * Commit and push until you are happy with your contribution
 * Make sure to add tests for it. This is important so I don't break it in a future version unintentionally.
-* Please try not to mess with the Rakefile, VERSION or gemspec.
+* Please try not to mess with the Rakefile or gemspec.
 
-## Copyright
+## Licence
+
+### Copyright
 
 Copyright © 2009-2012 Roja Buck and Ryan Scott Lewis.
 
-The MIT License (MIT) - See LICENSE for further details.
+The MIT licence (MIT) - see LICENSE for further details.
+
+<!-- claims:start -->
+- **correctness coverage**: not yet measured (aim: it does what the specification defines).
+- **throughput**: not yet measured (aim: it handles load on one core).
+- **latency**: not yet measured (aim: most requests answer quickly under load).
+<!-- claims:end -->
