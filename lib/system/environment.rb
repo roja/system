@@ -6,7 +6,7 @@ class System
   # Every answer comes from `ENV`, so a spec presents another host by setting the variables it wants rather than by
   # standing something in for the platform.
   #
-  # @since 0.2.0
+  # @since 1.0.0
   module Environment
     # Get whether the process holds any environment variable, or the one named.
     #
@@ -16,7 +16,7 @@ class System
     #   System::Environment.exist? # => false
     # @param [nil, #to_s] name
     # @return [true, false]
-    # @since 0.2.0
+    # @since 1.0.0
     def exist?(name = nil)
       return false unless Kernel.const_defined?(:ENV)
       return !ENV.empty? if name.nil?
@@ -28,7 +28,7 @@ class System
     # Get the current `PATH` environment variable.
     #
     # @return [nil, String]
-    # @since 0.2.0
+    # @since 1.0.0
     def path
       return unless exist?('PATH')
 
@@ -39,7 +39,7 @@ class System
     # Get whether the `PATH` environment variable exists.
     #
     # @return [true, false]
-    # @since 0.2.0
+    # @since 1.0.0
     def path?
       !path.nil?
     end
@@ -52,7 +52,7 @@ class System
     #
     # @param [#to_s] command
     # @return [true, false]
-    # @since 0.2.0
+    # @since 1.0.0
     def executable_exists?(command)
       search_path = path
       return false if search_path.nil?
@@ -73,7 +73,7 @@ class System
     #
     # @param [String] command
     # @return [<String>]
-    # @since 0.2.0
+    # @since 1.0.0
     def executable_names(command)
       return [command] unless System::OS.windows?
 
@@ -87,6 +87,6 @@ class System
 
   # Alias for {Environment}.
   #
-  # @since 0.2.0
+  # @since 1.0.0
   Env = Environment
 end

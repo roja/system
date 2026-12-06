@@ -3,12 +3,12 @@ require 'system/helpers/has_attributes'
 class System
   # The dimensions for a display or shell size.
   #
-  # @since 0.2.0
+  # @since 1.0.0
   class Dimensions
     include Helpers::HasAttributes
 
     # @param [#to_h] attributes
-    # @since 0.2.0
+    # @since 1.0.0
     def initialize(attributes = {})
       @width = 0
       @height = 0
@@ -20,34 +20,34 @@ class System
     # Get the width in pixels.
     #
     # @return [Integer]
-    # @since 0.2.0
+    # @since 1.0.0
 
     # @method width=
     # Set the width in pixels.
     #
     # @param [#to_i] value
     # @return [Integer]
-    # @since 0.2.0
+    # @since 1.0.0
     attribute(:width) { |value| value.to_i }
 
     # @method height
     # Get the height in pixels.
     #
     # @return [Integer]
-    # @since 0.2.0
+    # @since 1.0.0
 
     # @method height=
     # Set the height in pixels.
     #
     # @param [#to_i] value
     # @return [Integer]
-    # @since 0.2.0
+    # @since 1.0.0
     attribute(:height) { |value| value.to_i }
 
     # Convert to a String.
     #
     # @return [String]
-    # @since 0.2.0
+    # @since 1.0.0
     def to_s
       "#{@width}x#{@height}"
     end
@@ -55,7 +55,7 @@ class System
     # Convert to an Array.
     #
     # @return [<Integer>]
-    # @since 0.2.0
+    # @since 1.0.0
     def to_a
       [@width, @height]
     end
@@ -63,7 +63,7 @@ class System
     # Convert to a Hash.
     #
     # @return [{ Symbol => Integer }]
-    # @since 0.2.0
+    # @since 1.0.0
     def to_h
       { :width => @width, :height => @height }
     end

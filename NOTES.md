@@ -19,6 +19,8 @@ adds the slower ones.
 
 ### Checklist
 
+* `ruby script/release_check.rb` passes: the CHANGELOG's newest entry is the version about to be pushed, every
+  `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
 * All tests pass
 * RuboCop passes
 * Documentation coverage is 100%

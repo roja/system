@@ -9,7 +9,7 @@ class System
     #
     # @return [Symbol] The name of the operating system.
     # @since 0.1.0
-    # @deprecated 0.2.0 Use {System::OS.name}; this goes in 2.0.
+    # @deprecated 1.0.0 Use {System::OS.name}; this goes in 2.0.
     def os
       deprecated(:os, 'System::OS.name')
       System::OS.name
@@ -21,7 +21,7 @@ class System
     #
     # @return [Symbol] The name of the operating system.
     # @since 0.1.0
-    # @deprecated 0.2.0 Use {System::OS.name}; this goes in 2.0.
+    # @deprecated 1.0.0 Use {System::OS.name}; this goes in 2.0.
     def operating_system
       deprecated(:operating_system, 'System::OS.name')
       System::OS.name
@@ -33,7 +33,7 @@ class System
     #
     # @return [TrueClass, FalseClass] Is the current Ruby implementation using Java?
     # @since 0.1.0
-    # @deprecated 0.2.0 Use {System::Ruby.java?}; this goes in 2.0.
+    # @deprecated 1.0.0 Use {System::Ruby.java?}; this goes in 2.0.
     def java?
       deprecated(:java?, 'System::Ruby.java?')
       System::Ruby.java?
@@ -45,7 +45,7 @@ class System
     #
     # @return [TrueClass, FalseClass] Is the current Ruby implementation JRuby?
     # @since 0.1.0
-    # @deprecated 0.2.0 Use {System::Ruby.jruby?}; this goes in 2.0.
+    # @deprecated 1.0.0 Use {System::Ruby.jruby?}; this goes in 2.0.
     def jruby?
       deprecated(:jruby?, 'System::Ruby.jruby?')
       System::Ruby.jruby?
@@ -73,5 +73,5 @@ end
 # Constant for backwards compatibility with 0.1.0.
 #
 # @since 0.1.0
-# @deprecated 0.2.0 Use {System} itself; this goes in 2.0.
+# @deprecated 1.0.0 Use {System} itself; this goes in 2.0.
 HostSystem = System

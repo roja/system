@@ -9,7 +9,7 @@ class System
     #
     # A source answers nil rather than raising when this host cannot provide it, and {CPU.count} then moves on.
     #
-    # @since 0.2.0
+    # @since 1.0.0
     class Adapter
       # Where a Linux host lists its processors.
       PROCESSOR_INFO = '/proc/cpuinfo'
