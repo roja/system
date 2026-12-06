@@ -85,11 +85,48 @@ RSpec.describe 'the platform the suite runs on' do
     localised(*command).lines.map(&:chomp).reject(&:empty?)
   end
 
+  # The figure a cgroup states, from the first file that holds a number. `memory.max` holds the word `max` on a host
+  # with no limit set, which is not a number and not a cap.
+  def cgroup_figure(*paths)
+    paths.each do |path|
+      next unless File.readable?(path)
+
+      value = File.read(path).strip
+      return Integer(value) if value.match?(/\A\d+\z/)
+    end
+
+    nil
+  end
+
+  # What `free -b` states for this host's memory, which is `/proc/meminfo`'s figure.
+  def free_total
+    tool('free', '-b')[/^Mem:\s+(\d+)/, 1].to_i
+  end
+
+  # The memory a container holds this process to, in bytes, or nil where nothing caps it. `free` reads
+  # `/proc/meminfo`, which states the host's memory even where the process is held to 512 MiB, so on its own it would
+  # compare a correct library with the wrong figure and fail inside any container. A cgroup limit at or above the
+  # host's own total caps nothing, which is what a container given the whole host reports.
+  def cgroup_limit(host_total)
+    limit = cgroup_figure('/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes')
+
+    limit if limit && limit < host_total
+  end
+
+  # What a capped container can still hand out: its limit less what the cgroup has already charged to it.
+  def cgroup_left(host_total)
+    limit = cgroup_limit(host_total)
+    used = cgroup_figure('/sys/fs/cgroup/memory.current', '/sys/fs/cgroup/memory/memory.usage_in_bytes')
+    return unless limit && used
+
+    limit - used
+  end
+
   # The installed memory, which `free` states in bytes, `sysctl` in bytes on macOS and the Windows operating system
-  # class in kilobytes.
+  # class in kilobytes. A container's limit is the smaller of the two figures, and is what its processes are held to.
   def platform_total_memory
     if System::OS.linux?
-      tool('free', '-b')[/^Mem:\s+(\d+)/, 1].to_i
+      [free_total, cgroup_limit(free_total)].compact.min
     elsif System::OS.osx? || System::OS.darwin?
       tool('sysctl', '-n', 'hw.memsize').to_i
     elsif System::OS.bsd?
@@ -105,7 +142,7 @@ RSpec.describe 'the platform the suite runs on' do
   # here.
   def platform_available_memory
     if System::OS.linux?
-      tool('free', '-b')[/^Mem:.*?\s(\d+)\s*$/, 1].to_i
+      [tool('free', '-b')[/^Mem:.*?\s(\d+)\s*$/, 1].to_i, cgroup_left(free_total)].compact.min
     elsif System::OS.windows?
       windows_memory('FreePhysicalMemory').to_i * 1024
     end
