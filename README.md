@@ -4,15 +4,17 @@ A library to easily gather information on the current system environment.
 
 ## About
 
-System is a cross-platform and cross-implementation interface to gather system information from the current host.
+System is a cross-platform interface to gather system information from the current host.
 
 System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem, etc.
 
 ## Status
 
+Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
+
 0.1.3 is the last released version, from 2012, and it is the one on RubyGems today. This repository is being brought
-up to date for a 1.0.0 release: the test suite runs again, CI covers Linux, macOS and Windows across the supported
-Rubies, and the gem declares no runtime dependencies.
+up to date for a 1.0.0 release: the test suite runs again, the line above is the matrix CI runs, and the gem declares
+no runtime dependencies.
 
 How fast it is, measured on one 48-core Linux host on Ruby 3.4.13 against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
@@ -25,9 +27,10 @@ Each row is one `require` and the first answer, then what each answer after that
 | `facter` | 355 ms | 1.5 us |
 | `ohai` | 1.8 s | 0.70 us |
 
-The gem costs a require and one lookup, and every call after that is cheaper than asking the standard library again.
-`System::OS.name` costs 19 ms to require and 2.2 us a call. These are medians of several runs on a shared host, so
-read them as magnitudes rather than as digits.
+Those are medians of several runs on that one shared host, so read them as magnitudes rather than as digits.
+`System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
+asking the standard library again; `System::OS.name` costs 19 ms to require and 2.2 us a call, and it reads the
+platform every time.
 
 ## Quick start
 
