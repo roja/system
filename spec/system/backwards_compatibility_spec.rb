@@ -1,35 +1,33 @@
 require 'spec_helper'
 
-describe HostSystem do
-  subject { HostSystem } # Use the Class instead of an instance
-  it { should == System }
+RSpec.describe HostSystem do
+  it 'is the System class, for 0.1.0 compatibility' do
+    expect(HostSystem).to equal System
+  end
 end
 
-describe System do
-  subject { System } # Use the Class instead of an instance
-  
+RSpec.describe System do
   describe '.os' do
-    it 'should delegate to System::OS.name' do
-      System::OS.should_receive(:name).and_return(:mock_response)
-      
-      System.os.should == :mock_response
+    it 'delegates to System::OS.name' do
+      allow(System::OS).to receive(:name).and_return(:mock_response)
+
+      expect(System.os).to eq :mock_response
     end
   end
-  
+
   describe '.java?' do
-    it 'should delegate to System::Ruby.java?' do
-      System::Ruby.should_receive(:java?).and_return(:mock_response)
-      
-      System.java?.should == :mock_response
+    it 'delegates to System::Ruby.java?' do
+      allow(System::Ruby).to receive(:java?).and_return(:mock_response)
+
+      expect(System.java?).to eq :mock_response
     end
   end
-  
+
   describe '.jruby?' do
-    it 'should delegate to System::Ruby.jruby?' do
-      System::Ruby.should_receive(:jruby?).and_return(:mock_response)
-      
-      System.jruby?.should == :mock_response
+    it 'delegates to System::Ruby.jruby?' do
+      allow(System::Ruby).to receive(:jruby?).and_return(:mock_response)
+
+      expect(System.jruby?).to eq :mock_response
     end
   end
-  
 end
