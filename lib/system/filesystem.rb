@@ -127,7 +127,9 @@ class System
         Helpers::Child.run_bytes('df', '-kP')
       end
 
-      # Each Windows volume with a drive letter, as a letter and a size in bytes on one line.
+      # Each Windows volume with a drive letter, as a letter and a size in bytes on one line. The volume manager lists
+      # the drives that hold a volume, so a drive substituted for a directory or mapped to a network share is not among
+      # them, where a UNIX mount table would carry it.
       #
       # @return [String, nil]
       def volumes
