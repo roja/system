@@ -297,10 +297,13 @@ RSpec.describe 'the platform the suite runs on' do
   # A volume whose name is in the user's own alphabet is where the locale shows: under `LANG=C` macOS `df` printed
   # `/Volumes/Donne?es` for a volume named `Données`, a path that exists nowhere, and the ASCII skeleton this file
   # used to compare put that beyond the check. The image is attached under that name and read while it is mounted.
+  #
+  # The name is written the way a macOS volume keeps it, with the accent as a character of its own, which is the form
+  # the host stores and mounts, so the path is compared with the bytes the host itself holds.
   it 'reports a mount point named in the user\'s own alphabet, as it is named', :slow do
     skip 'only macOS mounts a disk image under a volume name' unless System::OS.osx?
 
-    volume = 'Données'
+    volume = "Donne\u0301es"
 
     Dir.mktmpdir('system-volume') do |directory|
       image = File.join(directory, 'accent.dmg')
