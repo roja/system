@@ -3,11 +3,11 @@
 require 'spec_helper'
 
 # The comparison the platform examples use for a live figure, with a fabricated pair of readings rather than a host. An
-# instrument that cannot fail is not one, so these examples hand it a figure that rose, a figure that fell, and an answer
-# outside the bound, and check what it reports for each. The figures are whole numbers so that the expected bound can be
-# written exactly: what a real host reports is a Float, and the arithmetic is the same.
+# instrument that cannot fail is not one, so these examples hand it a figure that rose, a figure that fell, and an
+# answer outside the bound, and check what it reports for each. The figures are whole numbers so that the expected
+# bound can be written exactly; what a real host reports is a Float, and the arithmetic is the same.
 RSpec.describe PlatformReadings do
-  # The comparison is an instance method of whatever asks a host a question, so the example gives it an object to be one.
+  # The comparison is an instance method of whatever asks a host a question, so the example makes one an object.
   let(:reader) { Object.new.extend(described_class) }
 
   # A host whose figure moves: each call answers the next reading, so the pair taken around this library's own read is
@@ -41,8 +41,15 @@ RSpec.describe PlatformReadings do
 
   it 'reads the platform on both sides of this library, in that order' do
     asked = []
+    platform = lambda do
+      asked << :platform
+      asked.size
+    end
 
-    reader.between_platform_readings(-> { asked << :platform && asked.size }, 0) { asked << :ours && 2 }
+    reader.between_platform_readings(platform, 0) do
+      asked << :ours
+      2
+    end
 
     expect(asked).to eq(%i[platform ours platform])
   end
