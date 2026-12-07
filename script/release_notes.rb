@@ -62,9 +62,7 @@ class ReleaseNotes
   # The body, as GitHub shows and as a reader verifies it.
   def body
     <<~BODY
-      `system` #{version}, the first supported release since 0.1.3.
-
-      Everything below is what a caller has to know, in the words of the CHANGELOG shipped with the gem.
+      Everything below is the CHANGELOG's own words for this release, so the page and the file cannot disagree.
 
       #{sections}
 
