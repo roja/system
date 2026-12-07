@@ -98,7 +98,8 @@ RSpec.describe System::Filesystem do
       # directory called `/mnt/x\xe9` answers as that text. Reading it as a byte answers a path that does not exist,
       # which is what a decoder added for a misread of the mount table did until this example existed.
       it 'answers a name that holds the text of an escape as the text it is' do
-        present(:df => fixture('df_kP_linux_nonascii.txt').sub('/mnt/café', '/mnt/x\\xe9'))
+        present(:df => "Filesystem 1024-blocks Used Available Capacity Mounted on\n" \
+                       "/dev/sda1 31457280 10485760 20971520 34% /mnt/x\\xe9\n")
 
         expect(described_class.mounts.map(&:path)).to include('/mnt/x\\xe9')
       end
