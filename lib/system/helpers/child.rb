@@ -11,8 +11,10 @@ class System
     # A child inherits the caller's locale, and several of the tools these modules read localise what they print:
     # macOS `sysctl -n vm.loadavg` writes `{ 2,97 2,36 2,10 }` where the locale has a comma for the decimal point,
     # which a decimal-point parser reads as the three numbers 2, 97 and 2. The tools that state numbers therefore run
-    # under `LC_ALL=C`. A tool whose output names a path does not: there the caller's own locale is what decides
-    # whether a path can be written at all.
+    # under `LC_ALL=C`. A tool whose output names a path runs under `LC_ALL=C.UTF-8` instead: a name is only written
+    # where the locale has letters for it, and under `LANG=C` macOS prints `/Volumes/Donne?es` for a volume the user
+    # named `Données`, a path that does not exist. UTF-8 is the one locale every supported host can write any name in,
+    # and a host without it falls back to the C locale, which is what it did before.
     #
     # A child also inherits none of the caller's patience. A mount on a stale network server makes `df` block for as
     # long as that server is gone, and a wedged management repository makes a Windows query do the same, so every
@@ -25,6 +27,11 @@ class System
       #
       # @since 1.0.0
       NUMBERS = { 'LC_ALL' => 'C' }.freeze
+
+      # The environment a child that names a path runs with, so it can write a name in the user's own alphabet.
+      #
+      # @since 1.0.0
+      PATHS = { 'LC_ALL' => 'C.UTF-8' }.freeze
 
       # How long a tool is given before it is killed, in seconds. Every source these modules read answers in
       # milliseconds on a healthy host, so this is many times the slowest of them and still far inside a request.
@@ -57,9 +64,10 @@ class System
 
         # Run a program whose output names paths, and answer the bytes it printed.
         #
-        # The bytes are tagged binary rather than with the process's encoding, because a path is whatever bytes the
-        # host keeps for it: under `LANG=C` a non-ASCII path arrives as US-ASCII-tagged bytes, and matching that
-        # raises `ArgumentError` on the first mount point a user named in their own alphabet.
+        # The child runs under a UTF-8 locale, so a path arrives as the bytes the host keeps for it rather than as the
+        # substitute a narrower locale prints. The answer is tagged binary rather than with the process's own
+        # encoding, because a path is whatever bytes the host keeps for it and matching one raises `ArgumentError`
+        # when the tags disagree.
         #
         # @param command [Array<String>] The program and its arguments, run without a shell.
         # @param deadline [Numeric] Seconds to wait before killing it.
@@ -67,7 +75,7 @@ class System
         # @raise [TimedOut] when the program outlives its deadline.
         # @since 1.0.0
         def run_bytes(*command, deadline: DEADLINE)
-          capture({}, command, deadline)&.force_encoding(Encoding::BINARY)
+          capture(PATHS, command, deadline)&.force_encoding(Encoding::BINARY)
         end
 
         private

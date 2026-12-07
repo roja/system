@@ -16,7 +16,8 @@ class System
     # The paths the count consults, in the order it consults them, named as a caller would recognise them.
     #
     # @since 1.0.0
-    SOURCES = '/proc/cpuinfo, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and Runtime.availableProcessors'
+    SOURCES = '/proc/cpuinfo, /sys/devices/system/cpu/present, sysctl -n hw.ncpu, NUMBER_OF_PROCESSORS and ' \
+              'Runtime.availableProcessors'
 
     class << self
       # The object that answers each platform fact {count} consults. Replace it to present another host, which is how
@@ -69,7 +70,7 @@ class System
       private
 
       def probe
-        count = from_proc || from_sysctl || from_environment || from_java
+        count = from_proc || from_present || from_sysctl || from_environment || from_java
         return count if count
 
         raise UnknownCount, "the CPU count is unknown on this host: #{SOURCES} all answered nothing"
@@ -84,6 +85,25 @@ class System
       def from_proc
         cpuinfo = adapter.proc_cpuinfo
         cpuinfo && positive(cpuinfo.scan(/^processor\s*:/).size)
+      end
+
+      # The kernel also lists which CPUs it has, as one set of numbers and ranges, and a kernel whose `/proc/cpuinfo`
+      # names no processor still writes it.
+      def from_present
+        list = adapter.present_cpus
+        positive(count_in(list)) if list
+      end
+
+      # What the set adds up to: `0-3,8-11` is the four CPUs from 0 to 3, then the four from 8 to 11.
+      def count_in(list)
+        list.scan(/\d+(?:-\d+)?/).sum { |span| length_of(span) }
+      end
+
+      # A single number is one CPU, and a range is every number from its first to its last.
+      def length_of(span)
+        first, last = span.split('-').map(&:to_i)
+
+        (last && last >= first ? last : first) - first + 1
       end
 
       # `sysctl -n hw.ncpu` prints the count and nothing else. Windows has no sysctl, so it is not asked there.

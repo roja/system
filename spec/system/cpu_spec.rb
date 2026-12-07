@@ -3,8 +3,9 @@
 require 'spec_helper'
 
 # The captured answers live in spec/fixtures/cpu: `proc_cpuinfo_linux.txt` is the first four processor blocks of a
-# `/proc/cpuinfo` captured on a 48-core AMD EPYC Linux host, and `sysctl_hw_ncpu.txt` is what `sysctl -n hw.ncpu`
-# printed on an 18-core macOS arm64 host.
+# `/proc/cpuinfo` captured on a 48-core AMD EPYC Linux host, `sys_cpu_present.txt` is that host's
+# `/sys/devices/system/cpu/present`, and `sysctl_hw_ncpu.txt` is what `sysctl -n hw.ncpu` printed on an 18-core macOS
+# arm64 host.
 RSpec.describe System::CPU do
   def fixture(name)
     Pathname.new(__dir__).join('..', 'fixtures', 'cpu', name).read
@@ -62,6 +63,22 @@ RSpec.describe System::CPU do
         expect(described_class.count).to eq(18)
       end
 
+      # A kernel that lists its CPUs without a `processor` line still states which CPUs it has, as the set of numbers
+      # and ranges `/sys/devices/system/cpu/present` holds, and that is the count rather than the next host's guess.
+      it 'counts the CPUs the kernel lists as present when /proc/cpuinfo names none' do
+        present(:proc_cpuinfo => fixture('proc_cpuinfo_linux_no_processor_line.txt'),
+                :present_cpus => fixture('sys_cpu_present.txt'))
+
+        expect(described_class.count).to eq(48)
+      end
+
+      # The list states ranges and single numbers in one set, which is what a host with CPUs disabled writes.
+      it 'adds up a present list that states ranges and single numbers' do
+        present(:proc_cpuinfo => fixture('proc_cpuinfo_linux_no_processor_line.txt'), :present_cpus => '0-3,8-11,20')
+
+        expect(described_class.count).to eq(9)
+      end
+
       # Windows has no sysctl, so the environment variable is the answer there and no child process is started.
       it 'counts NUMBER_OF_PROCESSORS on Windows, without asking for sysctl' do
         adapter = present(:unix => false, :number_of_processors => '16')
@@ -96,7 +113,8 @@ RSpec.describe System::CPU do
       # A count this host cannot determine is not a guessed 1, and the message says what was tried.
       it 'raises UnknownCount naming every path it tried when nothing answers' do
         present
-        paths = ['/proc/cpuinfo', 'sysctl -n hw.ncpu', 'NUMBER_OF_PROCESSORS', 'Runtime.availableProcessors']
+        paths = ['/proc/cpuinfo', '/sys/devices/system/cpu/present', 'sysctl -n hw.ncpu', 'NUMBER_OF_PROCESSORS',
+                 'Runtime.availableProcessors']
 
         expect { described_class.count }.to raise_error(System::CPU::UnknownCount) do |error|
           expect(paths.reject { |path| error.message.include?(path) }).to be_empty

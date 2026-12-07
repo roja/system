@@ -4,7 +4,8 @@ require 'spec_helper'
 
 # The recorded answers live in spec/fixtures/filesystem: `df_kP_linux.txt` holds rows in the shape `df -kP` prints on
 # Linux, `df_kP_macos.txt` the shape it prints on macOS, including the `map auto_home` device and a mount point with a
-# space in it, and `volumes_windows.txt` the drive letter and size the Windows volume class reports.
+# space in it, `df_kP_linux_nonascii.txt` and `df_kP_linux_escaped.txt` the two ways GNU `df` writes a name outside
+# ASCII, and `volumes_windows.txt` the drive letter and size the Windows volume class reports.
 RSpec.describe System::Filesystem do
   def fixture(name)
     Pathname.new(__dir__).join('..', 'fixtures', 'filesystem', name).read
@@ -91,6 +92,18 @@ RSpec.describe System::Filesystem do
 
         expect(paths).to all(be_valid_encoding)
         expect(undecodable).to include("\uFFFD")
+      end
+
+      # GNU `df` writes a byte its locale cannot print as `\xHH` rather than passing the byte on, so the escape is
+      # decoded back to the byte it stands for: answering the text `\xe9` would be a path that does not exist. A name
+      # that holds the same text but no byte to escape is left as the name it is.
+      it 'decodes the byte GNU df escapes, and leaves a name that holds the same text alone' do
+        present(:df => fixture('df_kP_linux_escaped.txt'))
+
+        mounts = described_class.mounts
+
+        expect(mounts.map(&:path)).to include("/mnt/caf\uFFFD", '/mnt/notes\\x41')
+        expect(mounts.map(&:device)).to include('//serveur/partage')
       end
 
       # Real PowerShell output ends its lines with CRLF, a drive with no volume behind it prints an empty size column,

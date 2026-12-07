@@ -3,7 +3,9 @@
 require 'spec_helper'
 
 # Every child whose output states numbers runs under `LC_ALL=C`, because a tool that localises its output writes
-# `{ 2,97 2,36 2,10 }` for a host under a comma-decimal locale, and the parsers read a decimal point.
+# `{ 2,97 2,36 2,10 }` for a host under a comma-decimal locale, and the parsers read a decimal point. A child whose
+# output names a path runs under `LC_ALL=C.UTF-8` instead, because a locale without the letters of a name writes a
+# substitute for it.
 RSpec.describe System::Helpers::Child do
   # A child that never answers on its own, which is what a wedged tool looks like from the parent.
   def never_answers
@@ -46,11 +48,13 @@ RSpec.describe System::Helpers::Child do
       expect(output.bytes.last(2)).to eq([0xC3, 0xA9])
     end
 
-    # A path may have to be written in the caller's own locale, so this one leaves that locale alone.
-    it "leaves the caller's own locale to the child" do
+    # A path is written in whatever locale the child runs under, and a tool cannot print a name its locale has no
+    # letters for: under `LANG=C` macOS prints `/Volumes/Donne?es` for a volume the user named `Données`. UTF-8 is the
+    # one locale every supported host has that can write any name, so a tool whose output names paths runs under it.
+    it 'runs the child under a UTF-8 locale, whatever locale the caller has' do
       output = described_class.run_bytes(RbConfig.ruby, '-e', 'print ENV.fetch("LC_ALL", "unset")')
 
-      expect(output).to eq(ENV.fetch('LC_ALL', 'unset'))
+      expect(output).to eq('C.UTF-8')
     end
 
     it 'refuses a child that outlives its deadline' do
