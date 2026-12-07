@@ -35,7 +35,7 @@ RSpec.describe ReleaseNotes do
       notes = release(dir)
 
       expect(notes.version).to eq('1.0.0')
-      expect(notes.body).to include('`system` 1.0.0')
+      expect(notes.body).to include("the CHANGELOG's own words for this release")
       expect(notes.body).to include('`System::Filesystem.mounts`, every mount point with its size.')
       expect(notes.body).to include(notes.digest)
       expect(notes.body).to include('gem install system -v 1.0.0')
