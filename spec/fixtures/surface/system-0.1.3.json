@@ -132,7 +132,7 @@
       "Ruby.ruby?": true,
       "Ruby.jruby?": false
     },
-    "windows": {
+    "mswin": {
       "OS.name": "windows",
       "Ruby.name": null,
       "Ruby.language": "c",
@@ -146,5 +146,8 @@
       "Ruby.ruby?": true,
       "Ruby.jruby?": false
     }
+  },
+  "types": {
+    "System::VERSION": "Version"
   }
 }
