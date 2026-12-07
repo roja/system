@@ -99,6 +99,18 @@ jobs:
       - name: Build and install the gem in a clean container
         run: docker run --rm -v "$PWD:/app" -w /app ruby:3.4 ruby script/packaging_check.rb
 
+  alpine:
+    name: Alpine, where the shell tools are BusyBox
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Alpine's userland is BusyBox and musl: `df` takes different options, `sysctl` is absent, and neither is a host
+      # this gem claims, but every answer the library gives there should still be right. Two platform checks assumed
+      # GNU tools; the suite failed in two examples on this image until it stopped assuming them.
+      - name: The suite in an Alpine image
+        run: docker run --rm -v "$PWD:/app" -w /app ruby:3.4-alpine sh -c 'gem install rspec --no-document && rspec spec'
+
   head:
     name: Ruby head
     runs-on: ubuntu-latest

@@ -1,5 +1,5 @@
-![system](docs/assets/logo.svg#gh-light-mode-only)
-![system](docs/assets/logo-dark.svg#gh-dark-mode-only)
+![system](https://raw.githubusercontent.com/roja/system/master/docs/assets/logo.svg#gh-light-mode-only)
+![system](https://raw.githubusercontent.com/roja/system/master/docs/assets/logo-dark.svg#gh-dark-mode-only)
 
 # System
 
@@ -24,7 +24,7 @@ lists every change a 0.1.3 caller has to make.
 
 The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
 the questions this library answers, so a parser that drifts from its platform fails there.
-Beside it: a FreeBSD virtual machine, Ruby head, two locale runs, and a container capped at 256 MiB and two CPUs.
+Beside it: FreeBSD, Ruby head, two locale runs, Alpine, and a container capped at 256 MiB.
 
 How fast it is, on one 48-core Linux host and Ruby 3.4.13, against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
@@ -41,7 +41,7 @@ Medians of several runs on one shared host: read them as magnitudes, not digits.
 `System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
 asking the standard library again; `System::OS.name` costs 16 ms to require and 5.3 us a call, and it reads the
 platform every time. The gem unpacks to 84 KiB, and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
-together; every figure here is measured in [docs/evidence.md](docs/evidence.md).
+together; every figure here is measured in [docs/evidence.md](https://raw.githubusercontent.com/roja/system/master/docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
@@ -66,7 +66,7 @@ Then ask it anything:
 ```ruby
 require "system"
 
-System::OS.name    # => :linux, :osx, :windows, :bsd, :solaris, :darwin or :unknown
+System::OS.name    # => :linux, :osx, :windows, :bsd, :solaris, :darwin, :aix, :irix, :hpux or :unknown
 System::CPU.count  # => the number of CPUs installed, cores included
 System::CPU.usable # => the number this process may use
 ```
@@ -78,13 +78,13 @@ require "system"
 
 System::Ruby.java?  # => Are we running on java?
 System::Ruby.jruby? # => Are we running on jruby?
-System::OS.name     # => Current OS name as a Symbol i.e. :windows, :linux, :osx, :bsd, :darwin, :solaris
+System::OS.name     # => The host's OS name as a Symbol, every name listed above
 System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, bsd?, osx? and darwin?
 System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::CPU.count   # => Number of CPUs installed, including individual cores
 System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
 
-System::Memory.total_bytes     # => Installed memory, in bytes
+System::Memory.total_bytes     # => Bytes this process can be given: the host's memory, or a container's limit
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say
 System::Uptime.seconds         # => Seconds since this host booted, or nil where no path can answer
 System::LoadAverage.one_minute # => Load over the last minute, and five_minutes and fifteen_minutes beside it

@@ -1,5 +1,0 @@
-Filesystem     1024-blocks      Used Available Capacity Mounted on
-/dev/sda1         31457280  10485760  20971520      34% /
-/dev/sdb1         20971520   1048576  19922944       5% /mnt/caf\xe9
-/dev/sdc1         10485760   1048576   9437184      10% /mnt/notes\x41
-//serveur/partage 10485760  1048576   9437184      10% /mnt/partage

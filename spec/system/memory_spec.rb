@@ -142,6 +142,36 @@ RSpec.describe System::Memory do
         end
       end
 
+      # Two limits in the chain, the smaller one at the root: the limit that holds is the smallest, not the first read.
+      it 'takes the smallest limit in the chain, not the first one it reads' do
+        Dir.mktmpdir('cgroups') do |root|
+          FileUtils.mkdir_p(File.join(root, 'system.slice'))
+          File.write(File.join(root, 'memory.max'), "268435456\n")
+          File.write(File.join(root, 'system.slice', 'memory.max'), "536870912\n")
+
+          adapter = described_class::Adapter.new
+
+          expect(adapter.send(:limit_in, root, 'memory.max', '/system.slice/rubyd.service')).to eq(268_435_456)
+        end
+      end
+
+      # The path the limit is read at is the one `/proc/self/cgroup` names, and reading the root alone is what missed a
+      # systemd unit's `MemoryMax=` in the first place, so the whole call is exercised rather than its two halves.
+      it 'reads the limit at the path this process is in, not only at the root' do
+        Dir.mktmpdir('cgroups') do |root|
+          FileUtils.mkdir_p(File.join(root, 'user.slice'))
+          File.write(File.join(root, 'memory.max'), "max\n")
+          File.write(File.join(root, 'user.slice', 'memory.max'), "134217728\n")
+
+          adapter = described_class::Adapter.new
+          stub_const('System::Memory::Adapter::CGROUP_V2', root)
+          stub_const('System::Memory::Adapter::CGROUP_V1', File.join(root, 'v1'))
+          allow(adapter).to receive(:process_cgroups).and_return("0::/user.slice/session.scope\n")
+
+          expect(adapter.cgroup_limit).to eq(134_217_728)
+        end
+      end
+
       # The figures the limit is read from are the ones on the cgroup that holds this process, closest first.
       it 'reads what this process holds from its own cgroup rather than from the root' do
         Dir.mktmpdir('cgroups') do |root|

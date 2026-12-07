@@ -28,10 +28,8 @@ class System
     # @since 1.0.0
 
     # @method width=
-    # Set the width in pixels.
+    # Set the width in pixels from anything answering `to_i`, and answer what it was set to.
     #
-    # @param [#to_i] value
-    # @return [Integer]
     # @since 1.0.0
     attribute(:width) { |value, _options| value.to_i }
 
@@ -42,10 +40,8 @@ class System
     # @since 1.0.0
 
     # @method height=
-    # Set the height in pixels.
+    # Set the height in pixels from anything answering `to_i`, and answer what it was set to.
     #
-    # @param [#to_i] value
-    # @return [Integer]
     # @since 1.0.0
     attribute(:height) { |value, _options| value.to_i }
 
