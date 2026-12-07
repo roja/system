@@ -45,8 +45,8 @@ together; every figure here is measured in [docs/evidence.md](https://raw.github
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
-- **cheap calls**: 0.08 (0.076 to 0.117), worst case 0.117. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: 84 (84 to 84), worst case 84. 84 KiB installed, and nothing else to install.
+- **cheap calls**: 0.11 (0.077 to 0.147), worst case 0.147. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
+- **light**: 83 (83 to 83), worst case 83. 83 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
 ## Quick start
