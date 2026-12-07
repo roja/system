@@ -7,6 +7,8 @@ require 'tmpdir'
 # The fixture examples pin what each path parses, on every runner. This one asks the platform's own tool for the same
 # answers, so a parser that drifts from the platform it describes is caught on that platform itself.
 RSpec.describe 'the platform the suite runs on' do
+  include PlatformReadings
+
   # The processors installed, which is the number /proc/cpuinfo reports. `nproc` without `--all` answers the affinity
   # mask the process was started with instead.
   def linux_count
@@ -231,43 +233,53 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
-  # What is available moves as the host hands out pages, so the two readings are a moment apart. On a Linux host both
-  # read the same file within milliseconds: over twenty pairs on a busy 48 GiB host they differed by at most 0.75 MiB,
-  # and this allowance is ten times that.
-  #
-  # Windows is the other case: each reading starts its own PowerShell, about a second apart, and memory moves across
-  # the whole runner in between. Two measurements bound the allowance rather than a figure picked here: the audit saw
-  # 18 MiB of a 16 GB host move between a pair of readings, and a busy runner has since moved it by 90 MiB. One per
-  # cent of the installed total covers both by a wide margin, and it is still two orders of magnitude below the
-  # mistake this example exists to catch: a container's 256 MiB answering as its host's 40 GiB.
-  it 'reports the available memory the platform reports, to within what moved between the two readings' do
-    platform = platform_available_memory
+  # What is available moves as the host hands out pages, so the platform's tool is read on both sides of this library's
+  # answer and the answer has to lie between the two readings. The slack is what the two figures were measured to
+  # disagree by when each read the same source: on a Linux host the widest disagreement over twenty pairs on a busy
+  # 48 GiB machine was 0.75 MiB, and this allows 8 MiB, ten times that. Windows is the other case: each reading starts
+  # its own PowerShell about a second apart, and memory moves across the whole runner in between: the audit saw 18 MiB
+  # of a 16 GB host move between a pair of readings, and a busy runner 90 MiB, so one per cent of the installed total
+  # covers both. Either way it stays two orders of magnitude below the mistake this example exists to catch: a
+  # container's 256 MiB answering as its host's 40 GiB.
+  it 'reports the available memory the platform reports, within the two readings that bound it' do
+    announced = -> { platform_available_memory }
 
-    skip 'macOS states no available figure' if platform.nil?
-
-    ours = System::Memory.available_bytes
-
-    expect(ours).not_to be_nil
+    skip 'macOS states no available figure' if announced.call.nil?
 
     allowance = System::OS.windows? ? System::Memory.total_bytes / 100 : 8 * 1024 * 1024
+    (ours, low, high), = between_platform_readings(announced, allowance) { System::Memory.available_bytes }
 
-    expect((ours - platform).abs).to be <= allowance
+    expect(ours).not_to be_nil
+    expect(ours).to be_between(low, high)
   end
 
-  # Both readings come from the same clock a fraction of a second apart, each truncated to a whole second.
+  # Both sides read the same boot moment, which does not move, but each truncates a different end of it to a whole
+  # second: the tool prints the boot second and this library truncates the uptime, so the two can be nearly two seconds
+  # apart on a host whose boot fell inside a second. Reading the tool on both sides also covers a clock that ticked
+  # between them.
   it 'reports the uptime the platform reports' do
-    expect((System::Uptime.seconds - platform_uptime).abs).to be <= 2
+    (ours, low, high), = between_platform_readings(-> { platform_uptime }, 2) { System::Uptime.seconds }
+
+    expect(ours).to be_between(low, high)
   end
 
-  # The load average decays over minutes, so the same figure read twice within milliseconds cannot differ by more than
-  # its second decimal place: twenty pairs on this host agreed exactly. The comparison allows 0.015 rather than 0.01
-  # because two readings are taken a moment apart and a kernel's own rounding lands on the boundary: an Alpine host
-  # answered 0.010000000000000009 against an answer of 0. Windows keeps no such figure at all.
+  # The load average decays over minutes, so the figure moves while it is being asked, and a distance from one reading
+  # is a race: on FreeBSD a right answer failed because the live load moved 0.02 between the two reads. The platform's
+  # `uptime` is therefore read on both sides of this library's answer and the answer has to lie between the two, which
+  # no host can move out of while it is asked.
+  #
+  # Each end is widened by the one printed unit the two sides can disagree by rather than by any distance the host can
+  # travel: `/proc/loadavg` and a tool's own formatting print the same fixed-point figure with the last digit a unit
+  # apart, an Alpine host answering 0.17 where `uptime` printed 0.16, and one host answered 0.010000000000000009
+  # against an answer of 0. That is 0.015, which is also what the comparison allowed before it was bounded, so nothing
+  # was loosened to make it race-free. Windows keeps no such figure at all.
   it 'reports the load averages the platform reports' do
     ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
 
     if System::OS.unix?
-      expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.015)
+      between_platform_readings(-> { platform_load_averages }, 0.015) { ours }.each do |mine, low, high|
+        expect(mine).to be_between(low, high)
+      end
     else
       expect(ours).to eq([nil, nil, nil])
     end
