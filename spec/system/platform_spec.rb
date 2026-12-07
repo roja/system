@@ -264,15 +264,20 @@ RSpec.describe 'the platform the suite runs on' do
   end
 
   # The load average decays over minutes, so the figure moves while it is being asked, and a distance from one reading
-  # is a race: on FreeBSD at 684344b a right answer failed because the live load moved 0.02 between the two reads. The
-  # platform's `uptime` is therefore read on both sides of this library's answer and the answer has to lie between the
-  # two, which no host can move out of while it is asked. `uptime` prints two decimals, so each end is widened by the
-  # half of the last one it rounds away, 0.005. Windows keeps no such figure at all.
+  # is a race: on FreeBSD a right answer failed because the live load moved 0.02 between the two reads. The platform's
+  # `uptime` is therefore read on both sides of this library's answer and the answer has to lie between the two, which
+  # no host can move out of while it is asked.
+  #
+  # Each end is widened by the one printed unit the two sides can disagree by rather than by any distance the host can
+  # travel: `/proc/loadavg` and a tool's own formatting print the same fixed-point figure with the last digit a unit
+  # apart, an Alpine host answering 0.17 where `uptime` printed 0.16, and one host answered 0.010000000000000009
+  # against an answer of 0. That is 0.015, which is also what the comparison allowed before it was bounded, so nothing
+  # was loosened to make it race-free. Windows keeps no such figure at all.
   it 'reports the load averages the platform reports' do
     ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
 
     if System::OS.unix?
-      between_platform_readings(-> { platform_load_averages }, 0.005) { ours }.each do |mine, low, high|
+      between_platform_readings(-> { platform_load_averages }, 0.015) { ours }.each do |mine, low, high|
         expect(mine).to be_between(low, high)
       end
     else
