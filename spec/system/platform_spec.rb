@@ -308,14 +308,14 @@ RSpec.describe 'the platform the suite runs on' do
     Dir.mktmpdir('system-volume') do |directory|
       image = File.join(directory, 'accent.dmg')
 
-      tool('hdiutil', 'create', '-size', '1m', '-fs', 'HFS+', '-volname', volume, image)
+      localised('hdiutil', 'create', '-size', '1m', '-fs', 'HFS+', '-volname', volume, image)
 
       begin
-        tool('hdiutil', 'attach', image)
+        localised('hdiutil', 'attach', image)
 
         expect(System::Filesystem.mounts.map(&:path)).to include("/Volumes/#{volume}")
       ensure
-        tool('hdiutil', 'detach', "/Volumes/#{volume}", '-force')
+        localised('hdiutil', 'detach', "/Volumes/#{volume}", '-force')
       end
     end
   end
