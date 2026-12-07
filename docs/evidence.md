@@ -10,7 +10,7 @@ Measure: percent of the CI matrix cells where every fact equals the platform's o
 
 ### percent of the matrix cells
 
-Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 7d9bb412e6603685810df514befe695fa5ac51f0, 2026-12-07).
+Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 53e3190dae697526727e29c48b6620c2200232da, 2026-12-07).
 
 ## cheap calls
 
@@ -20,7 +20,7 @@ Measure: microseconds a `System::CPU.count` call costs once the process has aske
 
 ### microseconds a System::CPU.count call, once the process has asked
 
-Typical 0.08, interval 0.076 to 0.117, measure error 0.037, worst case 0.117 (revision 7d9bb412e6603685810df514befe695fa5ac51f0, 2026-12-07).
+Typical 0.11, interval 0.077 to 0.147, measure error 0.038, worst case 0.147 (revision a87a38b137df5cfa9da7438591a23786c7036548, 2026-12-07).
 
 ## light
 
@@ -30,4 +30,4 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 84, interval 84 to 84, measure error 0, worst case 84 (revision 7d9bb412e6603685810df514befe695fa5ac51f0, 2026-12-07).
+Typical 83, interval 83 to 83, measure error 0, worst case 83 (revision 6672e89c05f147f01a031cb02ea25a08046feef9, 2026-12-07).
