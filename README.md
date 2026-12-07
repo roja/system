@@ -34,7 +34,7 @@ Each row is one `require` and the first answer, then what each answer after that
 | `System::CPU.count` | 26 ms | 0.11 us |
 | `Etc.nprocessors`, the standard library | 1.5 ms | 0.95 us |
 | `sys-cpu` | 32 ms | 0.15 us |
-| `facter` | 292 ms | 1.9 us |
+| `facter` | 357 ms | 1.9 us |
 | `ohai` | 2.0 s | 3.9 us |
 
 Medians of several runs on one shared host: read them as magnitudes, not digits.
