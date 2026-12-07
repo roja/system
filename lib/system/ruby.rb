@@ -181,9 +181,10 @@ class System
       INTERPRETERS = %i[mri mruby jruby rubinius maglev truffleruby].freeze
 
       # The names an interpreter reports for itself, where {INTERPRETERS} names it differently. RUBY_ENGINE says
-      # "ruby" on MRI, and 0.1.3 published the list's own name for it.
+      # "ruby" on MRI, and 0.1.3 published the list's own name for it; the constant itself is new, so that a caller can
+      # see the whole mapping rather than only the name it answers.
       #
-      # @since 0.1.3
+      # @since 1.0.0
       ENGINE_NAMES = {
         :ruby => :mri,
         :rbx => :rubinius

@@ -260,12 +260,14 @@ RSpec.describe 'the platform the suite runs on' do
   end
 
   # The load average decays over minutes, so the same figure read twice within milliseconds cannot differ by more than
-  # its second decimal place: twenty pairs on this host agreed exactly. Windows keeps no such figure at all.
+  # its second decimal place: twenty pairs on this host agreed exactly. The comparison allows 0.015 rather than 0.01
+  # because two readings are taken a moment apart and a kernel's own rounding lands on the boundary: an Alpine host
+  # answered 0.010000000000000009 against an answer of 0. Windows keeps no such figure at all.
   it 'reports the load averages the platform reports' do
     ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
 
     if System::OS.unix?
-      expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.01)
+      expect(ours.zip(platform_load_averages).map { |mine, theirs| (mine - theirs).abs }).to all(be <= 0.015)
     else
       expect(ours).to eq([nil, nil, nil])
     end
@@ -322,7 +324,7 @@ RSpec.describe 'the platform the suite runs on' do
 
   # GNU df can state the same size in bytes, which is the one reading that shows a 1024 multiply went the right way.
   it 'reports the size of the root filesystem in the bytes GNU df states' do
-    skip 'only GNU df states bytes' unless System::OS.linux?
+    skip 'only GNU df states bytes' unless System::OS.linux? && tool('df', '--version').include?('GNU')
 
     root = System::Filesystem.mounts.find { |mount| mount.path == '/' }
 
