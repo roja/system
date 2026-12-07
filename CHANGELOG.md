@@ -23,8 +23,9 @@ not here.
 - **`System::OS.name` on `hpux`**: `:unknown` in 0.1.3, `:hpux` now.
 - **`System::OS.name` on `mingw`**: `:unknown` in 0.1.3, `:windows` now. Ruby names its own Windows build `mingw32` or
   `x64-mingw-ucrt`, and neither holds the `win` 0.1.3 looked for, so it named every such host unknown.
-- **`System::Ruby.name` on `windows`**: `nil` in 0.1.3, `:mri` now. 0.1.3's answer for MRI excluded Windows, so it
-  named no interpreter at all on the one platform it was most needed.
+- **`System::Ruby.name` on `mswin`**: `nil` in 0.1.3, `:mri` now, and the same holds on Cygwin, because 0.1.3's
+  answer for MRI excluded those two hosts. RubyInstaller, which is the usual Windows Ruby, answered `:mri` there
+  already and still does: its `host_os` is `mingw32` or `x64-mingw-ucrt`, which 0.1.3 never matched.
 - **`System::Ruby.name` on `truffleruby`**: `:mri` in 0.1.3, `:truffleruby` now, which is the name the interpreter
   reports for itself. A caller that treated `:mri` as "not a JVM" should compare `System::Ruby.name` with the name it
   means.
@@ -32,6 +33,10 @@ not here.
   not one of the ones `System::Ruby::LANGUAGES` lists, and a fact the gem cannot name is answered as unknown.
 - **`System::Ruby.ruby?` on `truffleruby`**: `true` in 0.1.3, `false` now, for the same reason. Ask
   `System::Ruby.name` when what you mean is "which interpreter", and `System::Ruby.jruby?` when you mean the JVM.
+
+- **`System::VERSION` is a `String`**: a `Version` object in 0.1.3, from the `version` gem, so `System::VERSION.major`
+  answered `"0"` and `bump!` worked. The constant is `"1.0.0"` now, because the gem carries no runtime dependency, and
+  a `String` has no `major`. Compare it as a string, or wrap it: `Gem::Version.new(System::VERSION)`.
 
 ### Changed, and what to change in your code
 
@@ -68,8 +73,6 @@ not here.
 - `System::Dimensions`, a width and a height with `to_a`, `to_h` and `to_s`.
 - `System::OS.current`, the type of the host within its family, and `System::OS::Types`, a hierarchy
   (`Types::FreeBSD < Types::BSD < Types::UNIX`) whose classes compare equal to the Symbol of their own flavour.
-- `System::Ruby.engine_version` and `engine_version?` as first-class methods, and `System::Ruby.engine`, `version`,
-  `patchlevel`, `platform`, `revision`, `release_date`, `copyright`, `description` with `?` forms beside each.
 - One predicate for each system the gem names: `linux?`, `windows?`, `solaris?`, `osx?`, `darwin?`, `bsd?`,
   `freebsd?`, `openbsd?`, `netbsd?`, `dragonfly?`, `cygwin?`, `aix?`, `irix?`, `hpux?`, `unix?` and `unknown?`. All but
   the six 0.1.3 had are new, so a caller whose `System::OS.unix?` raised `NoMethodError` has an answer now.

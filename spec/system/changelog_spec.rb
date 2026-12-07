@@ -130,6 +130,38 @@ RSpec.describe 'the CHANGELOG' do
     end
   end
 
+  # The `Added` section says what a 0.1.3 caller gains, and each bullet leads with the call it adds. A bullet whose
+  # first call 0.1.3 already answered sends a reader looking for a method they had, which is how nine `System::Ruby`
+  # methods were filed as new; a later name in the same bullet is context, such as `CPU.count` beside `CPU.usable`.
+  it 'adds only calls the published gem lacked, or says in the bullet which ones it had' do
+    already = []
+
+    section('1.0.0', 'Added').split(/^- /).drop(1).each do |bullet|
+      mod, method = calls_in(bullet).first
+      next if mod.nil? || bullet.include?('0.1.3')
+      next unless published.fetch('modules').fetch(mod, []).include?("self.#{method}")
+
+      already << [bullet.lines.first.strip, [mod, method]]
+    end
+
+    expect(already).to be_empty,
+                       "the Added section names calls 0.1.3 already answered, without saying so: #{already.inspect}"
+  end
+
+  # `System::VERSION` is the one constant whose class changed, so a reader coming from 0.1.3 has to be told: the
+  # fixture records the class the published gem answered, and the entry has to name both.
+  it 'says that VERSION changed type, and the published gem answers the type it left' do
+    published_type = published.fetch('types').fetch('System::VERSION')
+
+    expect(published_type).to eq('Version')
+    expect(System::VERSION.class.name).to eq('String')
+
+    prose = section('1.0.0', ANSWERS_SECTION)[/^- \*\*`System::VERSION`[^\n]*(?:\n(?!- )[^\n]*)*/]
+
+    expect(prose).not_to be_nil, "#{ANSWERS_SECTION} says nothing about System::VERSION"
+    expect(prose).to include("`#{published_type}`").and include('`String`')
+  end
+
   it 'carries a statement for every answer this tree changed, so a caller reads all of them' do
     stated = bullets.map { |bullet| [bullet.fetch(:call), bullet.fetch(:host)] }
 

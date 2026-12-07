@@ -23,7 +23,7 @@ module Surface
     'irix' => { :platform => 'mips-irix6.5', :host_os => 'irix6.5', :engine => 'ruby' },
     'hpux' => { :platform => 'ia64-hpux11.31', :host_os => 'hp-ux11.31', :engine => 'ruby' },
     'mingw' => { :platform => 'x64-mingw-ucrt', :host_os => 'mingw32', :engine => 'ruby' },
-    'windows' => { :platform => 'i386-mswin32', :host_os => 'mswin32', :engine => 'ruby' },
+    'mswin' => { :platform => 'i386-mswin32', :host_os => 'mswin32', :engine => 'ruby' },
     'truffleruby' => { :platform => 'x86_64-linux', :host_os => 'linux-gnu', :engine => 'truffleruby' }
   }.freeze
 
