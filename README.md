@@ -31,16 +31,16 @@ Each row is one `require` and the first answer, then what each answer after that
 
 | For the CPU count | `require` and first answer | each call after |
 | --- | --- | --- |
-| `System::CPU.count` | 21 ms | 0.08 us |
-| `Etc.nprocessors`, the standard library | 1.5 ms | 0.88 us |
-| `sys-cpu` | 23 ms | 0.08 us |
-| `facter` | 239 ms | 1.2 us |
-| `ohai` | 1.7 s | 3.2 us |
+| `System::CPU.count` | 26 ms | 0.11 us |
+| `Etc.nprocessors`, the standard library | 1.5 ms | 0.95 us |
+| `sys-cpu` | 32 ms | 0.15 us |
+| `facter` | 292 ms | 1.9 us |
+| `ohai` | 2.0 s | 3.9 us |
 
 Medians of several runs on one shared host: read them as magnitudes, not digits.
 `System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
-asking the standard library again; `System::OS.name` costs 16 ms to require and 5.3 us a call, and it reads the
-platform every time. The gem unpacks to 84 KiB, and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
+asking the standard library again; `System::OS.name` costs 26 ms to require and 5.3 us a call, and it reads the
+platform every time. The gem unpacks to 83 KiB, and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
 together; every figure here is measured in [docs/evidence.md](https://raw.githubusercontent.com/roja/system/master/docs/evidence.md).
 
 <!-- claims:start -->
