@@ -1,17 +1,20 @@
-![system](https://raw.githubusercontent.com/roja/system/master/docs/assets/logo.svg#gh-light-mode-only)
-![system](https://raw.githubusercontent.com/roja/system/master/docs/assets/logo-dark.svg#gh-dark-mode-only)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" alt="system" width="360">
+  </picture>
+</p>
 
-# System
+[![CI](https://img.shields.io/github/actions/workflow/status/roja/system/ci.yml?branch=master&style=flat&label=CI)](https://github.com/roja/system/actions/workflows/ci.yml)
+[![Gem](https://img.shields.io/gem/v/system?style=flat&label=gem)](https://rubygems.org/gems/system)
 
 System answers what the host is: its operating system, CPU count, memory, the machines it can run on, how long
 it has been up, how loaded it is, what is mounted and what is in the environment. Every answer comes from the source the
 platform itself keeps, so there is nothing to compile and nothing else to install.
 
-It was first written in 2010 by Roja Buck and Ryan Scott Lewis, as the pure Ruby answer to a question their other gems
-each asked in their own way: is this Windows, which UNIX, and how many CPUs may this process use. Its last release,
-0.1.3, came in 2012, and the README then promised modules for memory, uptime, load average and mounts the code never
-carried. 1.0.0 is the first supported release since: it keeps every 0.1.3 call working, the changes
-are in `CHANGELOG.md`, and it builds the promised modules.
+It was first written in 2010 by Roja Buck and Ryan Scott Lewis. 1.0.0 is the first supported release since 0.1.3 in
+2012: it keeps every 0.1.3 call working, the changes are in `CHANGELOG.md`, and it builds the memory, uptime, load and
+mount modules the old README promised.
 
 ## Status
 
@@ -19,8 +22,6 @@ Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 
 1.0.0 is the version this tree builds; `~> 0.1.3` still resolves the 2012 release on RubyGems, and `CHANGELOG.md`
 lists every change a 0.1.3 caller has to make.
-
-[![Build Status](https://github.com/roja/system/actions/workflows/ci.yml/badge.svg)](https://github.com/roja/system/actions/workflows/ci.yml)
 
 The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
 the questions this library answers, so a parser that drifts from its platform fails there.
@@ -37,16 +38,16 @@ Each row is one `require` and the first answer, then what each answer after that
 | `facter` | 357 ms | 1.9 us |
 | `ohai` | 2.0 s | 3.9 us |
 
-Medians of several runs on one shared host: read them as magnitudes, not digits.
-`System::CPU.count` answers from memory after its first call, which is what keeps every call after that cheaper than
-asking the standard library again; `System::OS.name` costs 26 ms to require and 5.3 us a call, and it reads the
-platform every time. The gem unpacks to 83 KiB, and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi`
-together; every figure here is measured in [docs/evidence.md](https://raw.githubusercontent.com/roja/system/master/docs/evidence.md).
+Medians of several runs on one shared host: read them as magnitudes.
+`System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
+standard library again; `System::OS.name` costs 26 ms to require and 5.3 us a call, and reads the platform every time.
+The gem unpacks to 82 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
+is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
 - **cheap calls**: 0.11 (0.077 to 0.147), worst case 0.147. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: 83 (83 to 83), worst case 83. 83 KiB installed, and nothing else to install.
+- **light**: 82 (82 to 82), worst case 82. 82 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
 ## Quick start
@@ -95,28 +96,22 @@ System::Environment.path                       # => The PATH this process was gi
 System::Environment.executable_exists?("ruby") # => Is ruby on the PATH?
 ```
 
-The name is a Symbol and each name is a constant, so `System::OS.name == System::OS::OSX` and a `case` statement over
-the constants are both tests that hold on a Mac. The system within a family is a class in `System::OS::Types`
+The name is a Symbol and each name is a constant, so `System::OS.name == System::OS::OSX` and a `case` over the
+constants are both tests that hold on a Mac. The system within a family is a class in `System::OS::Types`
 (`Types::FreeBSD < Types::BSD < Types::UNIX`), which `System::OS.current` answers and which compares equal to its own
-Symbol, so `System::OS.current == System::OS::OSX` holds too. `System::OS.flavour` names what a family folds together:
-`:freebsd` on a host named `:bsd`, `:cygwin` on a host named `:windows`.
+Symbol; `System::OS.flavour` names what a family folds: `:freebsd` on a host named `:bsd`, `:cygwin` on one named
+`:windows`.
 
-`System::CPU.count` is the number of CPUs installed, which changes only on CPU hotplug and so is read once.
-`System::CPU.usable` is the number this process may use, which is smaller where `taskset`, a container's cpuset or a
-JVM limit pinned it, and is read on every call because a running process can be moved between CPUs. It counts CPUs rather than a share of
-them, so a cgroup CPU quota is not counted. Where no path on a
-host can answer, the count raises `System::CPU::UnknownCount` naming everything it tried, rather than returning a
-guess.
+`System::CPU.count` is the CPUs installed, read once because that changes only on CPU hotplug. `System::CPU.usable` is
+the number this process may use, smaller under `taskset`, a container's cpuset or a JVM limit, and read on every call
+because a running process can be moved. It counts CPUs, so a cgroup quota is not counted, and where no path can answer it
+raises `System::CPU::UnknownCount` naming everything it tried.
 
-`System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what
-the process is held to: `/proc/meminfo` states the host's figures even at `--memory=256m`. `System::Filesystem.mounts`
-reads the mount table as bytes and answers each name as UTF-8, with the bytes that are not UTF-8 replaced, so a mount
-point in the user's own alphabet is a path like any other under `LANG=C`. Every platform tool runs under a deadline, so a call raises `System::Helpers::Child::TimedOut` rather than waiting on
-a wedged one.
-
-On
-Windows every drive is answered, a mapped or substituted one among them, with the volume's size behind a letter
-where there is one; on a UNIX host every entry in the table is answered.
+`System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what the
+process is held to. `System::Filesystem.mounts` reads the table as bytes and answers each name as UTF-8, replacing bytes
+that are not, so a mount point in the user's own alphabet is a path like any other under `LANG=C`. Every platform tool
+runs under a deadline, so a call raises `System::Helpers::Child::TimedOut` rather than waiting on a wedged one. On
+Windows every drive is answered, a mapped or substituted one among them.
 
 ## Working on it
 
@@ -128,9 +123,9 @@ $ ruby script/packaging_check.rb        # build the gem, install it in an empty 
 $ ruby script/dependents.rb --gems      # the gems that depend on this one, and the projects found calling it
 ```
 
-JRuby is supported on Linux and macOS, where CI runs it; a JVM on Windows does not pass the suite yet. A change that adds an answer adds the example comparing it with the
-platform's own tool in `spec/system/platform_spec.rb`; a parser change adds the fixture a real host printed.
+JRuby is supported on Linux and macOS, where CI runs it; a JVM on Windows does not pass the suite yet. A change that
+adds an answer adds the example comparing it with the platform's own tool in `spec/system/platform_spec.rb`.
 
 ## Licence
 
-Copyright © 2009-2026 Roja Buck and Ryan Scott Lewis. The MIT licence (MIT), see [LICENSE](LICENSE) for the details.
+Copyright © 2009-2026 Roja Buck and Ryan Scott Lewis. The MIT licence, see [LICENSE](LICENSE) for the details.
