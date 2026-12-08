@@ -41,13 +41,13 @@ Each row is one `require` and the first answer, then what each answer after that
 Medians of several runs on one shared host: read them as magnitudes.
 `System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
 standard library again; `System::OS.name` costs 26 ms to require and 5.3 us a call, and reads the platform every time.
-The gem unpacks to 83 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
+The gem unpacks to 82 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
 is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
 - **cheap calls**: 0.11 (0.077 to 0.147), worst case 0.147. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: 83 (83 to 83), worst case 83. 83 KiB installed, and nothing else to install.
+- **light**: 82 (82 to 82), worst case 82. 82 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
 ## Quick start
