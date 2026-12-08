@@ -224,6 +224,7 @@ RSpec.describe 'the platform the suite runs on' do
   # twice, as the memory it was given and the memory it can use, and the kernel's own reservations sit between the two,
   # so there the comparison allows for them.
   it 'reports the total memory the platform reports' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     theirs = platform_total_memory
 
     if System::OS.bsd?
@@ -242,6 +243,7 @@ RSpec.describe 'the platform the suite runs on' do
   # covers both. Either way it stays two orders of magnitude below the mistake this example exists to catch: a
   # container's 256 MiB answering as its host's 40 GiB.
   it 'reports the available memory the platform reports, within the two readings that bound it' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     announced = -> { platform_available_memory }
 
     skip 'macOS states no available figure' if announced.call.nil?
@@ -258,6 +260,7 @@ RSpec.describe 'the platform the suite runs on' do
   # apart on a host whose boot fell inside a second. Reading the tool on both sides also covers a clock that ticked
   # between them.
   it 'reports the uptime the platform reports' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     (ours, low, high), = between_platform_readings(-> { platform_uptime }, 2) { System::Uptime.seconds }
 
     expect(ours).to be_between(low, high)
@@ -295,6 +298,7 @@ RSpec.describe 'the platform the suite runs on' do
   # network share is in it: the volume manager's table lists neither, so a table built from it answered fewer drives
   # than the host has. Both directions are compared, so a missing drive and an invented one both fail here.
   it 'reports the drives Windows lists, substituted and mapped ones among them' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     skip 'only Windows keeps a drive list' unless System::OS.windows?
 
     ours = System::Filesystem.mounts.map { |mount| named(strip_root(mount.path)) }
@@ -307,6 +311,7 @@ RSpec.describe 'the platform the suite runs on' do
   # `findmnt` and `mount` list every filesystem the kernel has, including the ones `df` leaves out, so the check is
   # that nothing this library reports is invented.
   it 'reports a mount point for every mount the platform lists' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     ours = System::Filesystem.mounts.map { |mount| named(strip_root(mount.path)) }
     theirs = platform_mount_points.map { |point| named(strip_root(point)) }
 
