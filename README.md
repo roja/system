@@ -51,7 +51,7 @@ is measured in [docs/evidence.md](docs/evidence.md).
 <!-- claims:start -->
 - **correct on the matrix**: percent of the matrix cells 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
 - **cheap calls**: microseconds a call, once required 0.098 (0.077 to 0.114), worst case 0.114; milliseconds to require 19.46 (15.36 to 41.27), worst case 41.27; milliseconds to the first answer 26.07 (21.23 to 70.63), worst case 70.63. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: KiB installed 82 (82 to 82), worst case 82. 82 KiB installed, and nothing else to install.
+- **light**: KiB installed 86 (86 to 86), worst case 86. 86 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
 ## Quick start
