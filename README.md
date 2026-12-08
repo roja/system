@@ -34,23 +34,23 @@ Each row is one `require` and the first answer, then what each answer after that
 
 | For the CPU count | `require` and first answer | each call after |
 | --- | --- | --- |
-| `System::CPU.count` | 26 ms | 0.10 us |
-| `Etc.nprocessors`, the standard library | 1.5 ms | 0.90 us |
-| `sys-cpu` | 25 ms | 0.09 us |
-| `facter` | 0.30 s | 1.1 us |
-| `ohai` | 1.4 to 2.1 s | 2.4 us |
+| `System::CPU.count` | 32 ms | 0.09 us |
+| `Etc.nprocessors`, the standard library | 1.8 ms | 0.89 us |
+| `sys-cpu` | 27 ms | 0.09 us |
+| `facter` | 0.36 s | 1.5 us |
+| `ohai` | 2.0 to 2.7 s | 2.4 us |
 
 Medians of several runs on one shared host: read them as magnitudes.
 `System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
-standard library again; `System::OS.name` costs 19 ms to require and then answers from memory the same way, since the
+standard library again; `System::OS.name` costs 22 ms to require and then answers from memory the same way, since the
 platform a host runs cannot change under the process, and `System::CPU.usable` beside it reads afresh because a running
 process can be moved between CPUs.
-The gem unpacks to 82 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
+The gem unpacks to 86 KiB and its `.gem` is 28 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
 is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: percent of the matrix cells 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
-- **cheap calls**: microseconds a call, once required 0.098 (0.077 to 0.114), worst case 0.114; milliseconds to require 19.46 (15.36 to 41.27), worst case 41.27; milliseconds to the first answer 26.07 (21.23 to 70.63), worst case 70.63. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
+- **cheap calls**: microseconds a call, once required 0.094 (0.077 to 0.138), worst case 0.138; milliseconds to require 24.51 (15.76 to 50.74), worst case 50.74; milliseconds to the first answer 31.79 (22.32 to 58.87), worst case 58.87. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
 - **light**: KiB installed 86 (86 to 86), worst case 86. 86 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
