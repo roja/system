@@ -1,0 +1,49 @@
+name: The published gem
+
+# Everything in ci.yml checks a gem built from the tree in front of it. This checks the file RubyGems serves, which is
+# what a caller installs: its size and digest against the figures the release page states, the version it states once
+# installed outside a checkout, and the answers it gives from a directory that holds nothing.
+#
+# It is asked by hand once a release is published, and all three figures are required, so a run cannot start without
+# them. A file that is not published yet cannot be read, and a scheduled run would report the same file week after
+# week, so this is not part of the job set that runs on every push.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version the release publishes
+        required: true
+      digest:
+        description: The sha256 the release states for the file
+        required: true
+      bytes:
+        description: The size in bytes the release states for the file
+        required: true
+
+jobs:
+  served:
+    name: On ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux beside one other platform, which is what the answer on a released file is claimed for: macOS reports
+        # its processors with `sysctl` and names itself `:osx`, so no Linux run shows those two answers.
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      # Fetched from RubyGems rather than built here, installed into a gem directory of its own, and asked from a
+      # directory that holds nothing.
+      - name: Check the gem RubyGems serves
+        run: >-
+          ruby script/published_gem.rb
+          --version "${{ inputs.version }}"
+          --digest "${{ inputs.digest }}"
+          --bytes "${{ inputs.bytes }}"
