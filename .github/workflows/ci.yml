@@ -4,6 +4,13 @@ on:
   push:
     branches: [master]
   pull_request:
+  # These jobs are the evidence for the support claim, and a push dates that evidence to the last commit. A Ruby patch
+  # release, a runner image that moves a platform tool, or a change in what `head` resolves to changes an answer on a
+  # tree nobody touched; weekly, that is found on a date rather than on the next unrelated pull request.
+  schedule:
+    - cron: '0 16 * * 2'
+  # The same job set on demand, for a reader who wants the answer now rather than on the day the schedule comes round.
+  workflow_dispatch:
 
 jobs:
   test:

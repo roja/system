@@ -45,6 +45,13 @@ RSpec.describe 'the support the README and the gemspec claim' do
     YAML.safe_load(workflow, :aliases => true).fetch('jobs')
   end
 
+  # YAML reads a bare `on:` as the boolean true, so the triggers are found under either spelling.
+  def triggers
+    parsed = YAML.safe_load(workflow, :aliases => true)
+
+    parsed['on'] || parsed[true] || {}
+  end
+
   def matrix_rubies
     jobs.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'ruby')) }
   end
@@ -111,6 +118,38 @@ RSpec.describe 'the support the README and the gemspec claim' do
     missing = stated.fetch(:platforms).product(stated.fetch(:implementations)) - pairs
 
     expect(missing).to be_empty, "the README names #{missing.inspect} and no job runs it"
+  end
+
+  # The matrix is the proof, and it runs on the commits someone pushed. A Ruby patch release, a runner image that moves
+  # a platform tool or a change in what `ruby-version: head` resolves to changes the answer on a tree nobody touched,
+  # and the next unrelated pull request is where that is found. A weekly run of the same jobs dates the evidence, so a
+  # reader of a green badge can tell how current it is.
+  it 'runs the whole job set weekly, so a green badge is dated' do
+    schedule = triggers.fetch('schedule') do
+      raise 'the workflow runs on no schedule, so nothing re-proves the matrix between commits'
+    end
+
+    expect(schedule.length).to eq(1), 'a second schedule proves nothing the first does not, and costs a second run'
+    day, month, weekday = schedule.first.fetch('cron').split.last(3)
+
+    expect([day, month]).to eq(%w[* *]), 'the schedule names a day of the month, so it is not a weekly run'
+    expect(weekday).to match(/\A[0-7]\z/), "the schedule fires on #{weekday.inspect}, which is not one day of the week"
+  end
+
+  # A scheduled run that skips a job proves less than the claim the badge makes: the run has to be this job set, not a
+  # subset of it, so nothing may be conditioned on which event started the run.
+  it 'leaves no job out of the scheduled run' do
+    filtered = jobs.select { |_, job| job.to_s.match?(/event_name|github\.event/) }.keys
+
+    expect(filtered).to be_empty, "CI leaves #{filtered.inspect} out of a scheduled run, so it proves less"
+  end
+
+  # And the reader is told, beside the other jobs, that the run repeats: a matrix described as running per commit is a
+  # badge read as fresher than it is.
+  it 'says beside the other jobs that the matrix runs weekly' do
+    prose = readme[/^## Status$(.*?)^## /m, 1]
+
+    expect(prose).to include('weekly')
   end
 
   # The pairs the workflow runs: the platforms a job's runner names, and the interpreter it sets up. A job whose
