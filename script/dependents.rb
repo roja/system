@@ -15,6 +15,7 @@
 require 'fileutils'
 require 'open3'
 require 'pathname'
+require 'rubygems/package'
 require 'tmpdir'
 
 ROOT = Pathname.new(__dir__).join('..').expand_path
@@ -124,18 +125,23 @@ def fetch(gem, version, into)
 end
 
 # The library inside a built gem, unpacked where a child can load it, and the version that gem states for itself.
+#
+# The file is read in this process rather than by starting `gem unpack`: on Windows that command is a batch file, which
+# a child of JRuby cannot start, so the check answered for this tree's gems on Linux and died on the same file on
+# Windows. Every gem states its version in its own specification, and a gem built before this library moved the constant
+# into `lib/system/version.rb` states it nowhere else, so the specification is where it is read.
 def unpack(artefact, into)
-  output, status = Open3.capture2e('gem', 'unpack', artefact.to_s, '--target', into.to_s)
-  raise "gem unpack #{artefact} failed:\n#{output}" unless status.success?
+  package = begin
+    Gem::Package.new(artefact.to_s)
+  rescue StandardError => e
+    raise "#{artefact} is not a gem this check can read: #{e.message}"
+  end
+  package.extract_files(into.to_s)
 
-  library = Dir.glob(into.join('*', 'lib')).first
-  raise "#{artefact} carries no lib directory" if library.nil?
+  library = into.join('lib')
+  raise "#{artefact} carries no lib directory" unless library.directory?
 
-  library = Pathname.new(library)
-  version = library.join('system', 'version.rb').read(:encoding => Encoding::UTF_8)[/VERSION = '([^']+)'/, 1]
-  raise "#{artefact} states no version" if version.nil?
-
-  [library, version]
+  [library, package.spec.version.to_s]
 end
 
 # What a dependent declares about this library, so a reader sees the pin the call is running against.

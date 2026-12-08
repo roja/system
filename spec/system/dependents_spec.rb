@@ -102,6 +102,55 @@ RSpec.describe 'the dependents check' do
     RUBY
   end
 
+  # A built gem whose version is stated only in its specification, which is the layout of a gem built before this
+  # library moved the constant into `lib/system/version.rb`. A release serves a gem of whatever layout it had, so the
+  # check has to read the version from the gem rather than from a file it hopes is inside it.
+  def built(directory, version: '0.0.7')
+    tree = fake_tree(directory, version)
+    artefact = Pathname.new(directory).join('fake.gem')
+    # RubyGems' own runner, so no `gem` command has to be found on the PATH and no batch file has to be started.
+    output, status = Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)',
+                                     '--', 'build', 'fake.gemspec', '--output', artefact.to_s, :chdir => tree.to_s)
+    raise "gem build failed:\n#{output}" unless status.success?
+
+    artefact
+  end
+
+  # The tree that gem is built from: a library that answers the two questions the dependents ask, and states its version
+  # in one place, the specification, with no `lib/system/version.rb` anywhere.
+  def fake_tree(directory, version)
+    tree = Pathname.new(directory).join('tree')
+    FileUtils.mkdir_p(tree.join('lib'))
+    File.write(tree.join('lib', 'system.rb'), <<~RUBY)
+      class System
+        VERSION = #{version.inspect}
+
+        module OS
+          def self.name
+            :faked
+          end
+        end
+
+        module CPU
+          def self.count
+            4
+          end
+        end
+      end
+    RUBY
+    File.write(tree.join('fake.gemspec'), <<~RUBY)
+      Gem::Specification.new do |s|
+        s.name = 'fake'
+        s.version = #{version.inspect}
+        s.summary = 'A stand-in for a gem that states its version in its specification alone.'
+        s.authors = ['Nobody']
+        s.files = ['lib/system.rb']
+        s.require_paths = ['lib']
+      end
+    RUBY
+    tree
+  end
+
   it 'accepts three dependents that answer what this library answers' do
     Dir.mktmpdir('system-dependents') do |temporary|
       dependents(File.join(temporary, 'gems'))
@@ -112,6 +161,23 @@ RSpec.describe 'the dependents check' do
       expect(status).to be_success, output
       expect(output).to include('3 of 3 answered')
       expect(output).to include('~> 1.0')
+    end
+  end
+
+  # The served copy of a release is a gem of whatever layout that release had, and 0.1.3 states its version in its
+  # specification alone. A check that reads `lib/system/version.rb` from inside the gem dies on it with `ENOENT`, which
+  # is a check that answered nothing on the file a caller installs.
+  it 'answers for a gem that states its version only in its specification' do
+    Dir.mktmpdir('system-dependents') do |temporary|
+      dependents(File.join(temporary, 'gems'))
+      artefact = built(temporary)
+
+      output, status = check('--gem', artefact.to_s, '--gems', File.join(temporary, 'gems'))
+
+      expect(status).to be_success, output
+      expect(output).to include('which states 0.0.7')
+      expect(output).to include('dependents: 3 of 3 answered')
+      expect(output).to include('users: 3 of 3 answered')
     end
   end
 
