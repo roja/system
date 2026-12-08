@@ -10,7 +10,7 @@ Measure: percent of the CI matrix cells where every fact equals the platform's o
 
 ### percent of the matrix cells
 
-Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 53e3190dae697526727e29c48b6620c2200232da, 2026-12-07).
+Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 3e84061ffe968c493613019c092bb643e12b9909, 2026-12-08).
 
 ## cheap calls
 
