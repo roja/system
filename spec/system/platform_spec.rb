@@ -268,20 +268,26 @@ RSpec.describe 'the platform the suite runs on' do
   # `uptime` is therefore read on both sides of this library's answer and the answer has to lie between the two, which
   # no host can move out of while it is asked.
   #
+  # The three answers have to be read *between* those two readings, not before them. Read first, they are outside the
+  # interval: a kernel recomputes the figure on its own five-second tick, so a host whose load moved at a tick in
+  # between answered below both of `uptime`'s readings and a right answer failed on a runner that was starting up.
+  #
   # Each end is widened by the one printed unit the two sides can disagree by rather than by any distance the host can
   # travel: `/proc/loadavg` and a tool's own formatting print the same fixed-point figure with the last digit a unit
   # apart, an Alpine host answering 0.17 where `uptime` printed 0.16, and one host answered 0.010000000000000009
   # against an answer of 0. That is 0.015, which is also what the comparison allowed before it was bounded, so nothing
   # was loosened to make it race-free. Windows keeps no such figure at all.
   it 'reports the load averages the platform reports' do
-    ours = [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
+    reading = lambda do
+      [System::LoadAverage.one_minute, System::LoadAverage.five_minutes, System::LoadAverage.fifteen_minutes]
+    end
 
     if System::OS.unix?
-      between_platform_readings(-> { platform_load_averages }, 0.015) { ours }.each do |mine, low, high|
+      between_platform_readings(-> { platform_load_averages }, 0.015, &reading).each do |mine, low, high|
         expect(mine).to be_between(low, high)
       end
     else
-      expect(ours).to eq([nil, nil, nil])
+      expect(reading.call).to eq([nil, nil, nil])
     end
   end
 
