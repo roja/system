@@ -20,6 +20,15 @@ class System
       # @since 1.0.0
       PATH = %w[System32 WindowsPowerShell v1.0 powershell.exe].freeze
 
+      # How long a query is given before the interpreter is killed, in seconds. Starting this interpreter costs more
+      # than every other child this library runs: 1.3 s typical and 4.1 to 4.9 s cold on a Windows runner, and past 10 s
+      # on a runner whose other work is beside it, where the default deadline killed two right answers in one cell. A
+      # query killed while the platform is answering turns a right answer into a raised error, so this is six times the
+      # cold start rather than the milliseconds a `nproc` needs.
+      #
+      # @since 1.0.0
+      DEADLINE = 30
+
       class << self
         # The interpreter's own path where the host names its Windows directory, and the name on the path where it does
         # not.
@@ -40,6 +49,18 @@ class System
         # @since 1.0.0
         def query(statement)
           [path, '-NoProfile', '-NonInteractive', '-Command', statement]
+        end
+
+        # Run one query in the interpreter and answer what it printed. Every Windows figure goes through here, so the
+        # deadline is decided in one place rather than taken from a default that suits a tool answering in
+        # milliseconds.
+        #
+        # @param [String] statement
+        # @return [String, nil]
+        # @raise [Helpers::Child::TimedOut] when the interpreter outlives {DEADLINE}.
+        # @since 1.0.0
+        def run(statement)
+          Helpers::Child.run(*query(statement), :deadline => DEADLINE)
         end
       end
     end

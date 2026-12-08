@@ -52,4 +52,58 @@ RSpec.describe System::Helpers::Powershell do
     expect(described_class.query('Get-Date')).to eq([described_class.path, '-NoProfile', '-NonInteractive',
                                                      '-Command', 'Get-Date'])
   end
+
+  # Starting this interpreter costs more than every other child the library runs, and it once passed the default
+  # deadline on a loaded runner, which killed two right answers in a single cell of the matrix. So the deadline is
+  # decided here and every source takes it: drop the keyword from one source and its example below fails rather than a
+  # runner killing an answer the platform gave.
+  describe 'the deadline every query is given' do
+    # The deadline a child was given, recorded as the sources ask for it.
+    def deadlines_from(stub_answer)
+      deadlines = []
+
+      allow(System::Helpers::Child).to receive(:run) do |*_command, **options|
+        deadlines << options[:deadline]
+        stub_answer
+      end
+
+      deadlines
+    end
+
+    it 'gives the interpreter the deadline this module decides, not the default' do
+      deadlines = deadlines_from("C|53687091200\r\n")
+
+      described_class.run('Get-Volume')
+
+      expect(deadlines).to eq([described_class::DEADLINE])
+    end
+
+    it 'decides a deadline the interpreter can start inside, which the default is not' do
+      expect(described_class::DEADLINE).to be > System::Helpers::Child::DEADLINE
+    end
+
+    it 'gives the boot-time query that deadline' do
+      deadlines = deadlines_from('133000000000000000')
+
+      System::Uptime::Adapter.new.windows_boot_time
+
+      expect(deadlines).to eq([described_class::DEADLINE])
+    end
+
+    it 'gives the memory query that deadline' do
+      deadlines = deadlines_from("16777216 8388608\r\n")
+
+      System::Memory::Adapter.new.windows_memory
+
+      expect(deadlines).to eq([described_class::DEADLINE])
+    end
+
+    it 'gives the volume query that deadline' do
+      deadlines = deadlines_from("C|53687091200\r\n")
+
+      System::Filesystem::Adapter.new.volumes
+
+      expect(deadlines).to eq([described_class::DEADLINE])
+    end
+  end
 end

@@ -198,7 +198,7 @@ class System
         query = '$os = Get-CimInstance Win32_OperatingSystem; ' \
                 '"$($os.TotalVisibleMemorySize) $($os.FreePhysicalMemory)"'
 
-        Helpers::Child.run(*Helpers::Powershell.query(query))
+        Helpers::Powershell.run(query)
       end
 
       # The contents of `/proc/meminfo`, on a host that has one.

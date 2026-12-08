@@ -125,13 +125,6 @@ class System
     #
     # @since 1.0.0
     class Adapter
-      # How long the Windows volume query is given, in seconds. It starts a shell interpreter and asks the volume
-      # manager and the drive list for their tables, which is the heaviest cost any source here pays and the one that
-      # runs on a host already under load, so it gets more room than the default before it is killed.
-      #
-      # @since 1.0.0
-      VOLUME_DEADLINE = 30
-
       # The POSIX output `df` prints with `-P`: one filesystem on each line, its size in 1024-byte blocks.
       #
       # @return [String, nil]
@@ -157,7 +150,7 @@ class System
           }
         POWERSHELL
 
-        Helpers::Child.run(*Helpers::Powershell.query(query), :deadline => VOLUME_DEADLINE)
+        Helpers::Powershell.run(query)
       end
 
       # Whether this host has `df`, which Windows does not.
