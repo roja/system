@@ -43,6 +43,11 @@ jobs:
       - name: Install the built gem and run the README against it
         run: ruby script/packaging_check.rb
 
+      # The size the README states is the size of the gem this job builds, so a README describing a tree that is not
+      # this one fails here rather than in a reader's comparison.
+      - name: Check the size the README states against the built gem
+        run: ruby script/size_check.rb
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

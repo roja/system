@@ -1,0 +1,123 @@
+# frozen_string_literal: true
+
+# Checks the two figures the README states about the size of this gem against the gem this tree builds: the bytes it
+# takes unpacked, and the bytes of the file RubyGems serves. Every other claim the README makes about itself is read
+# off something the tree holds, and these two were read by hand until they were wrong twice, so they are read here.
+#
+#   ruby script/size_check.rb             # this tree
+#   ruby script/size_check.rb --root DIR  # the tree in DIR, which is how an example hands this check a fault
+#
+# A README that states no figure is refused rather than passed: a check that read nothing has verified nothing.
+
+require 'fileutils'
+require 'open3'
+require 'optparse'
+require 'pathname'
+require 'rbconfig'
+require 'rubygems/package'
+require 'tmpdir'
+
+# The size the README states, against the size of the gem this tree builds.
+class SizeCheck
+  # The two places the README states what the gem takes installed, and the one place it states what the file it is
+  # served as costs. The installed figure is stated twice, in the prose and in the rendered claims block, and a check
+  # that read only one of them would pass while the other told a reader something else.
+  INSTALLED = [/unpacks to ([\d,]+) KiB/, /([\d,]+) KiB installed/].freeze
+  ARTEFACT = [/`\.gem` is ([\d,]+) KiB/].freeze
+
+  # The tree to read, which is this script's own unless a caller names another.
+  def initialize(root:)
+    @root = Pathname.new(root).expand_path
+    @refusals = 0
+  end
+
+  # Every check, each printed as it is made, and the number that refused.
+  def run
+    @readme = @root.join('README.md').read(:encoding => Encoding::UTF_8)
+    measured
+    compare
+    @refusals
+  rescue SystemCallError, RuntimeError => e
+    refuse(e.message)
+    @refusals
+  end
+
+  private
+
+  # The two figures: the bytes the gem takes unpacked, and the bytes of the file it is served as.
+  def measured
+    Dir.mktmpdir('system-size') do |temporary|
+      temporary = Pathname.new(temporary)
+      artefact = build(temporary)
+      @unpacked = unpacked(artefact, temporary.join('unpacked'))
+      @artefact = artefact.size
+    end
+  end
+
+  # The gem this tree's gemspec builds, written outside it so no artefact lands in the tree. The command is RubyGems'
+  # own runner rather than the `gem` a PATH holds, because on Windows that is a batch file a JRuby child cannot start.
+  def build(temporary)
+    gemspec = @root.glob('*.gemspec')
+    raise "#{@root} holds #{gemspec.length} gemspecs, so the tree to build cannot be named" unless gemspec.length == 1
+
+    artefact = temporary.join('system-check.gem')
+    output, status = Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)',
+                                     '--', 'build', gemspec.first.basename.to_s, '--output', artefact.to_s,
+                                     :chdir => @root.to_s)
+    raise "the gem did not build in #{@root}:\n#{output}" unless status.success?
+
+    artefact
+  end
+
+  # The bytes the gem takes installed: every file it unpacks, which is what a caller's gem directory holds.
+  def unpacked(artefact, into)
+    FileUtils.mkdir_p(into)
+    Gem::Package.new(artefact.to_s).extract_files(into.to_s)
+    into.glob('**/*').select(&:file?).sum(&:size)
+  end
+
+  # Each figure the README states, against the bytes that decide it, in whole KiB as a reader counts them.
+  def compare
+    stated = statements
+    return refuse('the README states no size, so this check has nothing to verify') if stated.empty?
+
+    stated.each do |name, numbers, phrase, bytes|
+      figure = kib(bytes)
+      wrong = numbers.reject { |number| number == figure }
+      next puts("ok: #{phrase} #{figure} KiB, which is the figure the README states") if wrong.empty?
+
+      refuse("#{name}: the README states #{wrong.uniq.join(', ')} KiB and #{phrase} #{figure} KiB")
+    end
+  end
+
+  # The figures the README states, as the name a refusal carries, the numbers it states, the words it states them in,
+  # and the bytes that decide them. A figure the README does not state is left out rather than passed.
+  def statements
+    [['the installed size', INSTALLED, 'it unpacks to', @unpacked],
+     ['the .gem size', ARTEFACT, 'its .gem is', @artefact]].filter_map do |name, patterns, phrase, bytes|
+      numbers = patterns.flat_map { |pattern| @readme.scan(pattern).flatten }.map { |number| number.delete(',').to_i }
+      [name, numbers, phrase, bytes] unless numbers.empty?
+    end
+  end
+
+  # The whole KiB a reader counts: the bytes over 1024, rounded to the nearest, which is the reading a card and a
+  # measurement entry of the same 87,666 bytes disagreed on.
+  def kib(bytes)
+    (bytes / 1024.0).round
+  end
+
+  def refuse(problem)
+    @refusals += 1
+    warn "refused: #{problem}"
+  end
+end
+
+options = { :root => Pathname.new(__dir__).join('..') }
+OptionParser.new do |parser|
+  parser.banner = 'usage: ruby script/size_check.rb [--root DIR]'
+  parser.on('--root DIR', 'the tree to build and read, which defaults to the one this script is in') do |directory|
+    options[:root] = Pathname.new(directory)
+  end
+end.parse!
+
+exit SizeCheck.new(**options).run.zero? ? 0 : 1
