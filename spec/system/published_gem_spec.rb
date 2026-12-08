@@ -1,0 +1,150 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'digest'
+require 'fileutils'
+require 'open3'
+require 'tmpdir'
+
+# The promise a release makes is that one number describes one tree, and a caller meets that promise for the first time
+# at RubyGems: the bytes served there, not the bytes this checkout has. The check below is what a release runs after
+# publishing, so these examples feed it the faults it exists to catch rather than trusting it because it passes: a file
+# whose digest is not the stated one, one whose size is not, a file that installs and states another version, and one
+# that answers a figure the host does not.
+RSpec.describe 'the published gem check' do
+  # The tree under test, whose own copy of the check is the one every example runs.
+  def repository
+    Pathname.new(__dir__).join('..', '..').expand_path
+  end
+
+  # The check reads the file it is given, so an example can hand it a broken one without touching this checkout.
+  def check(*arguments)
+    Open3.capture2e(RbConfig.ruby, repository.join('script', 'published_gem.rb').to_s, *arguments)
+  end
+
+  def version
+    File.read(repository.join('lib', 'system', 'version.rb'))[/VERSION = '([^']+)'/, 1]
+  end
+
+  def digest_of(artefact)
+    Digest::SHA256.file(artefact).hexdigest
+  end
+
+  # The gem command, run inside this interpreter: on Windows `gem` is a batch file, which a child of a JRuby process
+  # cannot start, so RubyGems' own runner is asked the arguments instead of a command being looked up on the PATH.
+  def gem(*arguments, directory:)
+    Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', *arguments,
+                    :chdir => directory.to_s)
+  end
+
+  # A gem built from this tree, written outside it so no artefact lands in the checkout. That build is the file a
+  # release serves, which is why the passing example reads it rather than a fixture.
+  def build_tree(into)
+    output, status = gem('build', 'system.gemspec', '--output', into.join('system.gem').to_s, :directory => repository)
+    raise "gem build failed:\n#{output}" unless status.success?
+
+    into.join('system.gem')
+  end
+
+  # A gem whose name and version are the example's, built around the source it writes, so the check can be shown a file
+  # that installs cleanly and answers something other than what the release states.
+  def build_fixture(into, version:, source:)
+    FileUtils.mkdir_p(into.join('lib'))
+    into.join('lib', 'system.rb').write(source)
+    into.join('system.gemspec').write(<<~SPEC)
+      Gem::Specification.new do |s|
+        s.name = 'system'
+        s.version = '#{version}'
+        s.summary = 'a file for the published gem check to read'
+        s.authors = ['an example']
+        s.files = ['lib/system.rb']
+        s.license = 'MIT'
+      end
+    SPEC
+
+    output, status = gem('build', 'system.gemspec', :directory => into)
+    raise "gem build failed:\n#{output}" unless status.success?
+
+    into.join("system-#{version}.gem")
+  end
+
+  # A library that states the version its file carries and answers a count no host reports.
+  def another_count(stated)
+    <<~SOURCE
+      module System
+        VERSION = '#{stated}'
+        module CPU
+          def self.count
+            0
+          end
+        end
+        module OS
+          def self.name
+            :nowhere
+          end
+        end
+      end
+    SOURCE
+  end
+
+  it 'accepts the gem this tree builds, and says the version it publishes' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_tree(Pathname.new(temporary))
+      output, status = check('--version', version, '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
+
+      expect(status).to be_success, output
+      expect(output).to include('ok: it installs outside a checkout, stating the version it publishes')
+      expect(output).to include('ok: it answers the CPU count the host reports')
+      expect(output).to include('ok: it answers the system the host reports')
+      expect(output).to include("published: system #{version}")
+    end
+  end
+
+  it 'refuses a file whose digest is not the one the release states' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_fixture(Pathname.new(temporary), :version => '1.0.0', :source => another_count('1.0.0'))
+      output, status = check('--version', '1.0.0', '--digest', '2' * 64,
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: the file is the digest the release states')
+      expect(output).to include(digest_of(artefact))
+    end
+  end
+
+  it 'refuses a file whose size is not the one the release states' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_fixture(Pathname.new(temporary), :version => '1.0.0', :source => another_count('1.0.0'))
+      output, status = check('--version', '1.0.0', '--digest', digest_of(artefact),
+                             '--bytes', (artefact.size + 512).to_s, '--gem-file', artefact.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: the file is the size the release states')
+      expect(output).to include("#{artefact.size} bytes")
+    end
+  end
+
+  it 'refuses a file served under one version that states another' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_fixture(Pathname.new(temporary), :version => '9.9.9', :source => another_count('9.9.9'))
+      output, status = check('--version', '1.0.0', '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: it installs outside a checkout, stating the version it publishes')
+      expect(output).to include("it states \"9.9.9\", not #{version}")
+    end
+  end
+
+  it 'refuses a file that installs and answers a count the host does not' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_fixture(Pathname.new(temporary), :version => version, :source => another_count(version))
+      output, status = check('--version', version, '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: it answers the CPU count the host reports')
+    end
+  end
+end
