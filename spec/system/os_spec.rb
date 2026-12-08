@@ -16,6 +16,21 @@ RSpec.describe System::OS do
     it 'names it with one of the 0.1.3 symbols' do
       expect(names + [:unknown]).to include(described_class.name)
     end
+
+    # The platform a process runs on cannot change under it, so what every call after the first costs is a lookup
+    # rather than the two build-configuration reads and the regex chain `.detect` walks. `CPU.count` keeps its answer
+    # the same way, and it is proved the same way: the source is made to fail and the answer still comes back. `.detect`
+    # stays pure, which is what lets a platform string be asserted on any runner.
+    it 'answers from memory after the first call, so the platform is not read again' do
+      first = described_class.current
+
+      expect(described_class.detect(:platform => 'x86_64-linux', :host_os => 'linux-gnu'))
+        .to eq(System::OS::Types::Linux)
+
+      allow(described_class).to receive(:detect).and_raise('the platform was read a second time')
+
+      expect(described_class.current).to be(first)
+    end
   end
 
   describe '.unix?' do

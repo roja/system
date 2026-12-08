@@ -42,7 +42,9 @@ Each row is one `require` and the first answer, then what each answer after that
 
 Medians of several runs on one shared host: read them as magnitudes.
 `System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
-standard library again; `System::OS.name` costs 26 ms to require and 5.3 us a call, and reads the platform every time.
+standard library again; `System::OS.name` costs 26 ms to require and then answers from memory the same way, since the
+platform a host runs cannot change under the process, and `System::CPU.usable` beside it reads afresh because a running
+process can be moved between CPUs.
 The gem unpacks to 82 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
 is measured in [docs/evidence.md](docs/evidence.md).
 

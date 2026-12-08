@@ -206,12 +206,17 @@ class System
 
       # The type of the operating system running on this host.
       #
+      # The operating system a running process runs on cannot change, so the first answer is kept for the life of the
+      # process, as {CPU.count}'s is: every call after it is a lookup rather than the two build-configuration reads and
+      # the regex chain {detect} walks. {detect} itself reads nothing of its own, so a caller holding a platform string
+      # still asks it directly.
+      #
       # @return [Class] a subclass of {Types}
       # @example
       #   System::OS.current == System::OS::OSX # => true on a Mac
       # @since 1.0.0
       def current
-        detect
+        @current ||= detect
       end
 
       # The type a platform string describes. {current} reads this host's own strings and passes them here, so every
