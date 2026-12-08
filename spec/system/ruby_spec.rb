@@ -38,7 +38,6 @@ RSpec.shared_examples 'a System::Ruby class method' do |method_name|
   end
 end
 
-# TODO: platform and interpreter specific tests
 RSpec.describe System::Ruby do
   it_behaves_like 'a System::Ruby class method', 'copyright'
   it_behaves_like 'a System::Ruby class method', 'description'
