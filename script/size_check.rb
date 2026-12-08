@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
-# Checks the two figures the README states about the size of this gem against the gem this tree builds: the bytes it
-# takes unpacked, and the bytes of the file RubyGems serves. Every other claim the README makes about itself is read
-# off something the tree holds, and these two were read by hand until they were wrong twice, so they are read here.
+# Checks the two figures the README states about the size of this gem against the gem a release builds: the bytes it
+# takes unpacked, and the bytes of the file RubyGems serves. Every other claim the README makes about itself is read off
+# something the tree holds, and these two were read by hand until they were wrong twice, so they are read here.
+#
+# The tree is the committed one, not the checkout, because the file RubyGems serves is built from the repository: a
+# working copy on a platform that rewrites line endings holds other bytes, and this gem's whole size is those bytes. A
+# root that is not a repository is read as it stands, which is how an example hands this check a fault.
 #
 #   ruby script/size_check.rb             # this tree
-#   ruby script/size_check.rb --root DIR  # the tree in DIR, which is how an example hands this check a fault
+#   ruby script/size_check.rb --root DIR  # the tree in DIR
 #
 # A README that states no figure is refused rather than passed: a check that read nothing has verified nothing.
 
@@ -33,7 +37,6 @@ class SizeCheck
 
   # Every check, each printed as it is made, and the number that refused.
   def run
-    @readme = @root.join('README.md').read(:encoding => Encoding::UTF_8)
     measured
     compare
     @refusals
@@ -44,11 +47,49 @@ class SizeCheck
 
   private
 
+  # The tree a release builds: the committed files, or the tree as it stands where there is no repository to ask.
+  def release_tree(into)
+    return @root unless repository?
+
+    FileUtils.mkdir_p(into)
+    archive = into.dirname.join('tree.tar')
+    output, status = Open3.capture2e('git', 'archive', '--format=tar', "--output=#{archive}", 'HEAD',
+                                     :chdir => @root.to_s)
+    raise "the committed tree could not be read in #{@root}:\n#{output}" unless status.success?
+
+    unpack(archive, into)
+    into
+  end
+
+  # Whether this root is inside a repository, whose committed files are the ones a release carries.
+  def repository?
+    _output, status = Open3.capture2e('git', 'rev-parse', '--git-dir', :chdir => @root.to_s)
+
+    status.success?
+  rescue SystemCallError
+    false
+  end
+
+  # A tar of the committed files, written out entry by entry so that no tool has to be on the host.
+  def unpack(archive, into)
+    Gem::Package::TarReader.new(File.open(archive, 'rb')) do |tar|
+      tar.each do |entry|
+        next unless entry.file?
+
+        path = into.join(*entry.full_name.split('/'))
+        FileUtils.mkdir_p(path.dirname)
+        path.binwrite(entry.read)
+      end
+    end
+  end
+
   # The two figures: the bytes the gem takes unpacked, and the bytes of the file it is served as.
   def measured
     Dir.mktmpdir('system-size') do |temporary|
       temporary = Pathname.new(temporary)
-      artefact = build(temporary)
+      tree = release_tree(temporary.join('tree'))
+      @readme = tree.join('README.md').read(:encoding => Encoding::UTF_8)
+      artefact = build(tree, temporary.join('build'))
       @unpacked = unpacked(artefact, temporary.join('unpacked'))
       @artefact = artefact.size
     end
@@ -56,15 +97,16 @@ class SizeCheck
 
   # The gem this tree's gemspec builds, written outside it so no artefact lands in the tree. The command is RubyGems'
   # own runner rather than the `gem` a PATH holds, because on Windows that is a batch file a JRuby child cannot start.
-  def build(temporary)
-    gemspec = @root.glob('*.gemspec')
-    raise "#{@root} holds #{gemspec.length} gemspecs, so the tree to build cannot be named" unless gemspec.length == 1
+  def build(tree, into)
+    gemspec = tree.glob('*.gemspec')
+    raise "#{tree} holds #{gemspec.length} gemspecs, so the tree to build cannot be named" unless gemspec.length == 1
 
-    artefact = temporary.join('system-check.gem')
+    FileUtils.mkdir_p(into)
+    artefact = into.join('system-check.gem')
     output, status = Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)',
                                      '--', 'build', gemspec.first.basename.to_s, '--output', artefact.to_s,
-                                     :chdir => @root.to_s)
-    raise "the gem did not build in #{@root}:\n#{output}" unless status.success?
+                                     :chdir => tree.to_s)
+    raise "the gem did not build in #{tree}:\n#{output}" unless status.success?
 
     artefact
   end
