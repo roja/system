@@ -26,6 +26,8 @@ lists every change a 0.1.3 caller has to make.
 The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
 the questions this library answers, so a parser that drifts from its platform fails there.
 Beside it: FreeBSD, Ruby head, two locale runs, Alpine, and a container capped at 256 MiB.
+The whole matrix runs weekly as well as on every push, so a green badge says when the matrix was last asked rather than
+only that some commit passed.
 
 How fast it is, on one 48-core Linux host and Ruby 3.4.13, against the four things you would otherwise ask.
 Each row is one `require` and the first answer, then what each answer after that costs:
