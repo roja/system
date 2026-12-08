@@ -182,6 +182,7 @@ jobs:
     name: JRuby on Windows
     runs-on: windows-latest
     continue-on-error: true
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -193,6 +194,13 @@ jobs:
 
       - name: Install the one gem the suite needs
         run: gem install rspec --no-document
+
+      # Temporary: which call on this host blocks, and which example, both bounded. Removed before anything lands.
+      - name: Probe the child start
+        run: ruby -Ilib script/child_probe.rb
+
+      - name: The child examples, one by one
+        run: rspec spec/system/child_spec.rb --format documentation
 
       # A JVM on Windows does not pass the suite: it is a gap this job states rather than one the support line hides,
       # and it is allowed to fail until the gaps it prints are closed.
