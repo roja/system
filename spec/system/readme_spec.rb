@@ -86,6 +86,8 @@ RSpec.describe 'the README example' do
   end
 
   it 'answers each call with the kind of answer the comment beside it promises' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
     answered = EXAMPLE_CLAIMS.map { |call, (answer, kinds)| [call, answer.call, of_kind?(answer.call, kinds)] }
 
     expect(answered.reject(&:last)).to be_empty

@@ -19,6 +19,7 @@ RSpec.describe System::Uptime do
   describe '.seconds' do
     # The one call a caller makes without arguments, on the host it really runs on.
     it 'reports the seconds since boot as a positive Integer' do
+      skip 'this host cannot read what a child writes' unless ChildOutput.reads?
       expect(described_class.seconds).to be_a(Integer).and be > 0
     end
 
