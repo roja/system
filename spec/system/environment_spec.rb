@@ -71,6 +71,18 @@ RSpec.describe System::Environment do
       expect(described_class.path?).to be(true)
     end
 
+    # Windows holds a variable's name in either case, and it sets the search path as `Path`. An interpreter that does
+    # not normalise the names answers nothing for `PATH`, which is what a JVM on Windows did: no search path, so no
+    # executable on it. The host is presented as Windows, so the branch that reads the name runs on every runner.
+    it 'answers the search path where a Windows host names it Path' do
+      allow(System::OS).to receive(:windows?).and_return(true)
+      ENV.delete('PATH')
+      ENV['Path'] = '/one:/two'
+
+      expect(described_class.path).to eq('/one:/two')
+      expect(described_class.path?).to be(true)
+    end
+
     it 'answers nil and false on a host with no search path' do
       ENV.delete('PATH')
 
