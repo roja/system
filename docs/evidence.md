@@ -20,15 +20,15 @@ Measure: microseconds a `System::CPU.count` call costs once the process has aske
 
 ### microseconds a call, once required
 
-Typical 0.094, interval 0.077 to 0.138, measure error 0.044, worst case 0.138 (revision 94ece03f5b3e380733c151b61cb87c064506b2fb, 2026-12-08).
+Typical 0.122, interval 0.079 to 0.18, measure error 0.058, worst case 0.18 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
 
 ### milliseconds to require
 
-Typical 24.51, interval 15.76 to 50.74, measure error 26.23, worst case 50.74 (revision 94ece03f5b3e380733c151b61cb87c064506b2fb, 2026-12-08).
+Typical 18.82, interval 15.4 to 66.64, measure error 47.82, worst case 66.64 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
 
 ### milliseconds to the first answer
 
-Typical 31.79, interval 22.32 to 58.87, measure error 27.08, worst case 58.87 (revision 94ece03f5b3e380733c151b61cb87c064506b2fb, 2026-12-08).
+Typical 25.18, interval 21.76 to 73.28, measure error 48.1, worst case 73.28 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
 
 ## light
 
@@ -38,4 +38,4 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 86, interval 86 to 86, measure error 0, worst case 86 (revision d96b8a3a4ed9e1298b03307965a68465ece0de5e, 2026-12-08).
+Typical 87, interval 87 to 87, measure error 0, worst case 87 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
