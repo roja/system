@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'open3'
 
 # Requiring the library used to add its own directory to the front of `$LOAD_PATH`, which RubyGems has already done by
 # the time an application requires the gem, and which puts this library's directory ahead of whatever the application
@@ -24,7 +23,7 @@ RSpec.describe 'requiring the library' do
   it 'loads by name from a directory given to the interpreter, without adding one of its own' do
     script = 'before = $LOAD_PATH.dup; require "system"; ' \
              'print [defined?(System::VERSION), $LOAD_PATH == before].inspect'
-    output, status = Open3.capture2e(RbConfig.ruby, '-I', lib.to_s, '-e', script)
+    output, status = InlineScript.run(script, '-I', lib.to_s)
 
     expect(status).to be_success, output
     expect(output).to eq('["constant", true]')

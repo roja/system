@@ -2,7 +2,6 @@
 
 require 'spec_helper'
 require 'json'
-require 'open3'
 require 'tmpdir'
 require 'fileutils'
 
@@ -57,7 +56,7 @@ RSpec.describe 'the entry point on a Java interpreter' do
   end
 
   it 'answers the host it is actually running on, and imports nothing' do
-    output, status = Open3.capture2e(RbConfig.ruby, *load_path.flat_map { |path| ['-I', path] }, '-e', program)
+    output, status = InlineScript.run(program, *load_path.flat_map { |path| ['-I', path] })
 
     expect(status).to be_success, output
     expect(JSON.parse(output)).to eq([System::OS.name.to_s, System::OS.unix?])
