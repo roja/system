@@ -12,6 +12,11 @@ RSpec.describe System::Helpers::Child do
     [RbConfig.ruby, '-e', 'Kernel.loop { Kernel.sleep 1 }']
   end
 
+  # Every example here states a read of what a child wrote, and JRuby on Windows cannot read one: it starts the child
+  # and the pipe stays empty, whatever start it is given. The library refuses there and answers nil, so these state
+  # the gap rather than asserting a read that cannot happen.
+  before { skip 'this host cannot read what a child writes' unless ChildOutput.reads? }
+
   describe '.run' do
     it 'runs the child under LC_ALL=C, whatever locale the caller has' do
       output = described_class.run(RbConfig.ruby, '-e', 'print ENV.fetch("LC_ALL", "unset")')

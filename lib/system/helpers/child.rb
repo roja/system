@@ -21,6 +21,11 @@ class System
     # child is given a deadline, killed when it overruns and refused with a {TimedOut} that names it. Answering nil
     # there would say the host has no mounts, which is a different and wrong answer.
     #
+    # A host whose child output cannot be read states nothing through a tool, and this module refuses rather than
+    # answering an empty string that a parser would read as a tool that printed nothing. JRuby on Windows is that
+    # host: its start of a child keeps no redirect option, and the pipe of the child's own that does hold the answer
+    # never reports a byte of it. Every call there answers nil, the same answer a host that states nothing gives.
+    #
     # @since 1.0.0
     module Child
       # The environment a child runs with, so every tool prints the numbers a parser expects.
@@ -55,7 +60,8 @@ class System
         #
         # @param command [Array<String>] The program and its arguments, run without a shell.
         # @param deadline [Numeric] Seconds to wait before killing it.
-        # @return [String, nil] nil when the program cannot be started.
+        # @return [String, nil] nil when the program cannot be started, or when this host cannot read what a child
+        #   writes.
         # @raise [TimedOut] when the program outlives its deadline.
         # @since 1.0.0
         def run(*command, deadline: DEADLINE)
@@ -71,7 +77,8 @@ class System
         #
         # @param command [Array<String>] The program and its arguments, run without a shell.
         # @param deadline [Numeric] Seconds to wait before killing it.
-        # @return [String, nil] nil when the program cannot be started.
+        # @return [String, nil] nil when the program cannot be started, or when this host cannot read what a child
+        #   writes.
         # @raise [TimedOut] when the program outlives its deadline.
         # @since 1.0.0
         def run_bytes(*command, deadline: DEADLINE)
@@ -82,6 +89,8 @@ class System
 
         # Start the child with its output on a pipe of our own, so the wait for it can end.
         def capture(environment, command, deadline)
+          return nil unless reads_output?
+
           reader, writer = IO.pipe
 
           begin
@@ -95,6 +104,18 @@ class System
           reader&.close unless reader.nil? || reader.closed?
 
           nil
+        end
+
+        # Whether a child's output can be read on this host at all.
+        #
+        # On JRuby on Windows it cannot be. That interpreter's start of a child keeps none of the redirects it is
+        # given, so the pipe this module reads stays empty: a tool that answered is read as a tool that printed
+        # nothing. A pipe of the child's own does hold the answer, but the wait on it never reports the bytes there,
+        # so that start blocks instead of answering. There is no start on that host this module can read, so it
+        # refuses rather than guessing, and every caller answers nil, which is what it answers for a host that states
+        # nothing.
+        def reads_output?
+          !(defined?(JRUBY_VERSION) && System::OS.windows?)
         end
 
         # Read until the child closes its output or overruns, then reap it.
