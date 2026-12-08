@@ -4,9 +4,11 @@
     <img src="docs/assets/logo.svg" alt="system" width="360">
   </picture>
 </p>
-
-[![CI](https://img.shields.io/github/actions/workflow/status/roja/system/ci.yml?branch=master&style=flat&label=CI)](https://github.com/roja/system/actions/workflows/ci.yml)
-[![Gem](https://img.shields.io/gem/v/system?style=flat&label=gem)](https://rubygems.org/gems/system)
+<p align="center">
+  <a href="https://github.com/roja/system/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/roja/system/ci.yml?branch=master&style=flat&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue?style=flat" alt="Licence: MIT"></a>
+  <a href="https://rubygems.org/gems/system"><img src="https://img.shields.io/gem/v/system?style=flat&label=gem" alt="Gem version"></a>
+</p>
 
 System answers what the host is: its operating system, CPU count, memory, the machines it can run on, how long
 it has been up, how loaded it is, what is mounted and what is in the environment. Every answer comes from the source the
