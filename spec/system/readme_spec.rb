@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'English'
 require 'spec_helper'
 
 # The README's example is the only documentation most callers read, so a call it makes has to keep working and has to
@@ -76,9 +75,9 @@ RSpec.describe 'the README example' do
   it 'runs against this library, in a fresh interpreter' do
     lib = Pathname.new(__dir__).join('..', '..', 'lib').expand_path
 
-    output = IO.popen([RbConfig.ruby, '-I', lib.to_s, '-e', example], :err => %i[child out], &:read)
+    output, status = InlineScript.run(example, '-I', lib.to_s)
 
-    expect($CHILD_STATUS).to be_success, "the README example failed:\n#{output}"
+    expect(status).to be_success, "the README example failed:\n#{output}"
   end
 
   it 'shows no call whose answer no example here states the kind of' do

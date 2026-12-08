@@ -112,8 +112,8 @@ RSpec.describe 'the CHANGELOG' do
   it 'warns for the 0.1.0 calls where the published gem was silent' do
     expect(published.fetch('warnings')).to be_empty
 
-    output = IO.popen([RbConfig.ruby, '-W:deprecated', '-I', root.join('lib').to_s, '-e',
-                       'require "system"; System.os; System.java?; System.jruby?'], :err => %i[child out], &:read)
+    output, = InlineScript.run('require "system"; System.os; System.java?; System.jruby?',
+                               '-W:deprecated', '-I', root.join('lib').to_s)
 
     expect(output.scan('is deprecated and will be removed in 2.0').size).to eq(3)
   end
