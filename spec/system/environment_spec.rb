@@ -19,6 +19,12 @@ RSpec.describe System::Environment do
     'SYSTEM_SPEC_ABSENT_VARIABLE'
   end
 
+  # Removing a variable from a host that names its variables in either case is removing every name it could be held
+  # under: Windows keeps the search path as `Path`, and deleting `PATH` alone leaves it there.
+  def forget(name)
+    ENV.keys.select { |key| key.casecmp?(name) }.each { |key| ENV.delete(key) }
+  end
+
   def tool(*command)
     IO.popen(command, :err => File::NULL, &:read).to_s
   rescue SystemCallError
@@ -84,7 +90,7 @@ RSpec.describe System::Environment do
     end
 
     it 'answers nil and false on a host with no search path' do
-      ENV.delete('PATH')
+      forget('PATH')
 
       expect(described_class.path).to be_nil
       expect(described_class.path?).to be(false)
@@ -134,6 +140,10 @@ RSpec.describe System::Environment do
     end
 
     it 'does not find a file on the search path that is not executable' do
+      # Windows has no execute bit, and decides by the name's extension instead, which the extension example above
+      # covers: a file there is executable whatever its mode says.
+      skip 'Windows marks a file executable by its extension, not by its mode' if System::OS.windows?
+
       name = 'not-executable-probe'
       path = File.join(@directory, name)
       File.write(path, '')
@@ -190,7 +200,7 @@ RSpec.describe System::Environment do
     end
 
     it 'answers false on a host with no search path' do
-      ENV.delete('PATH')
+      forget('PATH')
 
       expect(described_class.executable_exists?('ruby')).to be(false)
     end
