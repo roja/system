@@ -2,7 +2,6 @@
 
 require 'spec_helper'
 require 'json'
-require 'open3'
 require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
@@ -201,7 +200,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
       globbed = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) }
       print JSON.generate([spec.version.to_s, spec.files.size, globbed.size])
     RUBY
-    output, status = Open3.capture2e({ 'PATH' => '' }, RbConfig.ruby, '-e', script, :chdir => root.to_s)
+    output, status = InlineScript.run(script, :environment => { 'PATH' => '' }, :chdir => root.to_s)
 
     expect(status).to be_success, output
 

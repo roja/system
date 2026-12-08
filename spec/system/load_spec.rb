@@ -2,7 +2,6 @@
 
 require 'spec_helper'
 require 'bundler'
-require 'open3'
 require 'tmpdir'
 
 # Requiring the library must not boot Bundler: it used to, which made `require 'system'` raise
@@ -15,10 +14,10 @@ RSpec.describe 'Requiring the library' do
       gemfile = Pathname.new(dir).join('Gemfile')
       gemfile.write("source 'https://rubygems.org'\n\ngem 'a-gem-that-is-not-installed'\n")
 
+      script = 'require "system"; print System::VERSION'
+
       output, status = Bundler.with_unbundled_env do
-        Open3.capture2e({ 'BUNDLE_GEMFILE' => gemfile.to_s },
-                        RbConfig.ruby, '-I', lib.to_s,
-                        '-e', 'require "system"; print System::VERSION')
+        InlineScript.run(script, '-I', lib.to_s, :environment => { 'BUNDLE_GEMFILE' => gemfile.to_s })
       end
 
       expect(status).to be_success, "require 'system' failed inside a Bundler application:\n#{output}"

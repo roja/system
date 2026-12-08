@@ -182,6 +182,10 @@ jobs:
     name: JRuby on Windows
     runs-on: windows-latest
     continue-on-error: true
+    # This job once ran for 99 minutes without finishing: a start of a child there can block with no deadline, and the
+    # example waiting on it waited with it. Every other job here finishes inside ten minutes, so this bound kills a
+    # wedged run rather than a slow one.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 

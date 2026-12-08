@@ -47,10 +47,12 @@ module Surface
     private
 
     # A row's answers are a pure function of the row and the library that reads it, so each is read in one child and
-    # kept: a suite that asks about eleven hosts does not start eleven interpreters per example.
+    # kept: a suite that asks about eleven hosts does not start eleven interpreters per example. The row travels on the
+    # child's standard input, since the double quotes JSON writes it with are what a command line can lose on the way to
+    # an interpreter.
     def ask(name, load_path, environment)
       output, status = Open3.capture2e(clean(environment), RbConfig.ruby, '-I', load_path.to_s, CHILD.to_s,
-                                       JSON.generate(ROWS.fetch(name).transform_keys(&:to_s)))
+                                       :stdin_data => JSON.generate(ROWS.fetch(name).transform_keys(&:to_s)))
 
       raise "surface_child could not answer #{name}: #{output}" unless status.success?
 

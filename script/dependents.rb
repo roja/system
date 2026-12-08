@@ -152,6 +152,10 @@ end
 
 # The child that loads this library, whatever the entry needs beside it, and the call itself. A run against a built gem
 # says which version it must see, so a child that quietly loaded another copy fails rather than passes.
+#
+# The script travels on the child's standard input rather than in `-e`: Windows serves an interpreter through a batch
+# file, whose shell drops the double quotes a command-line argument holds, so a program sent that way runs as something
+# else and this check would report a dependent as broken for a reason that is not the dependent's.
 def run(entry, lib, stubs, version)
   preamble = entry.fetch(:requires, []).map { |file| "require #{file.inspect}" }
   if version
@@ -167,7 +171,7 @@ def run(entry, lib, stubs, version)
 
   load_path = [lib, *entry.fetch(:paths, []), stubs].flat_map { |path| ['-I', path.to_s] }
 
-  Open3.capture2e(RbConfig.ruby, '-W0', *load_path, '-e', source)
+  Open3.capture2e(RbConfig.ruby, '-W0', *load_path, '-', :stdin_data => source)
 end
 
 arguments = ARGV.dup

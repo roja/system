@@ -7,7 +7,10 @@ require 'json'
 # It runs as a child rather than inside the suite because an interpreter's platform and engine are constants the
 # library reads when it is asked: presenting another host means replacing them, and only a fresh process can do that
 # without changing what every other example sees.
-row = JSON.parse(ARGV.fetch(0))
+#
+# The row arrives on standard input, because JSON carries the double quotes a command line can lose on the way to an
+# interpreter that Windows serves through a batch file.
+row = JSON.parse($stdin.read)
 
 Object.send(:remove_const, :RUBY_PLATFORM)
 Object.const_set(:RUBY_PLATFORM, row.fetch('platform'))
