@@ -15,6 +15,7 @@
 require 'fileutils'
 require 'open3'
 require 'pathname'
+require 'rubygems/package'
 require 'tmpdir'
 
 ROOT = Pathname.new(__dir__).join('..').expand_path
@@ -131,11 +132,21 @@ def unpack(artefact, into)
   library = Dir.glob(into.join('*', 'lib')).first
   raise "#{artefact} carries no lib directory" if library.nil?
 
-  library = Pathname.new(library)
-  version = library.join('system', 'version.rb').read(:encoding => Encoding::UTF_8)[/VERSION = '([^']+)'/, 1]
-  raise "#{artefact} states no version" if version.nil?
+  [Pathname.new(library), stated_version(artefact)]
+end
 
-  [library, version]
+# The version a gem states for itself, read from its own specification. Every gem states it there, and a gem built
+# before this library moved the constant into `lib/system/version.rb` states it nowhere else, so a reader that looks for
+# that file answers for this tree's gems alone and not for the served copy of a release.
+def stated_version(artefact)
+  version = begin
+    Gem::Package.new(artefact.to_s).spec.version
+  rescue StandardError => e
+    raise "#{artefact} states no version this check can read: #{e.message}"
+  end
+  raise "#{artefact} states no version" if version.to_s.empty?
+
+  version.to_s
 end
 
 # What a dependent declares about this library, so a reader sees the pin the call is running against.
