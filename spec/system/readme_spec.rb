@@ -52,6 +52,16 @@ RSpec.describe 'the README example' do
     kinds.any? { |kind| kind.is_a?(Module) ? answer.is_a?(kind) : answer == kind }
   end
 
+  # Whether this host states a total memory, which the example asks the library for. A host that states none is one the
+  # library refuses on, by raising {System::Memory::UnknownTotal} and naming everything it tried, and that refusal is
+  # an answer rather than a fault: the example states the gap there rather than reporting a README that does not run.
+  def states_total_memory?
+    System::Memory.total_bytes
+    true
+  rescue System::Memory::UnknownTotal
+    false
+  end
+
   # The Status section, which ships inside the gem and is read before anything else is installed.
   def status
     readme[/^## Status\n(.*?)(?=^## )/m, 1].to_s
@@ -73,6 +83,8 @@ RSpec.describe 'the README example' do
   end
 
   it 'runs against this library, in a fresh interpreter' do
+    skip 'this host states no total memory' unless states_total_memory?
+
     lib = Pathname.new(__dir__).join('..', '..', 'lib').expand_path
 
     output, status = InlineScript.run(example, '-I', lib.to_s)
