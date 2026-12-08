@@ -13,6 +13,7 @@
 # check finds out whether their calls still work, not whether RubyGems would resolve them.
 
 require 'fileutils'
+require 'optparse'
 require 'open3'
 require 'pathname'
 require 'rubygems/package'
@@ -180,23 +181,31 @@ def run(entry, lib, stubs, version)
   Open3.capture2e(RbConfig.ruby, '-W0', *load_path, '-', :stdin_data => source)
 end
 
-arguments = ARGV.dup
 lib = ROOT.join('lib')
 gems = nil
 artefact = nil
 
-until arguments.empty?
-  case (argument = arguments.shift)
-  when '--lib' then lib = Pathname.new(arguments.shift).expand_path
-  when '--gems' then gems = Pathname.new(arguments.shift).expand_path
-  when '--gem' then artefact = Pathname.new(arguments.shift).expand_path
-  when '--help', '-h'
-    puts 'usage: ruby script/dependents.rb [--gem PATH] [--lib DIR] [--gems DIR]'
-    exit 0
-  else
-    warn "dependents: #{argument} is not an option (--gem PATH, --lib DIR, --gems DIR)"
-    exit 2
-  end
+begin
+  OptionParser.new do |parser|
+    parser.banner = 'usage: ruby script/dependents.rb [--gem PATH] [--lib DIR] [--gems DIR]'
+    parser.on('--gem PATH', 'the artefact to publish, whose files the callers are run against') do |path|
+      artefact = Pathname.new(path).expand_path
+    end
+    parser.on('--lib DIR', 'this library, which defaults to the one beside this script') do |dir|
+      lib = Pathname.new(dir).expand_path
+    end
+    parser.on('--gems DIR', 'a directory holding the dependent gems already unpacked') do |dir|
+      gems = Pathname.new(dir).expand_path
+    end
+  end.parse!
+rescue OptionParser::ParseError => e
+  warn "dependents: #{e.message} (--gem PATH, --lib DIR, --gems DIR)"
+  exit 2
+end
+
+unless ARGV.empty?
+  warn "dependents: #{ARGV.first} is not an option (--gem PATH, --lib DIR, --gems DIR)"
+  exit 2
 end
 
 # One entry, run in a child and printed with what it declares, answering whether it was refused.

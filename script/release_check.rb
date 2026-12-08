@@ -12,6 +12,7 @@
 # the published ones is not one a caller can rely on. Pass `--offline` to say so deliberately.
 
 require 'json'
+require 'optparse'
 require 'open3'
 require 'pathname'
 
@@ -156,19 +157,23 @@ root = Pathname.new(__dir__).join('..')
 offline = false
 published = nil
 
-arguments = ARGV.dup
-until arguments.empty?
-  case (argument = arguments.shift)
-  when '--offline' then offline = true
-  when '--root' then root = Pathname.new(arguments.shift)
-  when '--published' then published = arguments.shift.split(/\s*,\s*/)
-  when '--help', '-h'
-    puts 'usage: ruby script/release_check.rb [--offline] [--published VERSIONS] [--root DIR]'
-    exit 0
-  else
-    warn "release_check: #{argument} is not an option (--offline, --published VERSIONS, --root DIR)"
-    exit 2
-  end
+begin
+  OptionParser.new do |parser|
+    parser.banner = 'usage: ruby script/release_check.rb [--offline] [--published VERSIONS] [--root DIR]'
+    parser.on('--offline', 'check this tree without asking RubyGems') { offline = true }
+    parser.on('--root DIR', 'the tree to check') { |dir| root = Pathname.new(dir) }
+    parser.on('--published VERSIONS', 'the versions RubyGems already carries, comma separated') do |list|
+      published = list.split(/\s*,\s*/)
+    end
+  end.parse!
+rescue OptionParser::ParseError => e
+  warn "release_check: #{e.message} (--offline, --published VERSIONS, --root DIR)"
+  exit 2
+end
+
+unless ARGV.empty?
+  warn "release_check: #{ARGV.first} is not an option (--offline, --published VERSIONS, --root DIR)"
+  exit 2
 end
 
 check = ReleaseCheck.new(:root => root, :offline => offline, :published => published)

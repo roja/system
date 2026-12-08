@@ -6,10 +6,14 @@
 #   ruby script/release_notes.rb --gem system-1.0.0.gem > notes.md       # the body to publish
 #   ruby script/release_notes.rb --gem system-1.0.0.gem --check notes.md # refuse a body the gem does not back
 #
+# `--check` takes the file it reads, and a `--check` with no file is refused rather than answered by writing the body:
+# a check that opened nothing must not be the thing that exits like a pass.
+#
 # The CHANGELOG is the only place the changes are written, so the body is read from its newest entry rather than
 # restated: a sentence corrected there cannot stay wrong here. The digest comes from the file, never from a report.
 
 require 'digest'
+require 'optparse'
 require 'pathname'
 
 # The body of one release, read from a CHANGELOG entry and the artefact beside it.
@@ -94,13 +98,21 @@ if $PROGRAM_NAME == __FILE__
   gem = nil
   check = nil
 
-  while (flag = ARGV.shift)
-    case flag
-    when '--gem' then gem = ARGV.shift
-    when '--check' then check = ARGV.shift
-    when '--root' then root = Pathname.new(ARGV.shift)
-    else abort("release_notes: unknown option #{flag}")
-    end
+  begin
+    OptionParser.new do |parser|
+      parser.banner = 'usage: ruby script/release_notes.rb --gem GEM [--check FILE] [--root DIR]'
+      parser.on('--gem GEM', 'the artefact the release carries') { |path| gem = path }
+      parser.on('--check FILE', 'refuse a body the gem does not back') { |path| check = path }
+      parser.on('--root DIR', 'the tree the CHANGELOG is read from') { |dir| root = Pathname.new(dir) }
+    end.parse!
+  rescue OptionParser::ParseError => e
+    warn "release_notes: #{e.message} (--gem GEM, --check FILE, --root DIR)"
+    exit 2
+  end
+
+  unless ARGV.empty?
+    warn "release_notes: #{ARGV.first} is not an option (--gem GEM, --check FILE, --root DIR)"
+    exit 2
   end
 
   abort('release_notes: --gem names the artefact the release carries') if gem.nil?

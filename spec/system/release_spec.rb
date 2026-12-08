@@ -88,4 +88,16 @@ RSpec.describe 'the release check' do
     expect(changelog).to exist
     expect(File.read(changelog, :encoding => Encoding::UTF_8)[/^## \[([^\]]+)\] - /, 1]).to eq(version)
   end
+
+  # `--published` takes a value, and an option given none used to reach the split as nil, so a reader got a backtrace
+  # where the contract is one line naming the option.
+  it 'refuses --published with no value, naming the option, rather than reading nil' do
+    tree(:version => '1.0.0', :changelog => "## [1.0.0] - 2026-12-06\n\n- something.\n") do |temporary|
+      output, status = check('--published', :root => temporary)
+
+      expect(status.exitstatus).to eq(2), output
+      expect(output).to include('--published')
+      expect(output).not_to include('NoMethodError')
+    end
+  end
 end

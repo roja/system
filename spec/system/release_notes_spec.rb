@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
+require 'rbconfig'
 require 'tmpdir'
 require_relative '../../script/release_notes'
 
@@ -76,6 +78,55 @@ RSpec.describe ReleaseNotes do
       notes = release(dir)
 
       expect(notes.faults("`system` 1.0.0 is out.\n").join).to include('states no digest')
+    end
+  end
+end
+
+# The command line is where this fault was met rather than argued: `--check` with the body file left off opened no file,
+# wrote one instead and exited 0, so a caller read a pass from a check that had checked nothing. These examples drive
+# that command line, the omission and the pass it must still give.
+RSpec.describe 'the release notes command' do
+  def script
+    Pathname.new(__dir__).join('..', '..', 'script', 'release_notes.rb').expand_path.to_s
+  end
+
+  def run(*arguments)
+    Open3.capture2e(RbConfig.ruby, script, *arguments)
+  end
+
+  # A tree with one CHANGELOG entry and the artefact beside it, and the arguments that name both.
+  def tree(dir)
+    File.write(File.join(dir, 'CHANGELOG.md'), <<~CHANGELOG)
+      # Changelog
+
+      ## [1.0.0] - 2026-12-07
+
+      The first supported release.
+    CHANGELOG
+    File.write(File.join(dir, 'system-1.0.0.gem'), 'a gem')
+    ['--root', dir, '--gem', File.join(dir, 'system-1.0.0.gem')]
+  end
+
+  it 'refuses --check with no body file rather than writing one and passing' do
+    Dir.mktmpdir('release-notes') do |dir|
+      output, status = run(*tree(dir), '--check')
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('--check')
+      expect(output).not_to include('words for this release')
+    end
+  end
+
+  it 'passes the body it wrote itself, so the refusal cannot be met by refusing everything' do
+    Dir.mktmpdir('release-notes') do |dir|
+      body, written = run(*tree(dir))
+      expect(written.exitstatus).to eq(0)
+      File.write(File.join(dir, 'notes.md'), body)
+
+      output, status = run(*tree(dir), '--check', File.join(dir, 'notes.md'))
+
+      expect(status.exitstatus).to eq(0)
+      expect(output).to include('ok: the body states sha256')
     end
   end
 end
