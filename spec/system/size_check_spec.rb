@@ -58,9 +58,10 @@ RSpec.describe 'the size check' do
   end
 
   # The fixture as a repository holds it, which is the tree a release builds from: the files as written, committed. The
-  # conversion is pinned off, so the committed bytes are the ones the example wrote, on every platform.
+  # conversion is on rather than off, because that is the Windows jobs' setting and it converts what `git archive`
+  # writes as well as what a checkout holds; the check pins it off, so this fixture is where that is proved.
   def committed(root)
-    [%w[init --quiet], %w[config core.autocrlf false], %w[add --all],
+    [%w[init --quiet], %w[config core.autocrlf true], %w[add --all],
      ['-c', 'user.name=an example', '-c', 'user.email=example@example.invalid', '-c', 'commit.gpgsign=false',
       'commit', '--quiet', '-m', 'a tree for the size check']].each do |arguments|
       output, status = Open3.capture2e('git', *arguments, :chdir => root.to_s)
