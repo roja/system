@@ -125,28 +125,23 @@ def fetch(gem, version, into)
 end
 
 # The library inside a built gem, unpacked where a child can load it, and the version that gem states for itself.
+#
+# The file is read in this process rather than by starting `gem unpack`: on Windows that command is a batch file, which
+# a child of JRuby cannot start, so the check answered for this tree's gems on Linux and died on the same file on
+# Windows. Every gem states its version in its own specification, and a gem built before this library moved the constant
+# into `lib/system/version.rb` states it nowhere else, so the specification is where it is read.
 def unpack(artefact, into)
-  output, status = Open3.capture2e('gem', 'unpack', artefact.to_s, '--target', into.to_s)
-  raise "gem unpack #{artefact} failed:\n#{output}" unless status.success?
-
-  library = Dir.glob(into.join('*', 'lib')).first
-  raise "#{artefact} carries no lib directory" if library.nil?
-
-  [Pathname.new(library), stated_version(artefact)]
-end
-
-# The version a gem states for itself, read from its own specification. Every gem states it there, and a gem built
-# before this library moved the constant into `lib/system/version.rb` states it nowhere else, so a reader that looks for
-# that file answers for this tree's gems alone and not for the served copy of a release.
-def stated_version(artefact)
-  version = begin
-    Gem::Package.new(artefact.to_s).spec.version
+  package = begin
+    Gem::Package.new(artefact.to_s)
   rescue StandardError => e
-    raise "#{artefact} states no version this check can read: #{e.message}"
+    raise "#{artefact} is not a gem this check can read: #{e.message}"
   end
-  raise "#{artefact} states no version" if version.to_s.empty?
+  package.extract_files(into.to_s)
 
-  version.to_s
+  library = into.join('lib')
+  raise "#{artefact} carries no lib directory" unless library.directory?
+
+  [library, package.spec.version.to_s]
 end
 
 # What a dependent declares about this library, so a reader sees the pin the call is running against.
