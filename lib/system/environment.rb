@@ -23,7 +23,7 @@ class System
       return false unless Kernel.const_defined?(:ENV)
       return !ENV.empty? if name.nil?
 
-      ENV.key?(name.to_s.strip)
+      !variable(name).nil?
     end
     module_function :exist?
 
@@ -32,11 +32,30 @@ class System
     # @return [nil, String]
     # @since 1.0.0
     def path
-      return unless exist?('PATH')
-
-      ENV.fetch('PATH', nil)
+      variable('PATH')
     end
     module_function :path
+
+    # Get what the process holds for a variable, whatever case the host keeps its name in.
+    #
+    # Windows holds a variable's name in either case and sets the search path as `Path`, and an interpreter that does
+    # not normalise the names answers nothing for `PATH` there: a JVM on Windows answered no search path at all, so
+    # every executable was missing from it. A name is looked up as written first, so no host that answers today
+    # changes its answer.
+    #
+    # @param [#to_s] name
+    # @return [nil, String] nil when the process holds no such variable.
+    # @since 1.0.0
+    def variable(name)
+      wanted = name.to_s.strip
+      return ENV[wanted] if ENV.key?(wanted)
+      return unless System::OS.windows?
+
+      held = ENV.keys.find { |key| key.casecmp?(wanted) }
+      held && ENV.fetch(held, nil)
+    end
+    module_function :variable
+    private_class_method :variable
 
     # Get whether the `PATH` environment variable exists.
     #
@@ -86,7 +105,7 @@ class System
     def executable_names(command)
       return [command] unless System::OS.windows?
 
-      extensions = ENV.fetch('PATHEXT', '.COM;.EXE;.BAT;.CMD').split(';').map(&:downcase)
+      extensions = (variable('PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').map(&:downcase)
 
       [command] + extensions.map { |extension| "#{command}#{extension}" }
     end

@@ -19,6 +19,12 @@ RSpec.describe System::Environment do
     'SYSTEM_SPEC_ABSENT_VARIABLE'
   end
 
+  # Removing a variable from a host that names its variables in either case is removing every name it could be held
+  # under: Windows keeps the search path as `Path`, and deleting `PATH` alone leaves it there.
+  def forget(name)
+    ENV.keys.select { |key| key.casecmp?(name) }.each { |key| ENV.delete(key) }
+  end
+
   def tool(*command)
     IO.popen(command, :err => File::NULL, &:read).to_s
   rescue SystemCallError
@@ -71,8 +77,20 @@ RSpec.describe System::Environment do
       expect(described_class.path?).to be(true)
     end
 
-    it 'answers nil and false on a host with no search path' do
+    # Windows holds a variable's name in either case, and it sets the search path as `Path`. An interpreter that does
+    # not normalise the names answers nothing for `PATH`, which is what a JVM on Windows did: no search path, so no
+    # executable on it. The host is presented as Windows, so the branch that reads the name runs on every runner.
+    it 'answers the search path where a Windows host names it Path' do
+      allow(System::OS).to receive(:windows?).and_return(true)
       ENV.delete('PATH')
+      ENV['Path'] = '/one:/two'
+
+      expect(described_class.path).to eq('/one:/two')
+      expect(described_class.path?).to be(true)
+    end
+
+    it 'answers nil and false on a host with no search path' do
+      forget('PATH')
 
       expect(described_class.path).to be_nil
       expect(described_class.path?).to be(false)
@@ -122,6 +140,10 @@ RSpec.describe System::Environment do
     end
 
     it 'does not find a file on the search path that is not executable' do
+      # Windows has no execute bit, and decides by the name's extension instead, which the extension example above
+      # covers: a file there is executable whatever its mode says.
+      skip 'Windows marks a file executable by its extension, not by its mode' if System::OS.windows?
+
       name = 'not-executable-probe'
       path = File.join(@directory, name)
       File.write(path, '')
@@ -178,7 +200,7 @@ RSpec.describe System::Environment do
     end
 
     it 'answers false on a host with no search path' do
-      ENV.delete('PATH')
+      forget('PATH')
 
       expect(described_class.executable_exists?('ruby')).to be(false)
     end
