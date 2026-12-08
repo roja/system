@@ -80,15 +80,9 @@ class System
 
         private
 
-        # Start the child with its output on a pipe of our own, so the wait for it can end.
+        # Start the child the way this host keeps its output, and read it.
         def capture(environment, command, deadline)
-          reader, writer = IO.pipe
-
-          begin
-            pid = Process.spawn(environment, *command, :out => writer, :err => File::NULL)
-          ensure
-            writer.close
-          end
+          reader, pid = start(environment, command)
 
           collect(reader, pid, command, deadline)
         rescue SystemCallError
@@ -97,7 +91,44 @@ class System
           nil
         end
 
+        # Start the child with its output on a pipe of our own, so the wait for it can end.
+        def start(environment, command)
+          keeps_redirects? ? spawned(environment, command) : piped(environment, command)
+        end
+
+        def spawned(environment, command)
+          reader, writer = IO.pipe
+
+          begin
+            [reader, Process.spawn(environment, *command, :out => writer, :err => File::NULL)]
+          ensure
+            writer.close
+          end
+        end
+
+        # Start the child with a pipe of its own as its standard output, which is a start this module keeps the
+        # reading end of.
+        def piped(environment, command)
+          reader = IO.popen([environment, *command], 'rb')
+
+          [reader, reader.pid]
+        end
+
+        # Whether this host's `Process.spawn` keeps the redirect options it is given.
+        #
+        # JRuby's spawn on Windows drops them without an error: the child runs and writes its answer to the caller's
+        # console, while the pipe it was handed stays empty, so a tool that answered is read as a tool that printed
+        # nothing and a tool that never answers is never waited for. The interpreter offers no way to ask, so the host
+        # is named here and {piped} starts its children.
+        def keeps_redirects?
+          !(defined?(JRUBY_VERSION) && System::OS.windows?)
+        end
+
         # Read until the child closes its output or overruns, then reap it.
+        #
+        # The child is finished before the pipe is closed, because a pipe that is the child's own standard output is
+        # closed by its death: closing it while a wedged child still holds it waits for the child this call has
+        # already given up on.
         def collect(reader, pid, command, deadline)
           output = +''
           expiry = Process.clock_gettime(Process::CLOCK_MONOTONIC) + deadline
@@ -115,8 +146,8 @@ class System
 
           output
         ensure
-          reader.close unless reader.closed?
           finish(pid)
+          reader.close unless reader.closed?
         end
 
         # Kill the child if it is still running, and reap whatever it left behind, so no process outlives its call.
