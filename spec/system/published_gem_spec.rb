@@ -30,11 +30,17 @@ RSpec.describe 'the published gem check' do
     Digest::SHA256.file(artefact).hexdigest
   end
 
+  # The gem command, run inside this interpreter: on Windows `gem` is a batch file, which a child of a JRuby process
+  # cannot start, so RubyGems' own runner is asked the arguments instead of a command being looked up on the PATH.
+  def gem(*arguments, directory:)
+    Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', *arguments,
+                    :chdir => directory.to_s)
+  end
+
   # A gem built from this tree, written outside it so no artefact lands in the checkout. That build is the file a
   # release serves, which is why the passing example reads it rather than a fixture.
   def build_tree(into)
-    output, status = Open3.capture2e('gem', 'build', 'system.gemspec', '--output', into.join('system.gem').to_s,
-                                     :chdir => repository.to_s)
+    output, status = gem('build', 'system.gemspec', '--output', into.join('system.gem').to_s, :directory => repository)
     raise "gem build failed:\n#{output}" unless status.success?
 
     into.join('system.gem')
@@ -56,7 +62,7 @@ RSpec.describe 'the published gem check' do
       end
     SPEC
 
-    output, status = Open3.capture2e('gem', 'build', 'system.gemspec', :chdir => into.to_s)
+    output, status = gem('build', 'system.gemspec', :directory => into)
     raise "gem build failed:\n#{output}" unless status.success?
 
     into.join("system-#{version}.gem")

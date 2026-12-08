@@ -64,11 +64,18 @@ class PublishedGem
   def served
     return @gem_file.expand_path if @gem_file
 
-    output, status = Open3.capture2e('gem', 'fetch', 'system', '--version', @version, '--quiet',
-                                     :chdir => @temporary.to_s)
+    output, status = gem('fetch', 'system', '--version', @version, '--quiet', :directory => @temporary)
     raise "gem fetch system --version #{@version} failed:\n#{output}" unless status.success?
 
     @temporary.join("system-#{@version}.gem")
+  end
+
+  # The gem command, run inside the interpreter that is already here: on Windows `gem` is a batch file, which a child
+  # of a JRuby process cannot start, so RubyGems' own runner is asked the same arguments rather than a command being
+  # looked up on the PATH.
+  def gem(*arguments, directory:)
+    Open3.capture2e(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', *arguments,
+                    :chdir => directory.to_s)
   end
 
   # Every check, in the order a reader meets it. The third installs the file, and the two after it ask the copy it
@@ -101,7 +108,7 @@ class PublishedGem
     @home = @temporary.join('gems')
     FileUtils.mkdir_p(@home)
 
-    output, status = Open3.capture2e('gem', 'install', '--install-dir', @home.to_s, '--no-document', @file.to_s)
+    output, status = gem('install', '--install-dir', @home.to_s, '--no-document', @file.to_s, :directory => @temporary)
     return "gem install failed:\n#{output}" unless status.success?
 
     stated = asked('print System::VERSION')
