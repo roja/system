@@ -61,6 +61,27 @@ not here.
   name (`:bsd` on FreeBSD, OpenBSD and NetBSD, `:windows` on Cygwin), so `os.name` and the predicates keep their
   0.1.3 answers; `System::OS.flavour` answers `:freebsd`, `:openbsd`, `:netbsd`, `:cygwin`.
 
+### The 0.1.3 surface, and which calls speak up
+
+All 46 calls and constants the recorded surface of the published 0.1.3 lists are here: the four `System` calls,
+`System::OS.name` with its six predicates, `System::CPU.count`, the 23 `System::Ruby` calls, and the `System` and
+`System::OS` constants. `HostSystem`, which that gem also defined, is an alias for `System`. Nothing was removed, so
+nothing needs a shim, and the suite answers the recorded surface, so a call that goes missing fails here rather than in
+a caller's application.
+
+Four of the 46 speak up, once per process, under `-W:deprecated` or `Warning[:deprecated]`, because a rename is worth
+one line rather than a silent change. Each answers what it always answered:
+
+| Call | Answers | Replaced by |
+| --- | --- | --- |
+| `System.os` | the OS name | `System::OS.name` |
+| `System.operating_system` | the OS name | `System::OS.name` |
+| `System.java?` | whether the interpreter is a JVM | `System::Ruby.java?` |
+| `System.jruby?` | whether the interpreter is JRuby | `System::Ruby.jruby?` |
+
+The other 42 surface entries say nothing, `HostSystem` among them: an alias cannot speak up without speaking on every load
+of the library.
+
 ### Added
 
 - `System::CPU.usable`, the CPUs this process may use, which is fewer than `count` under `taskset`, a container's
