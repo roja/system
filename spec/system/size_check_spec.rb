@@ -28,10 +28,11 @@ RSpec.describe 'the size check' do
 
   # A tree with one library file of the size the example chooses, in as many comment lines as it asks for, and a README
   # stating the figure the example's fault names. The file is comments of that length, so the tree builds without being
-  # a library anyone has to read; the number of lines is what lets a fault turn on line endings.
+  # a library anyone has to read; the number of lines is what lets a fault turn on line endings. Both are written as
+  # bytes, because a text write on Windows turns every newline into two and the sizes here are the example's own.
   def fixture(into, readme:, bytes:, lines: 1)
     FileUtils.mkdir_p(into.join('lib'))
-    into.join('lib', 'one.rb').write("# #{'x' * ((bytes / lines) - 3)}\n" * lines)
+    into.join('lib', 'one.rb').binwrite("# #{'x' * ((bytes / lines) - 3)}\n" * lines)
     into.join('one.gemspec').write(<<~SPEC)
       Gem::Specification.new do |s|
         s.name = 'size-check-fixture'
@@ -42,13 +43,24 @@ RSpec.describe 'the size check' do
         s.license = 'MIT'
       end
     SPEC
-    into.join('README.md').write(readme)
+    into.join('README.md').binwrite(readme)
     into
   end
 
-  # The fixture as a repository holds it, which is the tree a release builds from: the files as written, committed.
+  # Whether this host has a git command, which is what makes a fixture into a repository. The Alpine and FreeBSD jobs
+  # run this suite on a host without one, where the check reads the tree as it stands.
+  def git?
+    _output, status = Open3.capture2e('git', '--version')
+
+    status.success?
+  rescue SystemCallError
+    false
+  end
+
+  # The fixture as a repository holds it, which is the tree a release builds from: the files as written, committed. The
+  # conversion is pinned off, so the committed bytes are the ones the example wrote, on every platform.
   def committed(root)
-    [%w[init --quiet], %w[add --all],
+    [%w[init --quiet], %w[config core.autocrlf false], %w[add --all],
      ['-c', 'user.name=an example', '-c', 'user.email=example@example.invalid', '-c', 'commit.gpgsign=false',
       'commit', '--quiet', '-m', 'a tree for the size check']].each do |arguments|
       output, status = Open3.capture2e('git', *arguments, :chdir => root.to_s)
@@ -105,11 +117,14 @@ RSpec.describe 'the size check' do
   # that rewrites line endings holds other bytes: this is the Windows job's failure on the first run, reproduced, where
   # 1,500 committed bytes read as 1 KiB and the same file checked out as 1,560 bytes reads as 2.
   it 'measures the committed tree, not a working copy that rewrites line endings' do
+    skip 'this host has no git command to make a repository with' unless git?
+
     Dir.mktmpdir('system-size') do |temporary|
       root = fixture(Pathname.new(temporary), :bytes => 1500, :lines => 60,
                                               :readme => "- **light**: 1 KiB installed.\n")
       committed(root)
-      root.join('lib', 'one.rb').write(root.join('lib', 'one.rb').read.gsub("\n", "\r\n"))
+      checked_out = root.join('lib', 'one.rb')
+      checked_out.binwrite(checked_out.binread.gsub("\n", "\r\n"))
 
       output, status = check(:root => root)
       expect(status).to be_success, output

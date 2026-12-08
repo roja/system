@@ -70,15 +70,18 @@ class SizeCheck
     false
   end
 
-  # A tar of the committed files, written out entry by entry so that no tool has to be on the host.
+  # A tar of the committed files, written out entry by entry so that no tool has to be on the host. The handle is
+  # closed by its own block: a tar left open cannot be removed on Windows, and the temporary directory is removed.
   def unpack(archive, into)
-    Gem::Package::TarReader.new(File.open(archive, 'rb')) do |tar|
-      tar.each do |entry|
-        next unless entry.file?
+    File.open(archive, 'rb') do |file|
+      Gem::Package::TarReader.new(file) do |tar|
+        tar.each do |entry|
+          next unless entry.file?
 
-        path = into.join(*entry.full_name.split('/'))
-        FileUtils.mkdir_p(path.dirname)
-        path.binwrite(entry.read)
+          path = into.join(*entry.full_name.split('/'))
+          FileUtils.mkdir_p(path.dirname)
+          path.binwrite(entry.read)
+        end
       end
     end
   end
