@@ -34,15 +34,15 @@ Each row is one `require` and the first answer, then what each answer after that
 
 | For the CPU count | `require` and first answer | each call after |
 | --- | --- | --- |
-| `System::CPU.count` | 26 ms | 0.11 us |
-| `Etc.nprocessors`, the standard library | 1.5 ms | 0.95 us |
-| `sys-cpu` | 32 ms | 0.15 us |
-| `facter` | 357 ms | 1.9 us |
-| `ohai` | 2.0 s | 3.9 us |
+| `System::CPU.count` | 26 ms | 0.10 us |
+| `Etc.nprocessors`, the standard library | 1.5 ms | 0.90 us |
+| `sys-cpu` | 25 ms | 0.09 us |
+| `facter` | 0.30 s | 1.1 us |
+| `ohai` | 1.4 to 2.1 s | 2.4 us |
 
 Medians of several runs on one shared host: read them as magnitudes.
 `System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
-standard library again; `System::OS.name` costs 26 ms to require and then answers from memory the same way, since the
+standard library again; `System::OS.name` costs 19 ms to require and then answers from memory the same way, since the
 platform a host runs cannot change under the process, and `System::CPU.usable` beside it reads afresh because a running
 process can be moved between CPUs.
 The gem unpacks to 82 KiB and its `.gem` is 27 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
@@ -50,7 +50,7 @@ is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
-- **cheap calls**: 0.11 (0.077 to 0.147), worst case 0.147. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
+- **cheap calls**: 0.098 (0.077 to 0.114), worst case 0.114. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
 - **light**: 82 (82 to 82), worst case 82. 82 KiB installed, and nothing else to install.
 <!-- claims:end -->
 

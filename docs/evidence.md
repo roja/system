@@ -20,7 +20,15 @@ Measure: microseconds a `System::CPU.count` call costs once the process has aske
 
 ### microseconds a System::CPU.count call, once the process has asked
 
-Typical 0.11, interval 0.077 to 0.147, measure error 0.038, worst case 0.147 (revision a87a38b137df5cfa9da7438591a23786c7036548, 2026-12-07).
+Typical 0.098, interval 0.077 to 0.114, measure error 0.016, worst case 0.114 (revision 94ce33fda51c8ad683710f40874f4d1cf5af9bba, 2026-12-08).
+
+### milliseconds to require the gem
+
+Typical 19.46, interval 15.36 to 41.27, measure error 21.81, worst case 41.27 (revision 94ce33fda51c8ad683710f40874f4d1cf5af9bba, 2026-12-08).
+
+### milliseconds to the first System::CPU.count answer
+
+Typical 26.07, interval 21.23 to 70.63, measure error 44.56, worst case 70.63 (revision 94ce33fda51c8ad683710f40874f4d1cf5af9bba, 2026-12-08).
 
 ## light
 
