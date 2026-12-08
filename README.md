@@ -51,9 +51,9 @@ The gem unpacks to 86 KiB and its `.gem` is 28 KiB, against 1.8 MiB for `sys-cpu
 is measured in [docs/evidence.md](docs/evidence.md).
 
 <!-- claims:start -->
-- **correct on the matrix**: percent of the matrix cells 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
+- **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
 - **cheap calls**: microseconds a call, once required 0.094 (0.077 to 0.138), worst case 0.138; milliseconds to require 24.51 (15.76 to 50.74), worst case 50.74; milliseconds to the first answer 31.79 (22.32 to 58.87), worst case 58.87. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: KiB installed 86 (86 to 86), worst case 86. 86 KiB installed, and nothing else to install.
+- **light**: 86 (86 to 86), worst case 86. 86 KiB installed, and nothing else to install.
 <!-- claims:end -->
 
 ## Quick start

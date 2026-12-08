@@ -142,21 +142,9 @@ RSpec.describe System::Filesystem do
         expect(statements.first).to include('Get-Volume')
       end
 
-      # This query starts a shell interpreter, the heaviest child this library starts and the one that runs on a host
-      # already under load, so it is the call that asks for a deadline wider than the default rather than taking it.
-      it 'asks for a deadline wider than the default when it reads the volumes' do
-        deadlines = []
-
-        allow(System::Helpers::Child).to receive(:run) do |*_command, **options|
-          deadlines << options[:deadline]
-          "C|53687091200\r\n"
-        end
-
-        System::Filesystem::Adapter.new.volumes
-
-        expect(deadlines).to eq([System::Filesystem::Adapter::VOLUME_DEADLINE])
-        expect(System::Filesystem::Adapter::VOLUME_DEADLINE).to be > System::Helpers::Child::DEADLINE
-      end
+      # This query starts a shell interpreter, the heaviest child this library starts, so the deadline it is given is
+      # `spec/system/powershell_spec.rb`'s to hold rather than this file's: there is one deadline for every Windows
+      # query, and it is decided where the interpreter is named.
 
       # A UNIX host has no volumes to fall back on: an unreadable `df` is nil, not another platform's tool.
       it 'does not fall through to the Windows volumes on a unix host' do
