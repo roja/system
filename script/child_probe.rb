@@ -21,12 +21,12 @@ end
 def run_to_file(*command)
   file = Tempfile.new('probe')
   file.close
-  pid = Process.spawn({ 'LC_ALL' => 'C' }, *command, :out => [file.path, 'w'], :err => [:child, :out])
+  pid = Process.spawn({ 'LC_ALL' => 'C' }, *command, :out => [file.path, 'w'], :err => %i[child out])
   _, status = Process.waitpid2(pid)
   bytes = File.binread(file.path)
   "status #{status.exitstatus}, #{bytes.bytesize} bytes #{bytes.inspect.slice(0, 200)}"
 ensure
-  file.unlink if file
+  file&.unlink
 end
 
 puts "PROBE jruby: #{defined?(JRUBY_VERSION) ? JRUBY_VERSION : 'not jruby'}"
@@ -38,7 +38,7 @@ puts "PROBE bindir: #{RbConfig::CONFIG['bindir']}"
 puts "PROBE gem ruby: #{Gem.ruby}"
 puts "PROBE spawn: #{Process.respond_to?(:spawn)}"
 puts "PROBE popen3: #{defined?(Open3) ? 'loaded' : 'not loaded'}"
-puts "PROBE comspec: #{ENV['COMSPEC']}"
+puts "PROBE comspec: #{ENV.fetch('COMSPEC', nil)}"
 puts "PROBE null: #{File::NULL}"
 
 show('file one line') { run_to_file(RbConfig.ruby, '-e', 'print 42') }
@@ -52,7 +52,7 @@ show('child missing') { System::Helpers::Child.run('a-program-no-host-has', :dea
 
 show('popen') { IO.popen([RbConfig.ruby, '-e', 'print 42'], &:read) }
 show('popen err') do
-  IO.popen([RbConfig.ruby, '-e', 'warn "boom"; print 42'], :err => [:child, :out], &:read)
+  IO.popen([RbConfig.ruby, '-e', 'warn "boom"; print 42'], :err => %i[child out], &:read)
 end
 show('system') do
   file = Tempfile.new('probe')
