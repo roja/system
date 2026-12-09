@@ -7,10 +7,14 @@
 #
 #   ruby script/published_gem.rb --version 1.0.0 --digest SHA256 --bytes 28672
 #   ruby script/published_gem.rb --version 1.0.0 --digest SHA256 --bytes 28672 --gem-file system-1.0.0.gem
+#   ruby script/published_gem.rb --version 1.0.0 --digest SHA256 --bytes 28672 --from /tmp/served
 #
 # The two figures are the ones the release body states. `--gem-file` checks a file the caller already has instead of
-# fetching one, which is how a fault is shown to this check. The file is installed into an empty gem directory and
-# asked from a directory that holds nothing, which is what a caller who typed `gem install system` has.
+# fetching one, which is how a fault is shown to this check. `--from DIR` says the file a fetch would have written is
+# already in `DIR`, which is how the fetched route is stated without a network. Whichever route it takes, the file is
+# found in the directory it arrived in rather than named here: the gem's name is RubyGems' to state. The file is
+# installed into an empty gem directory and asked from a directory that holds nothing, which is what a caller who typed
+# `gem install system` has.
 
 require 'digest'
 require 'fileutils'
@@ -23,11 +27,12 @@ require 'tmpdir'
 class PublishedGem
   # The version the release publishes, the digest and size it states for the file, and where that file is if the
   # caller has it already.
-  def initialize(version:, digest:, bytes:, gem_file: nil)
+  def initialize(version:, digest:, bytes:, gem_file: nil, from: nil)
     @version = version
     @digest = digest
     @bytes = bytes
     @gem_file = gem_file
+    @from = from
   end
 
   # Run every check, printing one line each, and return the number of them that refused.
@@ -60,14 +65,26 @@ class PublishedGem
     e.message
   end
 
-  # The file to check: the one the caller named, or the one RubyGems serves under this gem's name and version.
+  # The file to check: the one the caller named, the one a fetch would have written and the caller already has in
+  # `--from DIR`, or the one RubyGems serves.
   def served
     return @gem_file.expand_path if @gem_file
+    return fetched(@from.expand_path) if @from
 
     output, status = gem('fetch', 'system', '--version', @version, '--quiet', :directory => @temporary)
     raise "gem fetch system --version #{@version} failed:\n#{output}" unless status.success?
 
-    @temporary.join("system-#{@version}.gem")
+    fetched(@temporary)
+  end
+
+  # The one gem in a directory a fetch wrote into, found rather than constructed: this script joining the gem's name and
+  # version into a path would report on nothing the day a file is served under another name, and a directory holding
+  # none, or several, is refused in the words of the fetch rather than by the check after it.
+  def fetched(directory)
+    files = directory.children.select { |child| child.extname == '.gem' }
+    return files.first if files.one?
+
+    raise "gem fetch system --version #{@version} found #{files.size} gems in #{directory}, not one"
   end
 
   # The gem command, run inside the interpreter that is already here: on Windows `gem` is a batch file, which a child
@@ -197,11 +214,13 @@ end
 # The value an option takes. An option given none, or followed by another option, is refused with one line naming it:
 # a nil reaching `Integer` or `Pathname` answered a `TypeError` from the interpreter instead, and the usage guard below
 # never spoke for those two, because the constructor raised before the loop had finished.
+OPTIONS = '--version V, --digest SHA256, --bytes N, --gem-file PATH, --from DIR'
+
 def take(arguments, option)
   value = arguments.shift
   return value unless value.nil? || value.start_with?('-')
 
-  warn "published_gem: #{option} takes a value (--version V, --digest SHA256, --bytes N, --gem-file PATH)"
+  warn "published_gem: #{option} takes a value (#{OPTIONS})"
   exit 2
 end
 
@@ -209,6 +228,7 @@ version = nil
 digest = nil
 bytes = nil
 gem_file = nil
+from = nil
 
 arguments = ARGV.dup
 until arguments.empty?
@@ -217,21 +237,23 @@ until arguments.empty?
   when '--digest' then digest = take(arguments, argument)
   when '--bytes' then bytes = Integer(take(arguments, argument))
   when '--gem-file' then gem_file = Pathname.new(take(arguments, argument))
+  when '--from' then from = Pathname.new(take(arguments, argument))
   when '--help', '-h'
-    puts 'usage: ruby script/published_gem.rb --version V --digest SHA256 --bytes N [--gem-file PATH]'
+    puts 'usage: ruby script/published_gem.rb --version V --digest SHA256 --bytes N [--gem-file PATH | --from DIR]'
     exit 0
   else
-    warn "published_gem: #{argument} is not an option (--version V, --digest SHA256, --bytes N, --gem-file PATH)"
+    warn "published_gem: #{argument} is not an option (#{OPTIONS})"
     exit 2
   end
 end
 
 if version.nil? || digest.nil? || bytes.nil?
-  warn 'usage: ruby script/published_gem.rb --version V --digest SHA256 --bytes N [--gem-file PATH]'
+  warn 'usage: ruby script/published_gem.rb --version V --digest SHA256 --bytes N [--gem-file PATH | --from DIR]'
   exit 2
 end
 
-check = PublishedGem.new(:version => version, :digest => digest, :bytes => bytes, :gem_file => gem_file)
+check = PublishedGem.new(:version => version, :digest => digest, :bytes => bytes, :gem_file => gem_file,
+                         :from => from)
 
 begin
   refused = check.run
