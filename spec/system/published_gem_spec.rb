@@ -147,4 +147,32 @@ RSpec.describe 'the published gem check' do
       expect(output).to include('refused: it answers the CPU count the host reports')
     end
   end
+
+  # `--bytes` and `--gem-file` are the two options whose value is constructed as it is read, so a nil reached `Integer`
+  # and `Pathname` and the reader saw a TypeError from the interpreter where the contract is one line naming the option.
+  it 'refuses --bytes with no value, naming the option, rather than reading nil' do
+    output, status = check('--bytes')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('--bytes takes a value')
+    expect(output).not_to include('TypeError')
+  end
+
+  it 'refuses --gem-file with no value the same way' do
+    output, status = check('--gem-file')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('--gem-file takes a value')
+    expect(output).not_to include('TypeError')
+  end
+
+  # The token after an option is another option here, not its value: read as a value, the digest would have been taken
+  # as a byte count and the check would have said nothing about the count it was asked for.
+  it 'refuses an option that is followed by another option, naming the first' do
+    output, status = check('--bytes', '--digest', 'abc')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('--bytes takes a value')
+    expect(output).not_to include('TypeError')
+  end
 end

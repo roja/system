@@ -194,6 +194,17 @@ class PublishedGem
   end
 end
 
+# The value an option takes. An option given none, or followed by another option, is refused with one line naming it:
+# a nil reaching `Integer` or `Pathname` answered a `TypeError` from the interpreter instead, and the usage guard below
+# never spoke for those two, because the constructor raised before the loop had finished.
+def take(arguments, option)
+  value = arguments.shift
+  return value unless value.nil? || value.start_with?('-')
+
+  warn "published_gem: #{option} takes a value (--version V, --digest SHA256, --bytes N, --gem-file PATH)"
+  exit 2
+end
+
 version = nil
 digest = nil
 bytes = nil
@@ -202,10 +213,10 @@ gem_file = nil
 arguments = ARGV.dup
 until arguments.empty?
   case (argument = arguments.shift)
-  when '--version' then version = arguments.shift
-  when '--digest' then digest = arguments.shift
-  when '--bytes' then bytes = Integer(arguments.shift)
-  when '--gem-file' then gem_file = Pathname.new(arguments.shift)
+  when '--version' then version = take(arguments, argument)
+  when '--digest' then digest = take(arguments, argument)
+  when '--bytes' then bytes = Integer(take(arguments, argument))
+  when '--gem-file' then gem_file = Pathname.new(take(arguments, argument))
   when '--help', '-h'
     puts 'usage: ruby script/published_gem.rb --version V --digest SHA256 --bytes N [--gem-file PATH]'
     exit 0
