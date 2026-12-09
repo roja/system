@@ -52,12 +52,14 @@ RSpec.describe 'the packaging check' do
   end
 
   # Whether this host can run the check at all: it builds with `gem`, and a JVM on Windows has no command by that name
-  # for the script to start, so the job that runs this suite there fails on the shell rather than on the fault.
+  # for the script to start, so the job that runs this suite there fails on the shell rather than on the fault. A JVM
+  # reports a program it cannot start as its own exception rather than as the `Errno` the rest of this suite watches
+  # for, so the probe answers on the failure and not on its class.
   def gem_command?
     _output, status = Open3.capture2e('gem', '--version')
 
     status.success?
-  rescue SystemCallError
+  rescue StandardError
     false
   end
 
