@@ -39,15 +39,23 @@ RSpec.describe 'the draft check' do
   # the check is agreeing with a build rather than with the thing on trial.
   def tree(dir)
     root = Pathname.new(dir).join('tree')
-    root.join('lib').mkpath
-    root.join('lib', 'one.rb').write("module One\nend\n")
-    root.join('one.gemspec').write(specification)
+    files(root)
     git(root, 'init', '--quiet')
 
     gem = root.join('one-1.0.0.gem')
     build(root)
     { :root => root, :sha => commit(root, 'a tree'), :gem => gem, :digest => Digest::SHA256.file(gem).hexdigest,
       :bytes => gem.size }
+  end
+
+  # The files the fixture holds, written as bytes and marked as no text at all, because a gem carries their bytes: a
+  # host that turns every newline into two on the way out of git, or a write that does so, would build one set of bytes
+  # here and the check another from the same commit.
+  def files(root)
+    root.join('lib').mkpath
+    root.join('lib', 'one.rb').binwrite("module One\nend\n")
+    root.join('one.gemspec').binwrite(specification)
+    root.join('.gitattributes').binwrite("* -text\n")
   end
 
   # The specification the fixture builds from: one library file, so a build takes a second and there is little to read.
@@ -122,8 +130,8 @@ RSpec.describe 'the draft check' do
         File.umask(previous)
       end
 
-      expect(status.exitstatus).to eq(0)
-      expect(output).to be_empty
+      # Both sides in one expectation, so a host that disagrees prints the check's own lines rather than a bare number.
+      expect([status.exitstatus, output]).to eq([0, ''])
     end
   end
 
@@ -134,8 +142,8 @@ RSpec.describe 'the draft check' do
 
       output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
 
-      expect(status.exitstatus).to eq(0)
-      expect(output).to be_empty
+      # Both sides in one expectation, so a host that disagrees prints the check's own lines rather than a bare number.
+      expect([status.exitstatus, output]).to eq([0, ''])
     end
   end
 
