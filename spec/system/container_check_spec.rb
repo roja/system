@@ -62,6 +62,16 @@ RSpec.describe 'the container check' do
     expect(output).to include('available nil states no figure')
   end
 
+  # A host that hides most of itself: `/proc/cpuinfo` names one processor while the process may run on two. The count
+  # and the cpuset cannot both be right, so the check refuses the pair rather than printing a figure sized for a host it
+  # could not read.
+  it 'refuses a host whose installed count is below the cpuset' do
+    output, status = check('one_processor')
+
+    expect(status).not_to be_success
+    expect(output).to include('installed 1 is fewer than the cpuset')
+  end
+
   # A check is worth what its passing case is worth: these are the four figures a container capped at 256 MiB and given
   # two CPUs answers, and the three refusals above are the faults' only if this one passes.
   it 'passes on a host that answers the limit and the cpuset, and prints the figures it read' do

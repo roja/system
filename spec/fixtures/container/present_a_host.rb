@@ -35,7 +35,12 @@ HOSTS = {
   # The same container with nothing answering how many CPUs the process may run on, so `usable` falls back to the count.
   'installed_cpus' => { :meminfo => MACHINE, :limit => 256 * MIB, :usage => 100 * MIB, :nprocessors => nil },
   # A kernel before 3.14 inside a container that states no limit: nothing on this host can say what is available.
-  'no_available' => { :meminfo => BEFORE_MEMAVAILABLE, :limit => nil, :usage => nil, :nprocessors => 2 }
+  'no_available' => { :meminfo => BEFORE_MEMAVAILABLE, :limit => nil, :usage => nil, :nprocessors => 2 },
+  # A machine whose processor list holds one line while the process may run on two CPUs, which is a host that hides most
+  # of itself rather than a machine with one processor. The check refuses the pair rather than printing a figure for a
+  # count it cannot trust, and this is the only entry that states fewer processors than the cpuset.
+  'one_processor' => { :meminfo => MACHINE, :limit => 256 * MIB, :usage => 100 * MIB, :nprocessors => 2,
+                       :cpuinfo => "processor\t: 0\n" }
 }.freeze
 
 host = HOSTS.fetch(ENV.fetch('PRESENTED_HOST'))
@@ -47,6 +52,6 @@ System::Memory.adapter = HostFixtureAdapter.new(
 )
 
 System::CPU.adapter = CpuFixtureAdapter.new(
-  :proc_cpuinfo => CPUINFO,
+  :proc_cpuinfo => host.fetch(:cpuinfo, CPUINFO),
   :nprocessors => host[:nprocessors]
 )
