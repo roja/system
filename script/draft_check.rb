@@ -168,21 +168,41 @@ class DraftCheck
 
   # The draft a repository carries, read from the API so the figures held are the ones a reader would see.
   class Drafts
-    def initialize(repo:, tag: nil)
+    def initialize(repo:, tag: nil, releases: nil)
       @repo = repo
       @tag = tag
+      @releases = releases
     end
 
     # The release the tag names, or the newest draft when no tag is given.
     def latest
-      output, status = Open3.capture2e('gh', 'api', "repos/#{@repo}/releases?per_page=100")
-      raise Unreadable, "gh api failed:\n#{output}" unless status.success?
-
-      drafts = JSON.parse(output).select { |release| release['draft'] && (@tag.nil? || release['tag_name'] == @tag) }
+      drafts = releases.select { |release| release['draft'] && (@tag.nil? || release['tag_name'] == @tag) }
       draft = drafts.max_by { |release| release['created_at'].to_s }
       raise Unreadable, "no draft release#{" tagged #{@tag}" if @tag} in #{@repo}" if draft.nil?
 
       draft
+    end
+
+    private
+
+    # Every release the repository carries, refused unless it is the room a choice can be made from: a pair read as a
+    # release answers nil for its tag, so the comparison dies there rather than this check refusing.
+    def releases
+      carried = @releases || asked
+      return carried if carried.is_a?(Array) && carried.all?(Hash)
+
+      raise Unreadable, 'the answer is not a list of releases, so there is no draft to hold against the tree: ' \
+                        "#{carried.inspect}"
+    end
+
+    # What the API answers for the releases this repository carries.
+    def asked
+      output, status = Open3.capture2e('gh', 'api', "repos/#{@repo}/releases?per_page=100")
+      raise Unreadable, "gh api failed:\n#{output}" unless status.success?
+
+      JSON.parse(output)
+    rescue JSON::ParserError => e
+      raise Unreadable, "the answer is not a list of releases (#{e.message}):\n#{output}"
     end
   end
 end
@@ -192,30 +212,41 @@ if $PROGRAM_NAME == __FILE__
   tag = nil
   sha = nil
   file = nil
+  releases = nil
   root = Pathname.new(__dir__).join('..').expand_path
 
   begin
     OptionParser.new do |parser|
       parser.banner = 'usage: ruby script/draft_check.rb [--repo OWNER/REPO] [--tag TAG] [--sha SHA] ' \
-                      '[--release FILE] [--root DIR]'
+                      '[--release FILE] [--releases FILE] [--root DIR]'
       parser.on('--repo OWNER/REPO', 'the repository whose draft is read') { |value| repo = value }
       parser.on('--tag TAG', 'the draft to read, by default the newest') { |value| tag = value }
       parser.on('--sha SHA', 'the commit to build, by default the one this tree is at') { |value| sha = value }
       parser.on('--release FILE', 'a release the caller already has, instead of asking GitHub') { |value| file = value }
+      parser.on('--releases FILE', 'the releases the repository carries, instead of asking GitHub') do |value|
+        releases = value
+      end
       parser.on('--root DIR', 'the tree to read the commit from') { |value| root = Pathname.new(value) }
     end.parse!
   rescue OptionParser::ParseError => e
-    warn "draft_check: #{e.message} (--repo, --tag, --sha, --release, --root)"
+    warn "draft_check: #{e.message} (--repo, --tag, --sha, --release, --releases, --root)"
     exit 2
   end
 
   draft = begin
-    file ? JSON.parse(Pathname.new(file).read) : DraftCheck::Drafts.new(:repo => repo, :tag => tag).latest
+    if releases
+      DraftCheck::Drafts.new(:repo => repo, :tag => tag,
+                             :releases => JSON.parse(Pathname.new(releases).read)).latest
+    elsif file
+      JSON.parse(Pathname.new(file).read)
+    else
+      DraftCheck::Drafts.new(:repo => repo, :tag => tag).latest
+    end
   rescue DraftCheck::Unreadable => e
     warn "draft_check: #{e.message}"
     exit 2
   rescue SystemCallError, JSON::ParserError => e
-    warn "draft_check: #{file} could not be read: #{e.message}"
+    warn "draft_check: #{file || releases} could not be read: #{e.message}"
     exit 2
   end
 
