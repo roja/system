@@ -20,8 +20,10 @@ RSpec.describe 'the allowed-failure report' do
     end
   end
 
-  def report(source:)
-    Open3.capture2e(RbConfig.ruby, script, source.to_s)
+  # The workflow names no file, so the run arrives on the standard input, and `-` is the name the script gives that
+  # route. Both are read through one helper, so an example says which of the two it hands the report.
+  def report(source: nil, stdin_data: nil)
+    Open3.capture2e(RbConfig.ruby, script, *[source&.to_s].compact, :stdin_data => stdin_data)
   end
 
   def script
@@ -73,5 +75,35 @@ RSpec.describe 'the allowed-failure report' do
 
     expect(output).to include('refused: nothing to read: the run states no jobs')
     expect(status.exitstatus).to eq(2)
+  end
+
+  # The nightly job pipes the run in rather than naming a file, `gh run view <id> --json conclusion,jobs | ruby
+  # script/allowed_failures.rb`, so the route the workflow takes is the one read here.
+  it 'names the hidden job of a run piped in on the standard input' do
+    output, status = report(:stdin_data => JSON.generate({ :conclusion => 'success',
+                                                           :jobs => [{ :name => 'JRuby on Windows',
+                                                                       :conclusion => 'failure' }] }))
+
+    expect(output).to include('hidden: JRuby on Windows failed while the run concluded success')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  # A `gh` that printed nothing leaves an empty standard input, and an empty one is the fault the file route states
+  # rather than a run every job of which did its work.
+  it 'refuses an empty standard input rather than reading it as green' do
+    output, status = report(:stdin_data => '')
+
+    expect(output).to include('refused: nothing to read: the run states no jobs')
+    expect(status.exitstatus).to eq(2)
+  end
+
+  it 'reads a dash as the standard input it names' do
+    output, status = report(:source => '-',
+                            :stdin_data => JSON.generate({ :conclusion => 'success',
+                                                           :jobs => [{ :name => 'Lint',
+                                                                       :conclusion => 'success' }] }))
+
+    expect(output).to be_empty
+    expect(status.exitstatus).to eq(0)
   end
 end
