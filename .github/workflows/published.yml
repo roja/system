@@ -31,7 +31,7 @@ jobs:
         # its processors with `sysctl` and names itself `:osx`, so no Linux run shows those two answers.
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
