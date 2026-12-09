@@ -219,4 +219,14 @@ RSpec.describe 'the dependents check' do
       expect(output).to include('sys_lib_detector').and include('faked')
     end
   end
+
+  # `--gem` takes a path, and an option given none used to reach Pathname as nil, so a reader got a TypeError where the
+  # contract is one line naming the option.
+  it 'refuses --gem with no value, naming the option, rather than reading nil' do
+    output, status = check('--gem')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('--gem')
+    expect(output).not_to include('TypeError')
+  end
 end
