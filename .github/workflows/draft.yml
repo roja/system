@@ -1,0 +1,47 @@
+name: The draft release
+
+# `script/draft_check.rb` answers whether the draft release this repository carries is the gem its own tree builds,
+# which is a question that has twice been answered by hand after the fact: a commit touching a file the gemspec ships
+# moved the digest of the gem a draft would publish while leaving its byte count at 28,672, so the draft looked right
+# and was the previous tree's. The check is written and tested and had no caller, which is the same shape #53 and #50
+# each fixed: a check nobody runs reports nothing.
+#
+# It is asked by hand before a publish, the way `published.yml` is asked after one, because a draft is cut at a commit
+# and master keeps moving. A run on every push would report stale for the ordinary state of a tree ahead of its draft,
+# and a red badge that means nothing is wrong teaches a reader to ignore the badge. The moment this answer matters is
+# the moment before a person publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The draft to read, by default the newest
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Hold the draft against the gem this tree builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      # Silent and 0 when the two agree, so a green job is the absence of a line rather than the presence of a word;
+      # one line per disagreement and 1 when they do not; 2 when a side cannot be read at all. The tag is passed only
+      # when it was given, because an option handed no value is refused rather than read as absent.
+      - name: Compare the draft with the gem this tree builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$TAG" ]; then
+            ruby script/draft_check.rb --tag "$TAG"
+          else
+            ruby script/draft_check.rb
+          fi
