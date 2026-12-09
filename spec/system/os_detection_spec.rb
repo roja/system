@@ -45,8 +45,14 @@ HOSTS = [
     :unix => true },
   { 'platform' => 'java', :type => System::OS::Types::Linux, :name => :linux, :flavour => :linux, :unix => true,
     'host_os' => 'linux-gnu' },
+  # A Mac on a JVM is the pair the JRuby macOS job prints: platform `java`, host `darwin`, and no build vendor at all,
+  # which is why the vendor is the row above the platform there. The second row is the same host with a vendor named,
+  # which is still OSX; a vendor that is not Apple's would type as the bare kernel, and no row states that because no
+  # host reports the pair.
   { 'platform' => 'java', :type => System::OS::Types::OSX, :name => :osx, :flavour => :osx, :unix => true,
     'host_os' => 'darwin' },
+  { 'platform' => 'java', :type => System::OS::Types::OSX, :name => :osx, :flavour => :osx, :unix => true,
+    'host_os' => 'darwin', 'build_vendor' => 'apple' },
   { 'platform' => 'x86_64-unknown', :type => System::OS::Types::Solaris, :name => :solaris, :flavour => :solaris, :unix => true, 'host_os' => 'sunos5.11' }
 ].freeze
 
