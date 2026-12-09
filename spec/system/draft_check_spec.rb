@@ -13,12 +13,25 @@ require 'tmpdir'
 # leaving its byte count alone. This is the check that would have found the second, so it is fed a draft that agrees
 # with its tree and then each of the three disagreements a person has had to find by hand.
 RSpec.describe 'the draft check' do
+  # Both the fixture and the check read a commit with git, which the Alpine and FreeBSD jobs run this suite without. On
+  # such a host there is no commit to hold anything against, and the check says so rather than answering: it exits 2.
+  before do
+    skip 'this host has no git command, and every side of this check is read from a commit' unless git?
+  end
+
   def script
     Pathname.new(__dir__).join('..', '..', 'script', 'draft_check.rb').expand_path.to_s
   end
 
   def run(*arguments)
     Open3.capture2e(RbConfig.ruby, script, *arguments)
+  end
+
+  def git?
+    _output, status = Open3.capture2e('git', '--version')
+    status.success?
+  rescue SystemCallError
+    false
   end
 
   # A committed tree holding one library file, and the gem that tree builds. The digest and the byte count the draft
@@ -28,7 +41,18 @@ RSpec.describe 'the draft check' do
     root = Pathname.new(dir).join('tree')
     root.join('lib').mkpath
     root.join('lib', 'one.rb').write("module One\nend\n")
-    root.join('one.gemspec').write(<<~SPEC)
+    root.join('one.gemspec').write(specification)
+    git(root, 'init', '--quiet')
+
+    gem = root.join('one-1.0.0.gem')
+    build(root)
+    { :root => root, :sha => commit(root, 'a tree'), :gem => gem, :digest => Digest::SHA256.file(gem).hexdigest,
+      :bytes => gem.size }
+  end
+
+  # The specification the fixture builds from: one library file, so a build takes a second and there is little to read.
+  def specification
+    <<~SPEC
       Gem::Specification.new do |s|
         s.name = 'one'
         s.version = '1.0.0'
@@ -38,12 +62,6 @@ RSpec.describe 'the draft check' do
         s.license = 'MIT'
       end
     SPEC
-    git(root, 'init', '--quiet')
-
-    gem = root.join('one-1.0.0.gem')
-    build(root)
-    { :root => root, :sha => commit(root, 'a tree'), :gem => gem, :digest => Digest::SHA256.file(gem).hexdigest,
-      :bytes => gem.size }
   end
 
   def git(root, *arguments)
@@ -62,7 +80,12 @@ RSpec.describe 'the draft check' do
   end
 
   # The build the check will also run, at the epoch RubyGems stamps by default, so the two are the same bytes.
+  #
+  # The file modes are written down rather than inherited: a gem stores the mode of every file it carries, so a host
+  # whose umask leaves the group write bit set would build one set of bytes here and the check would build another from
+  # the same commit. The container job runs as root with a umask of 000, which is how this was found.
   def build(root)
+    File.chmod(0o644, root.join('lib', 'one.rb'), root.join('one.gemspec'))
     Open3.capture2e({ 'SOURCE_DATE_EPOCH' => '315619200' }, RbConfig.ruby,
                     '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', 'build', 'one.gemspec',
                     :chdir => root.to_s)
@@ -82,6 +105,26 @@ RSpec.describe 'the draft check' do
     path.write(JSON.generate({ 'tag_name' => 'v1.0.0', 'draft' => true, 'target_commitish' => fixture[:sha],
                                'body' => body, 'assets' => assets }))
     path
+  end
+
+  # A gem stores the mode of every file it carries, so a build whose extraction let the ambient umask through answered
+  # with other bytes on the root container's host than on the ubuntu one, and nine jobs failed on it. The mode is taken
+  # from the commit now, and this example is the fault it was found by.
+  it 'builds the same bytes whatever the ambient umask leaves behind, and so still passes' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture))
+      previous = File.umask(0o000)
+
+      begin
+        output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+      ensure
+        File.umask(previous)
+      end
+
+      expect(status.exitstatus).to eq(0)
+      expect(output).to be_empty
+    end
   end
 
   it 'passes in silence when the draft, its asset and the tree agree' do

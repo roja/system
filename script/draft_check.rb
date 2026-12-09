@@ -114,13 +114,26 @@ class DraftCheck
 
   # The tree the named commit holds, unpacked where this check can build it. An archive of the commit rather than a
   # checkout, so a working copy on another platform, or one with a file half written, cannot answer for the tree.
+  #
+  # Each file's mode is then set from the commit rather than from what the extraction left behind: a gem stores the mode
+  # of every file it carries, so an extraction that let the ambient umask through would build different bytes on a host
+  # that sets it differently. Git records two modes, which is all a gem can hold.
   def extract(temporary)
     tree = Pathname.new(temporary).join('tree')
     tree.mkpath
     archive = Pathname.new(temporary).join('tree.tar')
     run('git', 'archive', '--output', archive.to_s, sha, :chdir => @root.to_s)
     run('tar', '-xf', archive.to_s, '-C', tree.to_s, :chdir => temporary)
+    modes(tree)
     tree
+  end
+
+  # The mode each file in the commit is recorded with, written onto the copy this check builds.
+  def modes(tree)
+    run('git', 'ls-tree', '-r', sha, :chdir => @root.to_s).each_line do |line|
+      mode, _type, _object, path = line.split(/\s+/, 4)
+      File.chmod(mode == '100755' ? 0o755 : 0o644, tree.join(path.strip))
+    end
   end
 
   # The gem the tree builds, at the epoch every release here stamps.
