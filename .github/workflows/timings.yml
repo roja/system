@@ -1,0 +1,42 @@
+name: Timings of the calls that start a platform tool
+
+# `System::Uptime.seconds` and `System::Filesystem.mounts` start PowerShell on Windows, and each runs under a deadline
+# whose job is to keep a wedged tool from hanging a caller. A run of 9 Dec overran the 30 second one on
+# `Ruby 3.1 on windows-latest`, and the readings this project had were the ones a card took by hand on 8 Dec, so the
+# value that failed had no census behind it. This takes one: both calls, a fresh interpreter to each reading, on the
+# runners that hold the tail.
+#
+# It is not a job in `ci.yml`, because nothing it measures is a claim: it is the evidence a deadline decision is made on.
+# Aim it by hand when a deadline is in question, and read the counts past each deadline rather than the middle.
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Readings of each call
+        required: false
+        default: '12'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Ruby ${{ matrix.ruby }} on windows-latest
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.1 is the cell that overran the deadline and 3.4 is the control: the card of 8 Dec read them within 0.08 s of
+        # each other, and this censuses both rather than trusting that.
+        ruby: ['3.1', '3.4']
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+
+      - name: Time the calls
+        run: ruby script/tool_timings.rb --samples ${{ inputs.samples }}
