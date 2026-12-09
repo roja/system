@@ -31,7 +31,7 @@ Usable. CI checks every answer against the platform's own tools on all three, we
 <!-- claims:start -->
 - **correct on the matrix**: 100 (100 to 100), worst case 100. Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap calls**: microseconds a call, once required 0.122 (0.079 to 0.18), worst case 0.18; milliseconds to require 18.82 (15.4 to 66.64), worst case 66.64; milliseconds to the first answer 25.18 (21.76 to 73.28), worst case 73.28. Quick: once loaded, a call costs well under a microsecond.
-- **light**: 87 (87 to 87), worst case 87. 87 KiB installed, with nothing else to install.
+- **light**: 85 (85 to 85), worst case 85. 85 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
