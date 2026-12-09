@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+# The host the container check is shown, chosen by the example that runs it.
+#
+# The check's only input is the container it runs in: `/proc/meminfo` states the machine's memory there while the
+# process is killed at the container's limit, and the CPUs it may run on are a subset of the ones installed. A child is
+# given a whole host here instead, through the adapters the library keeps for presenting another one, so a fault can be
+# shown to the check on any runner and without a container.
+#
+# The example names the host in `PRESENTED_HOST`. Every host here is a machine with 4 GiB and 8 processors, which is
+# what `/proc/meminfo` and `/proc/cpuinfo` state, and the container's own two facts are what the entries differ in: the
+# limit the process is held to, the pages it already holds, and how many CPUs it may run on.
+require 'system'
+require_relative '../../support/cpu_fixture_adapter'
+require_relative '../../support/host_fixture_adapter'
+
+MIB = 1024 * 1024
+
+# What a 4 GiB machine states for itself at rest, with 2 GiB of it available.
+MACHINE = "MemTotal:        4194304 kB\nMemAvailable:    2097152 kB\n"
+
+# What a kernel before 3.14 states: `MemAvailable` arrived with Linux 3.14, so a kernel without it says nothing about
+# what a process can still be given. 200 MiB, which is under the check's limit, so the total is not what refuses it.
+BEFORE_MEMAVAILABLE = "MemTotal:         204800 kB\nMemFree:          102400 kB\n"
+
+# The line the kernel writes for each of the 8 processors the machine has.
+CPUINFO = Array.new(8) { |index| "processor\t: #{index}\n" }.join
+
+HOSTS = {
+  # A container capped at 256 MiB and given two CPUs: the cgroup states both, and the process already holds 100 MiB of
+  # its limit, so what it can still be given is under the cap as well.
+  'capped' => { :meminfo => MACHINE, :limit => 256 * MIB, :usage => 100 * MIB, :nprocessors => 2 },
+  # The same container with no cgroup limit the process can see, so the machine's 4 GiB is the answer it is given.
+  'host_memory' => { :meminfo => MACHINE, :limit => nil, :usage => nil, :nprocessors => 2 },
+  # The same container with nothing answering how many CPUs the process may run on, so `usable` falls back to the count.
+  'installed_cpus' => { :meminfo => MACHINE, :limit => 256 * MIB, :usage => 100 * MIB, :nprocessors => nil },
+  # A kernel before 3.14 inside a container that states no limit: nothing on this host can say what is available.
+  'no_available' => { :meminfo => BEFORE_MEMAVAILABLE, :limit => nil, :usage => nil, :nprocessors => 2 }
+}.freeze
+
+host = HOSTS.fetch(ENV.fetch('PRESENTED_HOST'))
+
+System::Memory.adapter = HostFixtureAdapter.new(
+  :proc_meminfo => host[:meminfo],
+  :cgroup_limit => host[:limit],
+  :cgroup_usage => host[:usage]
+)
+
+System::CPU.adapter = CpuFixtureAdapter.new(
+  :proc_cpuinfo => CPUINFO,
+  :nprocessors => host[:nprocessors]
+)
