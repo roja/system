@@ -17,8 +17,11 @@ on:
         description: The draft to read, by default the newest
         required: false
 
+# `write` rather than `read`, and the job still only reads: a draft release is not returned by the API to a token
+# without push access, so a read-only token sees a repository with no draft in it and the check reports one. Nothing
+# here writes; the scope is what makes the draft visible.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   draft:
