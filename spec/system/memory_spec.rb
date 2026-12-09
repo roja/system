@@ -101,6 +101,18 @@ RSpec.describe System::Memory do
         expect(described_class.available_bytes).to eq(268_435_456 - 134_217_728)
       end
 
+      # A container is killed at its cap, and the pages it holds count against it, so the usage can pass the limit
+      # between the read and the kill: 300 MiB held against a 256 MiB cap is a subtraction below zero, and a caller
+      # dividing by a negative allowance budgets nothing at best. The floor answers that nothing is left rather than a
+      # figure under it.
+      it 'answers nothing available where the cgroup holds more than its limit' do
+        present(:proc_meminfo => fixture('proc_meminfo_linux.txt'),
+                :cgroup_limit => 268_435_456, :cgroup_usage => 300 * 1024 * 1024)
+
+        expect(described_class.total_bytes).to eq(268_435_456)
+        expect(described_class.available_bytes).to eq(0)
+      end
+
       # A cgroup that holds the whole machine imposes nothing: a limit equal to the host's total is not a container
       # cap, and the host's own finer figures stand rather than a coarser subtraction from the same number.
       it 'ignores a limit that is not below the host total' do
