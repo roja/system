@@ -33,6 +33,10 @@ not here.
   not one of the ones `System::Ruby::LANGUAGES` lists, and a fact the gem cannot name is answered as unknown.
 - **`System::Ruby.ruby?` on `truffleruby`**: `true` in 0.1.3, `false` now, for the same reason. Ask
   `System::Ruby.name` when what you mean is "which interpreter", and `System::Ruby.jruby?` when you mean the JVM.
+- **`System::Ruby.jruby?` on JRuby**: `0` in 0.1.3, `true` now, and `System.jruby?` answers the same through its
+  warning, because the value is the answer now, where 0.1.3 had the position a pattern matched at. Both read as true
+  in a condition, so a branch is unaffected and a comparison against `0` is not. Ask `System::Ruby.name` for which
+  interpreter it is.
 
 - **`System::VERSION` is a `String`**: a `Version` object in 0.1.3, from the `version` gem, so `System::VERSION.major`
   answered `"0"` and `bump!` worked. The constant is `"1.0.0"` now, because the gem carries no runtime dependency, and
@@ -44,6 +48,9 @@ not here.
   serving 0.1.3 to any resolver still on an older one.
 - **No runtime dependencies.** 0.1.3 required the `version` gem for `System::VERSION`; that constant is now written in
   `lib/system/version.rb`. Nothing to do, and `version` can leave a lockfile that carried it only for this gem.
+- **`require "system"` loads this library and nothing else, and leaves your `$LOAD_PATH` alone.** 0.1.3 ran
+  `require 'bundler/setup'`, so a gem-installed copy raised `LoadError` inside any application that was not a Bundler
+  one, and it unshifted its own `lib` onto `$LOAD_PATH`. Nothing to do, and no load order to arrange.
 - **`System::CPU.count` raises `System::CPU::UnknownCount` where 0.1.3 returned `1`.** The gem answers a platform fact
   it can establish or says it cannot; a guessed `1` was wrong on every host with more than one CPU. It answers from
   memory after the first call. Rescue the error if you need a fallback, or call `System::CPU.usable` for the count this
@@ -53,6 +60,9 @@ not here.
   is now `System::CPU.usable`. On Windows it asked `Win32_ComputerSystem` for its `NumberOfProcessors`, which counts the
   sockets, and the count now comes from `NUMBER_OF_PROCESSORS`, which counts the CPUs and their cores. On a host where
   `availableProcessors` was the answer you wanted, ask `System::CPU.usable`.
+- **`System::CPU.count` on Linux answers the CPUs a kernel lists without naming them.** Where `/proc/cpuinfo` carries
+  no `processor` lines, which some arm64 kernels do, 0.1.3 counted none of them and answered `0` for a host that has
+  them. The count now falls back to `/sys/devices/system/cpu/present`, which those kernels still write.
 - **The 0.1.0 calls warn once per process.** `System.os`, `System.operating_system`, `System.java?` and
   `System.jruby?` answer what they answered and say, once, which call replaces them, under `-W:deprecated` or
   `Warning[:deprecated]`. Silence them by calling `System::OS.name`, `System::Ruby.java?` and `System::Ruby.jruby?`. A

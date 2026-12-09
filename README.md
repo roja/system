@@ -25,6 +25,8 @@ Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 1.0.0 is the version this tree builds; `~> 0.1.3` still resolves the 2012 release on RubyGems, and `CHANGELOG.md`
 lists every change a 0.1.3 caller has to make.
 
+A second interpreter is answered on two of the three, and Working on it names which.
+
 The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
 the questions this library answers, so a parser that drifts from its platform fails there.
 Beside it: FreeBSD, Ruby head, two locale runs, Alpine, and a container capped at 256 MiB.
