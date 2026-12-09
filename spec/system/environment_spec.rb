@@ -77,6 +77,15 @@ RSpec.describe System::Environment do
       expect(described_class.path?).to be(true)
     end
 
+    # An empty search path is a search path: `PATH=` holds one entry, the current directory, which is how a shell
+    # reads it and how `.executable_exists?` reads the same entry. The variable is held, so the answer is true.
+    it 'answers true where the search path is held but empty' do
+      ENV['PATH'] = ''
+
+      expect(described_class.path).to eq('')
+      expect(described_class.path?).to be(true)
+    end
+
     # Windows holds a variable's name in either case, and it sets the search path as `Path`. An interpreter that does
     # not normalise the names answers nothing for `PATH`, which is what a JVM on Windows did: no search path, so no
     # executable on it. The host is presented as Windows, so the branch that reads the name runs on every runner.
