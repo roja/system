@@ -1,0 +1,169 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'digest'
+require 'json'
+require 'open3'
+require 'pathname'
+require 'rbconfig'
+require 'tmpdir'
+
+# Two readings in two nights were caught by a person measuring after the fact rather than by a check: on 8 Dec a
+# `--check` that opened no file exited 0, and on 9 Dec a docs commit moved the digest of the gem a draft carried while
+# leaving its byte count alone. This is the check that would have found the second, so it is fed a draft that agrees
+# with its tree and then each of the three disagreements a person has had to find by hand.
+RSpec.describe 'the draft check' do
+  def script
+    Pathname.new(__dir__).join('..', '..', 'script', 'draft_check.rb').expand_path.to_s
+  end
+
+  def run(*arguments)
+    Open3.capture2e(RbConfig.ruby, script, *arguments)
+  end
+
+  # A committed tree holding one library file, and the gem that tree builds. The digest and the byte count the draft
+  # will state come from RubyGems' own build of it, never from the check being examined, so an example that agrees with
+  # the check is agreeing with a build rather than with the thing on trial.
+  def tree(dir)
+    root = Pathname.new(dir).join('tree')
+    root.join('lib').mkpath
+    root.join('lib', 'one.rb').write("module One\nend\n")
+    root.join('one.gemspec').write(<<~SPEC)
+      Gem::Specification.new do |s|
+        s.name = 'one'
+        s.version = '1.0.0'
+        s.summary = 'a tree for the draft check to build'
+        s.authors = ['an example']
+        s.files = ['lib/one.rb']
+        s.license = 'MIT'
+      end
+    SPEC
+    git(root, 'init', '--quiet')
+
+    gem = root.join('one-1.0.0.gem')
+    build(root)
+    { :root => root, :sha => commit(root, 'a tree'), :gem => gem, :digest => Digest::SHA256.file(gem).hexdigest,
+      :bytes => gem.size }
+  end
+
+  def git(root, *arguments)
+    output, status = Open3.capture2e('git', *arguments, :chdir => root.to_s)
+    raise "git #{arguments.first} failed:\n#{output}" unless status.success?
+
+    output
+  end
+
+  # Commit what the tree holds now, and answer the commit it made: the check builds a commit, so a tree an example
+  # breaks has to be broken in one.
+  def commit(root, message)
+    git(root, 'add', '--all')
+    git(root, '-c', 'user.email=an@example', '-c', 'user.name=an example', 'commit', '--quiet', '-m', message)
+    git(root, 'rev-parse', 'HEAD').strip
+  end
+
+  # The build the check will also run, at the epoch RubyGems stamps by default, so the two are the same bytes.
+  def build(root)
+    Open3.capture2e({ 'SOURCE_DATE_EPOCH' => '315619200' }, RbConfig.ruby,
+                    '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', 'build', 'one.gemspec',
+                    :chdir => root.to_s)
+  end
+
+  # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
+  def body(fixture, digest: nil, version: '1.0.0')
+    sum = digest || fixture[:digest]
+    "`one-1.0.0.gem` is attached to this release: #{fixture[:bytes]} bytes, sha256 `#{sum}`.\n\n" \
+      "gem install system -v #{version}\n"
+  end
+
+  # The draft release GitHub would answer for this tree, written where the check can read it as though it had asked.
+  def release(dir, fixture, body:, assets: nil)
+    assets ||= [{ 'name' => 'one-1.0.0.gem', 'size' => fixture[:bytes], 'digest' => "sha256:#{fixture[:digest]}" }]
+    path = Pathname.new(dir).join('release.json')
+    path.write(JSON.generate({ 'tag_name' => 'v1.0.0', 'draft' => true, 'target_commitish' => fixture[:sha],
+                               'body' => body, 'assets' => assets }))
+    path
+  end
+
+  it 'passes in silence when the draft, its asset and the tree agree' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(0)
+      expect(output).to be_empty
+    end
+  end
+
+  # The fault of 9 Dec: a commit touches a file the gem ships after the draft was cut, so the draft is internally
+  # consistent, its body still naming the digest of the tree it was cut at, and no longer describes this tree. The
+  # draft's own target is the older commit, which is why a check that took the draft's word for the tree would pass.
+  it 'refuses a draft cut before a later commit to a shipped file, and names both digests' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture))
+      cut = fixture[:digest]
+
+      fixture[:root].join('lib', 'one.rb').write("module One\n  # one more line\nend\n")
+      commit(fixture[:root], 'a change to a shipped file')
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include(cut).and include('but the tree builds')
+    end
+  end
+
+  it 'refuses a body naming a version the tree does not build, and names both' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture, :version => '0.1.3'))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('0.1.3').and include('1.0.0')
+    end
+  end
+
+  # The same fault the other way round, which no other check reads: the body corrected and the attached file not.
+  it 'refuses an asset GitHub carries that the tree does not build, and names both' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      stale = [{ 'name' => 'one-1.0.0.gem', 'size' => fixture[:bytes], 'digest' => "sha256:#{'1' * 64}" }]
+      path = release(dir, fixture, :body => body(fixture), :assets => stale)
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('1' * 64).and include(fixture[:digest])
+    end
+  end
+
+  it 'exits 2 for a draft carrying no asset, rather than passing what it did not read' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture), :assets => [])
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('asset')
+    end
+  end
+
+  it 'exits 2 for a tree that will not build, rather than comparing with nothing' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      fixture[:root].join('one.gemspec').delete
+      fixture[:sha] = commit(fixture[:root], 'remove the gemspec')
+      path = release(dir, fixture, :body => body(fixture))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('no gemspec')
+    end
+  end
+end
