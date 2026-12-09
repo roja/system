@@ -132,17 +132,24 @@ end
 # Windows. Every gem states its version in its own specification, and a gem built before this library moved the constant
 # into `lib/system/version.rb` states it nowhere else, so the specification is where it is read.
 def unpack(artefact, into)
-  package = begin
-    Gem::Package.new(artefact.to_s)
-  rescue StandardError => e
-    raise "#{artefact} is not a gem this check can read: #{e.message}"
-  end
-  package.extract_files(into.to_s)
+  package = read(artefact, into)
 
   library = into.join('lib')
   raise "#{artefact} carries no lib directory" unless library.directory?
 
   [library, package.spec.version.to_s]
+end
+
+# The gem read and extracted, or one line naming the file it could not read: the extraction opens the file too, so it is
+# inside the rescue with the parse rather than after it, where a path nothing wrote was a RubyGems stack with the
+# extraction buried in it.
+def read(artefact, into)
+  package = Gem::Package.new(artefact.to_s)
+  package.extract_files(into.to_s)
+
+  package
+rescue StandardError => e
+  raise "#{artefact} is not a gem this check can read: #{e.message}"
 end
 
 # What a dependent declares about this library, so a reader sees the pin the call is running against.
@@ -250,7 +257,11 @@ Dir.mktmpdir('system-dependents') do |temporary|
 
   version = nil
   if artefact
-    lib, version = unpack(artefact, temporary)
+    lib, version = begin
+      unpack(artefact, temporary)
+    rescue RuntimeError => e
+      abort "dependents: #{e.message}"
+    end
     puts "answering from #{artefact.basename}, which states #{version}"
   end
 

@@ -220,6 +220,23 @@ RSpec.describe 'the dependents check' do
     end
   end
 
+  # The file a version bump leaves behind is one nothing built, and the release is where it is met: a path this check
+  # cannot read is one line naming it, not a RubyGems stack with the extraction buried in it. The example above passes a
+  # real gem, so what this states is the refusal rather than a check that always refuses.
+  it 'refuses a --gem file it cannot read, naming the path rather than raising from inside RubyGems' do
+    Dir.mktmpdir('system-dependents') do |temporary|
+      dependents(File.join(temporary, 'gems'))
+      absent = Pathname.new(temporary).join('system-1.0.1.gem')
+
+      output, status = check('--gem', absent.to_s, '--gems', File.join(temporary, 'gems'))
+
+      expect(status).not_to be_success
+      expect(output).to include("dependents: #{absent} is not a gem this check can read")
+      expect(output).not_to include('rubygems/package')
+      expect(output).not_to include('script/dependents.rb:')
+    end
+  end
+
   # `--gem` takes a path, and an option given none used to reach Pathname as nil, so a reader got a TypeError where the
   # contract is one line naming the option.
   it 'refuses --gem with no value, naming the option, rather than reading nil' do
