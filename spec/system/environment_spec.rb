@@ -164,6 +164,19 @@ RSpec.describe System::Environment do
       expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
     end
 
+    # An empty entry is the current directory wherever it sits on the path, and the trailing position is the one
+    # `split` drops unless it is asked to keep it: a shell reads `PATH=/usr/bin:` as `/usr/bin` and then this
+    # directory, the same way round as `PATH=:/usr/bin` is read the other way.
+    it 'reads an empty entry at the end of the search path as the current directory' do
+      name = System::OS.windows? ? 'trailing-probe.exe' : 'trailing-probe'
+      write_executable(@directory, name)
+      ENV['PATH'] = [File.join(@directory, 'nowhere'), nil].join(File::PATH_SEPARATOR)
+
+      Dir.chdir(@directory) do
+        expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+      end
+    end
+
     # A shell searches the path for a name without a separator in it, and takes a name with one as the file the caller
     # means, which is why an absolute path was never found here: it was joined onto every directory on the path.
     it 'answers for a path the caller named in full, without searching the path' do
