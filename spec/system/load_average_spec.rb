@@ -71,6 +71,25 @@ RSpec.describe System::LoadAverage do
           .to eq([nil, nil, nil])
       end
 
+      # `/proc/loadavg` states the three averages in order and nothing else, so a token that is not a number at all
+      # means the line is not a reading: the two numbers beside it would be handed back as the one- and fifteen-minute
+      # averages from a table this parser did not understand.
+      it 'answers nil when a token on the line is not a number' do
+        present(:proc_loadavg => "1.23 n/a 1.67\n")
+
+        expect([described_class.one_minute, described_class.five_minutes, described_class.fifteen_minutes])
+          .to eq([nil, nil, nil])
+      end
+
+      # A load average counts the threads ready to run, so a negative one is a reading the host cannot have produced,
+      # and a figure below zero would reach a caller as a ratio or a chart.
+      it 'answers nil when a token is below zero' do
+        present(:proc_loadavg => "1.23 -0.42 1.67\n")
+
+        expect([described_class.one_minute, described_class.five_minutes, described_class.fifteen_minutes])
+          .to eq([nil, nil, nil])
+      end
+
       # The platform has no such figure, so every average answers nil rather than a zero a caller would chart as a
       # real reading, and nothing is run to look for one.
       it 'answers nil on Windows, which reports no load average' do
