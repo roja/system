@@ -69,12 +69,14 @@ RSpec.describe 'the size check' do
     end
   end
 
-  it 'passes on this tree, stating the figures it measured rather than the ones it was told' do
+  it 'passes on this tree, stating the figure it measured rather than the one it was told' do
     output, status = check
 
     expect(status).to be_success, output
     expect(output).to match(/^ok: it unpacks to \d+ KiB, which is the figure the README states$/)
-    expect(output).to match(/^ok: its \.gem is \d+ KiB, which is the figure the README states$/)
+    # The README states no size for the served file, so there is nothing to hold that figure against and the check
+    # leaves it out rather than passing it: a line here would claim a reading the README does not ask for.
+    expect(output).not_to include('its .gem is')
   end
 
   it 'refuses a README whose installed figure is not the gem it builds, naming both numbers' do
