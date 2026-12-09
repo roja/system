@@ -103,10 +103,14 @@ RSpec.describe System::CPU do
         expect(described_class.count).to eq(18)
       end
 
-      # Windows states the count in an environment variable, and a variable holding something else is no answer.
+      # Windows states the count in an environment variable, and a variable holding something else is no answer. A
+      # number followed by text is the case that separates refusing the value from reading its digits: `'16 cpus'.to_i`
+      # answers 16, which is a guessed count a caller puts straight into a pool size.
       it 'ignores an environment variable that is not a number' do
         present(:unix => false, :number_of_processors => 'unknown')
+        expect { described_class.count }.to raise_error(System::CPU::UnknownCount)
 
+        present(:unix => false, :number_of_processors => '16 cpus')
         expect { described_class.count }.to raise_error(System::CPU::UnknownCount)
       end
 
