@@ -1,0 +1,48 @@
+name: The jobs a green badge hid
+
+# Two jobs in ci.yml are marked `continue-on-error: true`, `head` and `JRuby on Windows`, so either can fail while the
+# run concludes `success` and the badge stays green. A run of 8 Dec did exactly that: `JRuby on Windows` failed a new
+# example and the run's conclusion was success, and the failure was found by opening the job list beside it.
+#
+# `script/allowed_failures.rb` names those jobs, but a check nobody runs reports nothing, so this calls it on the run
+# that has just finished. It speaks only about a run the badge calls green: on any other run the conclusion already
+# says something went wrong, and an allowed failure is invisible only where the conclusion says it passed.
+#
+# It cannot be a job in ci.yml, because it reads the job list of the run it is part of, which is not finished while
+# any job in it is still running. So the trigger sits on the finished run, and `ci.yml` is unchanged: the job set the
+# support claim rests on is the one it was.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  # Aimed at a past run by hand, which is how the known fault is shown to it.
+  workflow_dispatch:
+    inputs:
+      id:
+        description: The run of CI to read
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  hidden:
+    name: Name the jobs a green badge hid
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      # The run's own answer, asked once here and read by the script: silence and zero mean every job did its work,
+      # a job that did not is named, and a run that cannot be read at all is refused rather than passed.
+      - name: Read the job list of the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id || github.event.inputs.id }}
+        run: gh run view "$RUN" --json conclusion,jobs | ruby script/allowed_failures.rb
