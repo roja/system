@@ -251,10 +251,12 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
 
-      - name: Build the gem
-        run: gem build system.gemspec
+      # Written to a path with no version in it, so the name the check is given is one this step made rather than one a
+      # version bump has to edit here as well as in `lib/system/version.rb`.
+      - name: Build the gem, at a path with no version in it
+        run: gem build system.gemspec --output "$RUNNER_TEMP/system.gem"
 
       # The published `sys_lib_detector`, `rbgo` and `rack-jsonz`, and the three projects outside RubyGems found calling
       # this library, each making its own call against the built gem rather than against the checkout.
       - name: Run each dependent and each known user against the built gem
-        run: ruby script/dependents.rb --gem system-1.0.0.gem
+        run: ruby script/dependents.rb --gem "$RUNNER_TEMP/system.gem"
