@@ -24,6 +24,20 @@ RSpec.describe System::CPU do
 
       expect(System::CPU::Adapter.new.proc_cpuinfo).to be_nil
     end
+
+    # The other half of that source: on a host that has the file and may read it, the answer is what the file holds.
+    # Every example that reaches the count presents a host instead, so this read is the one the suite never takes.
+    it 'answers what /proc/cpuinfo holds where the host has one' do
+      path = System::CPU::Adapter::PROCESSOR_INFO
+      content = "processor\t: 0\nprocessor\t: 1\n"
+
+      allow(File).to receive(:exist?).and_call_original
+      allow(File).to receive(:exist?).with(path).and_return(true)
+      allow(File).to receive(:read).and_call_original
+      allow(File).to receive(:read).with(path).and_return(content)
+
+      expect(System::CPU::Adapter.new.proc_cpuinfo).to eq(content)
+    end
   end
 
   describe '.count' do
