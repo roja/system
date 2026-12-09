@@ -148,6 +148,58 @@ RSpec.describe 'the published gem check' do
     end
   end
 
+  # The job that checks a release fetches the file rather than being handed one, and no example could reach that route
+  # while every example passed `--gem-file`: a file this check fetched from another name, or from a directory a previous
+  # run left behind, would have been found by hand once the release was public. `--from DIR` is where the file a fetch
+  # would have written already stands, so the route the workflow runs is stated without a network: the check finds the
+  # file in the directory rather than building its name, because the gem's name is RubyGems' to state.
+  it 'reads the file a fetch would have written, found in the directory it is given' do
+    Dir.mktmpdir('system-published') do |temporary|
+      served = Pathname.new(temporary).join('served')
+      FileUtils.mkdir_p(served)
+      artefact = build_tree(served)
+      output, status = check('--version', version, '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--from', served.to_s)
+
+      expect(status).to be_success, output
+      expect(output).to include('ok: it installs outside a checkout, stating the version it publishes')
+      expect(output).to include('ok: it answers the CPU count the host reports')
+      expect(output).to include("published: system #{version}")
+    end
+  end
+
+  # A directory holding no gem is the refusal of the fetch that would have written one, and it says so: the faults this
+  # replaces were a size read from a path nothing wrote and an `Errno::ENOENT` from the digest, both of which send a
+  # reader to the release's figures for a file that was never there.
+  it 'refuses when the fetch finds no gem, naming the fetch rather than a check reading it' do
+    Dir.mktmpdir('system-published') do |temporary|
+      empty = Pathname.new(temporary).join('empty')
+      FileUtils.mkdir_p(empty)
+      output, status = check('--version', version, '--digest', '2' * 64, '--bytes', '28672', '--from', empty.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include("gem fetch system --version #{version} found 0 gems")
+      expect(output).not_to include('refused: the file is the size')
+      expect(output).not_to include('Errno')
+    end
+  end
+
+  # The two routes differ in where the bytes come from and in nothing else: a check that answered one file one way when
+  # it was handed it and another when a fetch wrote it would be comparing the release against the wrong copy.
+  it 'answers the same file the same way, fetched or handed' do
+    Dir.mktmpdir('system-published') do |temporary|
+      served = Pathname.new(temporary).join('served')
+      FileUtils.mkdir_p(served)
+      artefact = build_tree(served)
+      figures = ['--version', version, '--digest', digest_of(artefact), '--bytes', artefact.size.to_s]
+      handed, = check(*figures, '--gem-file', artefact.to_s)
+      fetched, = check(*figures, '--from', served.to_s)
+
+      expect(fetched).to eq(handed)
+      expect(fetched).to include("published: system #{version}")
+    end
+  end
+
   # `--bytes` and `--gem-file` are the two options whose value is constructed as it is read, so a nil reached `Integer`
   # and `Pathname` and the reader saw a TypeError from the interpreter where the contract is one line naming the option.
   it 'refuses --bytes with no value, naming the option, rather than reading nil' do
