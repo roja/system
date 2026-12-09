@@ -42,6 +42,37 @@ RSpec.describe System::Helpers::Child do
     it 'answers a child that finishes inside its deadline' do
       expect(described_class.run(RbConfig.ruby, '-e', 'print 42', :deadline => 30)).to eq('42')
     end
+
+    # The one host this module declines to answer on. JRuby on Windows keeps none of a child's redirects, so the pipe
+    # reads empty and a tool that answered is read as a tool that printed nothing, and the library answers nil rather
+    # than guessing. The examples above skip on that host, which is why nothing here could state it without standing in
+    # for the interpreter.
+    context 'on a host whose children cannot be read' do
+      it 'answers nil on JRuby on Windows rather than a tool that printed nothing' do
+        stub_const('JRUBY_VERSION', '9.4.5.0')
+        allow(System::OS).to receive(:windows?).and_return(true)
+
+        expect(described_class.run(RbConfig.ruby, '-e', 'print 42')).to be_nil
+      end
+
+      # The refusal is the host's, not the interpreter's. JRuby on Linux and on macOS delivers what a child writes, and
+      # a refusal that covered every JRuby would answer nothing to every caller on two supported platforms.
+      it 'reads what a child writes on JRuby where the host is not Windows' do
+        stub_const('JRUBY_VERSION', '9.4.5.0')
+        allow(System::OS).to receive(:windows?).and_return(false)
+
+        expect(described_class.run(RbConfig.ruby, '-e', 'print 42')).to eq('42')
+      end
+
+      # And it is the interpreter's, not Windows': MRI on Windows delivers what a child writes, so the same host with
+      # the other interpreter answers a read.
+      it 'reads what a child writes on Windows where the interpreter is not JRuby' do
+        hide_const('JRUBY_VERSION')
+        allow(System::OS).to receive(:windows?).and_return(true)
+
+        expect(described_class.run(RbConfig.ruby, '-e', 'print 42')).to eq('42')
+      end
+    end
   end
 
   describe '.run_bytes' do
