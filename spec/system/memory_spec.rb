@@ -185,6 +185,25 @@ RSpec.describe System::Memory do
         end
       end
 
+      # A host that keeps the older hierarchy states its limit under the memory controller's own directory, and keeps
+      # no `memory.max` above it, so the second route in `cgroup_limit` is the one that answers. The limit sits at the
+      # path `/proc/self/cgroup` names for that hierarchy rather than at its root, which is what makes this example say
+      # that route is read at all.
+      it 'reads the limit from the version 1 hierarchy where the host keeps no version 2 one' do
+        Dir.mktmpdir('cgroups') do |root|
+          FileUtils.mkdir_p(File.join(root, 'v2'))
+          FileUtils.mkdir_p(File.join(root, 'v1', 'docker', 'abc'))
+          File.write(File.join(root, 'v1', 'docker', 'abc', 'memory.limit_in_bytes'), "134217728\n")
+
+          adapter = described_class::Adapter.new
+          stub_const('System::Memory::Adapter::CGROUP_V2', File.join(root, 'v2'))
+          stub_const('System::Memory::Adapter::CGROUP_V1', File.join(root, 'v1'))
+          allow(adapter).to receive(:process_cgroups).and_return("12:memory:/docker/abc\n11:cpu,cpuacct:/docker/abc\n")
+
+          expect(adapter.cgroup_limit).to eq(134_217_728)
+        end
+      end
+
       # The figures the limit is read from are the ones on the cgroup that holds this process, closest first.
       it 'reads what this process holds from its own cgroup rather than from the root' do
         Dir.mktmpdir('cgroups') do |root|
