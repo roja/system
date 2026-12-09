@@ -18,12 +18,15 @@ RSpec.describe 'the packaging check' do
     Pathname.new(__dir__).join('..', '..').expand_path
   end
 
-  # The check in this tree, run against a tree of the example's choosing: its own, or a copy holding a known fault.
+  # The check in this tree, run against a tree of the example's choosing: its own, or a copy holding a known fault. Its
+  # output is put through the replacement the library makes to a name it answers, because the gem's own build and
+  # install write in the job's codepage on Windows, and a String holding those bytes raises when it is compared.
   def check(root: nil)
     arguments = [repository.join('script', 'packaging_check.rb').to_s]
     arguments += ['--root', root.to_s] unless root.nil?
 
-    Open3.capture2e(RbConfig.ruby, *arguments)
+    output, status = Open3.capture2e(RbConfig.ruby, *arguments)
+    [output.dup.force_encoding(Encoding::UTF_8).scrub, status]
   end
 
   # A copy of this tree rather than a fixture of the example's own, because the check reads a version, an OS name and a
