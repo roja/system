@@ -23,9 +23,10 @@ require 'tmpdir'
 
 # The size the README states, against the size of the gem this tree builds.
 class SizeCheck
-  # The two places the README states what the gem takes installed, and the one place it states what the file it is
-  # served as costs. The installed figure is stated twice, in the prose and in the rendered claims block, and a check
-  # that read only one of them would pass while the other told a reader something else.
+  # The places the README states what the gem takes installed. The rendered claims block is now the only one: the
+  # prose sentence beside it went with the rewrite that gave each claim a single line, and its pattern stays, so a
+  # README that states the figure twice is still checked at both. The size of the file it is served as is stated by
+  # the release body, which `script/release_notes.rb --check` reads against the artefact.
   INSTALLED = [/unpacks to ([\d,]+) KiB/, /([\d,]+) KiB installed/].freeze
   ARTEFACT = [/`\.gem` is ([\d,]+) KiB/].freeze
 

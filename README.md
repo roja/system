@@ -10,55 +10,36 @@
   <a href="https://rubygems.org/gems/system"><img src="https://img.shields.io/gem/v/system?style=flat&label=gem" alt="Gem version"></a>
 </p>
 
-System answers what the host is: its operating system, CPU count, memory, the machines it can run on, how long
-it has been up, how loaded it is, what is mounted and what is in the environment. Every answer comes from the source the
-platform itself keeps, so there is nothing to compile and nothing else to install.
+System tells a Ruby program what it's running on: the operating system, how many CPUs it has and how many it may use,
+how much memory there is, and how long the machine has been up. It also says how busy it is, what's mounted and what
+is in the environment. It asks the platform's own sources for each answer, so there's nothing to compile and nothing else to
+install.
 
-It was first written in 2010 by Roja Buck and Ryan Scott Lewis. 1.0.0 is the first supported release since 0.1.3 in
-2012: it keeps every 0.1.3 call working, the changes are in `CHANGELOG.md`, and it builds the memory, uptime, load and
-mount modules the old README promised.
+Ryan Scott Lewis and I wrote it in 2010, because my research needed a program to know what kind of machine it was on and
+how much it could ask of it. It sat quietly for years while people kept finding it, so this release brings it up to date
+and finally builds the memory, uptime, load and disk parts the old README promised. Anything written against 0.1.3
+should still work, and [the changelog](CHANGELOG.md) lists every place an answer changed.
 
 ## Status
 
 Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
 
-1.0.0 is the version this tree builds; `~> 0.1.3` still resolves the 2012 release on RubyGems, and `CHANGELOG.md`
-lists every change a 0.1.3 caller has to make.
+1.0.0 is the version this tree builds.
 
-A second interpreter is answered on two of the three, and Working on it names which.
-
-The CI matrix is 15 cells, three operating systems by five Ruby releases, and each cell asks the platform's own tools
-the questions this library answers, so a parser that drifts from its platform fails there.
-Beside it: FreeBSD, Ruby head, two locale runs, Alpine, and a container capped at 256 MiB.
-The whole matrix runs weekly as well as on every push, so a green badge says when the matrix was last asked rather than
-only that some commit passed.
-
-How fast it is, on one 48-core Linux host and Ruby 3.4.13, against the four things you would otherwise ask.
-Each row is one `require` and the first answer, then what each answer after that costs:
-
-| For the CPU count | `require` and first answer | each call after |
-| --- | --- | --- |
-| `System::CPU.count` | 25 ms | 0.12 us |
-| `Etc.nprocessors`, the standard library | 1.6 ms | 0.92 us |
-| `sys-cpu` | 29 ms | 0.09 us |
-| `facter` | 0.33 s | 1.7 us |
-| `ohai` | 1.7 s | 2.5 us |
-
-Medians of several runs on one shared host: read them as magnitudes.
-`System::CPU.count` answers from memory after its first call, which keeps every call after that cheaper than asking the
-standard library again; `System::OS.name` costs 20 ms to require and then answers from memory the same way, since the
-platform a host runs cannot change under the process, and `System::CPU.usable` beside it reads afresh because a running
-process can be moved between CPUs.
-The gem unpacks to 87 KiB and its `.gem` is 28 KiB, against 1.8 MiB for `sys-cpu` and `ffi` together; every figure here
-is measured in [docs/evidence.md](docs/evidence.md).
+Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
 <!-- claims:start -->
-- **correct on the matrix**: 100 (100 to 100), worst case 100. Every cell of the matrix answers what the platform it ran on answers.
-- **cheap calls**: microseconds a call, once required 0.122 (0.079 to 0.18), worst case 0.18; milliseconds to require 18.82 (15.4 to 66.64), worst case 66.64; milliseconds to the first answer 25.18 (21.76 to 73.28), worst case 73.28. A call costs about a tenth of a microsecond, cheaper than asking the standard library again.
-- **light**: 87 (87 to 87), worst case 87. 87 KiB installed, and nothing else to install.
+- **correct on the matrix**: 100 (100 to 100), worst case 100. Every answer matches what the platform's own tools say, on every system CI runs.
+- **cheap calls**: microseconds a call, once required 0.122 (0.079 to 0.18), worst case 0.18; milliseconds to require 18.82 (15.4 to 66.64), worst case 66.64; milliseconds to the first answer 25.18 (21.76 to 73.28), worst case 73.28. Quick: once loaded, a call costs well under a microsecond.
+- **light**: 87 (87 to 87), worst case 87. 87 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
+The measurements behind those figures, and what each was compared against, are in
+[docs/evidence.md](docs/evidence.md).
+
 ## Quick start
+
+Install it:
 
 ```console
 $ gem install system
@@ -104,22 +85,11 @@ System::Environment.path                       # => The PATH this process was gi
 System::Environment.executable_exists?("ruby") # => Is ruby on the PATH?
 ```
 
-The name is a Symbol and each name is a constant, so `System::OS.name == System::OS::OSX` and a `case` over the
-constants are both tests that hold on a Mac. The system within a family is a class in `System::OS::Types`
-(`Types::FreeBSD < Types::BSD < Types::UNIX`), which `System::OS.current` answers and which compares equal to its own
-Symbol; `System::OS.flavour` names what a family folds: `:freebsd` on a host named `:bsd`, `:cygwin` on one named
-`:windows`.
-
-`System::CPU.count` is the CPUs installed, read once because that changes only on CPU hotplug. `System::CPU.usable` is
-the number this process may use, smaller under `taskset`, a container's cpuset or a JVM limit, and read on every call
-because a running process can be moved. It counts CPUs, so a cgroup quota is not counted, and where no path can answer it
-raises `System::CPU::UnknownCount` naming everything it tried.
-
-`System::Memory` answers a container's own limit where one is set below the host's total, because that limit is what the
-process is held to. `System::Filesystem.mounts` reads the table as bytes and answers each name as UTF-8, replacing bytes
-that are not, so a mount point in the user's own alphabet is a path like any other under `LANG=C`. Every platform tool
-runs under a deadline, so a call raises `System::Helpers::Child::TimedOut` rather than waiting on a wedged one. On
-Windows every drive is answered, a mapped or substituted one among them.
+The OS name is a Symbol, so `System::OS.name == System::OS::OSX` and a `case` over the names both work.
+`System::CPU.count` is the CPUs installed; `System::CPU.usable` is how many this process may actually use, which is
+fewer under `taskset`, a container or a JVM limit. Memory answers a container's own limit where there is one, because
+that's what the process is held to. If a platform tool hangs, the call gives up after a deadline and says so, instead of
+waiting forever.
 
 ## Working on it
 
@@ -131,8 +101,8 @@ $ ruby script/packaging_check.rb        # build the gem, install it in an empty 
 $ ruby script/dependents.rb --gems      # the gems that depend on this one, and the projects found calling it
 ```
 
-JRuby is supported on Linux and macOS, where CI runs it; a JVM on Windows does not pass the suite yet. A change that
-adds an answer adds the example comparing it with the platform's own tool in `spec/system/platform_spec.rb`.
+JRuby runs in CI on Linux and macOS; it doesn't pass on Windows yet. If you add an answer, add the example in
+`spec/system/platform_spec.rb` that checks it against the platform's own tool.
 
 ## Licence
 
