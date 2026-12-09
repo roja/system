@@ -106,12 +106,28 @@ RSpec.describe 'the draft check' do
       "gem install system -v #{version}\n"
   end
 
+  # One release as the API answers it, before it is written down: its tag, whether it is still a draft, the commit it
+  # names, what its body states, when it was cut and the file beside it.
+  def entry(fixture, **stated)
+    assets = stated.delete(:assets) || [{ 'name' => 'one-1.0.0.gem', 'size' => fixture[:bytes],
+                                          'digest' => "sha256:#{fixture[:digest]}" }]
+    { 'tag_name' => stated.fetch(:tag, 'v1.0.0'), 'draft' => stated.fetch(:draft, true),
+      'target_commitish' => fixture[:sha], 'body' => stated.fetch(:body),
+      'created_at' => stated.fetch(:created_at, '2026-12-10T00:00:00Z'), 'assets' => assets }
+  end
+
   # The draft release GitHub would answer for this tree, written where the check can read it as though it had asked.
   def release(dir, fixture, body:, assets: nil)
-    assets ||= [{ 'name' => 'one-1.0.0.gem', 'size' => fixture[:bytes], 'digest' => "sha256:#{fixture[:digest]}" }]
     path = Pathname.new(dir).join('release.json')
-    path.write(JSON.generate({ 'tag_name' => 'v1.0.0', 'draft' => true, 'target_commitish' => fixture[:sha],
-                               'body' => body, 'assets' => assets }))
+    path.write(JSON.generate(entry(fixture, :body => body, :assets => assets)))
+    path
+  end
+
+  # Every release the repository carries, written the same way, which is how a fault is shown to the route that chooses
+  # one of them: `--release` hands over a release already chosen, and this hands over the room it was chosen from.
+  def releases(dir, entries)
+    path = Pathname.new(dir).join('releases.json')
+    path.write(JSON.generate(entries))
     path
   end
 
@@ -215,6 +231,85 @@ RSpec.describe 'the draft check' do
 
       expect(status.exitstatus).to eq(2)
       expect(output).to include('no gemspec')
+    end
+  end
+
+  # The route `draft.yml` runs asks GitHub for the releases a repository carries and chooses one, and nothing stated
+  # that choice: the newest draft is the one a publish would carry, a published release is not a draft at all, and an
+  # older draft states the figures of the tree it was cut from. Each of the other two fails this example by name, so a
+  # choice that went to either of them is not a silent pass.
+  it 'reads the newest draft out of the releases the repository carries, not a published release or an older draft' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = releases(dir, [
+                        entry(fixture, :tag => 'v0.9.0', :draft => false, :created_at => '2026-12-11T00:00:00Z',
+                                       :body => body(fixture, :digest => '0' * 64)),
+                        entry(fixture, :tag => 'v0.1.0', :created_at => '2026-12-01T00:00:00Z',
+                                       :body => body(fixture, :digest => '1' * 64)),
+                        entry(fixture, :tag => 'v1.0.0', :body => body(fixture))
+                      ])
+
+      output, status = run('--releases', path.to_s, '--root', fixture[:root].to_s)
+
+      expect([status.exitstatus, output]).to eq([0, ''])
+    end
+  end
+
+  # A tag names the one draft a caller means, which is how the workflow asks for a draft that is not the newest.
+  it 'reads the draft the tag names, and names the figures that disagree when that draft is behind the tree' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = releases(dir, [
+                        entry(fixture, :tag => 'v0.1.0', :created_at => '2026-12-01T00:00:00Z',
+                                       :body => body(fixture, :digest => '1' * 64)),
+                        entry(fixture, :tag => 'v1.0.0', :body => body(fixture))
+                      ])
+
+      output, status = run('--releases', path.to_s, '--tag', 'v1.0.0', '--root', fixture[:root].to_s)
+      expect([status.exitstatus, output]).to eq([0, ''])
+
+      output, status = run('--releases', path.to_s, '--tag', 'v0.1.0', '--root', fixture[:root].to_s)
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('1' * 64).and include(fixture[:digest])
+    end
+  end
+
+  it 'exits 2 for a tag no draft carries, rather than holding the newest one against the tree' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = releases(dir, [entry(fixture, :body => body(fixture))])
+
+      output, status = run('--releases', path.to_s, '--tag', 'v9.9.9', '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('no draft release tagged v9.9.9')
+    end
+  end
+
+  # A command that failed, or an API that answered about something else, gives a body that is not the room to choose
+  # from: read as one, a pair answers nil for its tag and the comparison dies there instead of the check refusing.
+  it 'exits 2 for an answer that is no list of releases, naming what came back' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = Pathname.new(dir).join('releases.json')
+      path.write(JSON.generate({ 'message' => 'Not Found' }))
+
+      output, status = run('--releases', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('not a list of releases')
+      expect(output).not_to include('NoMethodError')
+    end
+  end
+
+  it 'exits 2 for a releases file it cannot read, naming the file' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+
+      output, status = run('--releases', Pathname.new(dir).join('nosuch.json').to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('nosuch.json')
     end
   end
 end
