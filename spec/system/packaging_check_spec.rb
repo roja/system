@@ -51,9 +51,21 @@ RSpec.describe 'the packaging check' do
     end
   end
 
+  # Whether this host can run the check at all: it builds with `gem`, and a JVM on Windows has no command by that name
+  # for the script to start, so the job that runs this suite there fails on the shell rather than on the fault.
+  def gem_command?
+    _output, status = Open3.capture2e('gem', '--version')
+
+    status.success?
+  rescue SystemCallError
+    false
+  end
+
   # `System::Memory` is registered for a read on first naming, so a gem without it requires cleanly and fails at the
   # example's first memory call: the fault a caller meets is a file the gem does not carry, named as a load failure.
   it 'refuses a gem whose file list leaves out a library file the README example calls' do
+    skip 'this host has no gem command, which is what the check builds with' unless gem_command?
+
     Dir.mktmpdir('system-packaging') do |temporary|
       root = copy(Pathname.new(temporary).join('tree'), :leaving_out => 'lib/system/memory.rb')
       output, status = check(:root => root)
