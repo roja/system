@@ -82,19 +82,32 @@ end
 if $PROGRAM_NAME == __FILE__
   options = { :samples => 12, :calls => ToolTimings::CALLS.keys, :json => false }
 
-  OptionParser.new do |parser|
-    parser.banner = 'usage: ruby script/tool_timings.rb [--samples N] [--call NAME] [--json]'
-    parser.on('--samples N', Integer, 'readings of each call, which defaults to twelve') do |count|
-      options[:samples] = count
-    end
-    parser.on('--call NAME', 'the call to time, which defaults to every one named') do |name|
-      abort "no call named #{name}: the ones this times are #{ToolTimings::CALLS.keys.join(', ')}" unless
-        ToolTimings::CALLS.key?(name)
+  begin
+    OptionParser.new do |parser|
+      parser.banner = 'usage: ruby script/tool_timings.rb [--samples N] [--call NAME] [--json]'
+      parser.on('--samples N', Integer, 'readings of each call, which defaults to twelve') do |count|
+        options[:samples] = count
+      end
+      parser.on('--call NAME', 'the call to time, which defaults to every one named') do |name|
+        abort "no call named #{name}: the ones this times are #{ToolTimings::CALLS.keys.join(', ')}" unless
+          ToolTimings::CALLS.key?(name)
 
-      options[:calls] = [name]
-    end
-    parser.on('--json', 'print one object rather than a line for each reading') { options[:json] = true }
-  end.parse!
+        options[:calls] = [name]
+      end
+      parser.on('--json', 'print one object rather than a line for each reading') { options[:json] = true }
+    end.parse!
+  rescue OptionParser::ParseError => e
+    warn "tool_timings: #{e.message} (--samples N, --call NAME, --json)"
+    exit 2
+  end
+
+  # A census of no readings answers a median of nothing, and the line around it still reads as a census of the calls it
+  # names, so a count the readings cannot be taken from is refused rather than printed. The count arrives as free text
+  # from a dispatch form, which is where a zero comes from.
+  if options[:samples] < 1
+    warn 'tool_timings: --samples takes a count of one or more (--samples N, --call NAME, --json)'
+    exit 2
+  end
 
   censuses = options[:calls].to_h do |name|
     readings = []

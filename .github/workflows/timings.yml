@@ -46,5 +46,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
 
+      # The count is free text in the dispatch form, so it is the script that bounds it: a count below one is refused
+      # with one line naming the option and exits 2, rather than printing a census of no readings.
       - name: Time the calls
         run: ruby script/tool_timings.rb --samples ${{ inputs.samples || '12' }}
