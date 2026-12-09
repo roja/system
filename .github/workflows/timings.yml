@@ -9,6 +9,14 @@ name: Timings of the calls that start a platform tool
 # It is not a job in `ci.yml`, because nothing it measures is a claim: it is the evidence a deadline decision is made on.
 # Aim it by hand when a deadline is in question, and read the counts past each deadline rather than the middle.
 on:
+  # A change to the instrument, or to this file, is the one thing worth seeing run before it is relied on: the pull
+  # request that touches either aims it, so a census that stopped working is found there rather than on the day a
+  # deadline is in question.
+  pull_request:
+    paths:
+      - script/tool_timings.rb
+      - spec/system/tool_timings_spec.rb
+      - .github/workflows/timings.yml
   workflow_dispatch:
     inputs:
       samples:
@@ -39,4 +47,4 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
 
       - name: Time the calls
-        run: ruby script/tool_timings.rb --samples ${{ inputs.samples }}
+        run: ruby script/tool_timings.rb --samples ${{ inputs.samples || '12' }}
