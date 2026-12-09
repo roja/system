@@ -13,20 +13,31 @@ require 'system/version'
 #
 # System offers a simple to use interface to gather an array of information including; OS, CPU, Filesystem, etc..
 #
+# Each component below is registered rather than read: the constant resolves exactly as it did, and the file behind it
+# is read the first time a caller names it, so a process that asks one question pays for the files that answer it and no
+# others. `rbconfig` and the version are read above, because the entry point itself needs them.
+#
 # @since 0.1.0
 class System
+  # The helpers are one namespace across three files, so the namespace is declared here and each file registers under
+  # it.
+  module Helpers
+    autoload :Child, 'system/helpers/child'
+    autoload :Powershell, 'system/helpers/powershell'
+    autoload :HasAttributes, 'system/helpers/has_attributes'
+  end
+
+  autoload :Ruby, 'system/ruby'
+  autoload :OS, 'system/os'
+  autoload :CPU, 'system/cpu'
+  autoload :Memory, 'system/memory'
+  autoload :Uptime, 'system/uptime'
+  autoload :LoadAverage, 'system/load_average'
+  autoload :Filesystem, 'system/filesystem'
+  autoload :Environment, 'system/environment'
+  autoload :Dimensions, 'system/dimensions'
 end
 
-# Local includes
-require 'system/helpers/child'
-require 'system/helpers/powershell'
-require 'system/ruby'
-require 'system/os'
-require 'system/cpu'
-require 'system/memory'
-require 'system/uptime'
-require 'system/load_average'
-require 'system/filesystem'
-require 'system/environment'
-require 'system/dimensions'
+# The 0.1 layer is read here rather than registered: its calls are class methods, and a method cannot be registered for
+# a later read the way a constant can.
 require 'system/backwards_compatibility'
