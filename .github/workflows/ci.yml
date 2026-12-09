@@ -178,8 +178,15 @@ jobs:
       - name: Install the one gem the suite needs
         run: gem install rspec --no-document
 
-      # A JVM's build configuration names no vendor, so this is the only job where a Mac on JRuby is asked what it is:
-      # it answered :darwin here, where 0.1.3 answered :osx, and the Linux job cannot see the difference.
+      # A Mac on JRuby is the one host where the platform string is not enough to type the system, and what a JVM's
+      # build configuration names there is not recorded anywhere else, so this job prints it rather than leaving it to
+      # be assumed. The Linux job cannot see the difference: its host is not darwin at all.
+      - name: Read what this JVM's build configuration names
+        run: |
+          ruby -Ilib -rsystem -e 'print "build_vendor=", RbConfig::CONFIG["build_vendor"].inspect, " host_os=", RbConfig::CONFIG["host_os"].inspect, " platform=", RUBY_PLATFORM.inspect, " name=", System::OS.name.inspect, "\n"'
+
+      # The suite accepts :osx or :darwin for this host, so it passes whichever way the read above lands and cannot tell
+      # a right answer from a wrong one.
       - name: Test
         run: rspec spec
 
