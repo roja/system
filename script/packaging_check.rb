@@ -3,14 +3,29 @@
 # Builds the gem, installs it into an empty gem directory, and runs the README's example against the installed gem from
 # outside this tree. A file left out of the gemspec, or a `require` that only works from the checkout, fails here.
 #
-#   ruby script/packaging_check.rb
+#   ruby script/packaging_check.rb             # this tree
+#   ruby script/packaging_check.rb --root DIR  # the tree in DIR, which is how a fault is shown to it
+#
+# A check is worth what the faults it refuses are worth, and the fault it exists for is a gem that leaves a file out, so
+# it takes another root: a copy of the tree whose gemspec lists one file fewer is refused, where a checkout it could
+# only be pointed at was a tree nothing could be wrong with.
 
 require 'fileutils'
 require 'open3'
+require 'optparse'
 require 'pathname'
 require 'tmpdir'
 
-ROOT = Pathname.new(__dir__).join('..').expand_path
+options = { :root => Pathname.new(__dir__).join('..').expand_path }
+
+OptionParser.new do |parser|
+  parser.banner = 'usage: ruby script/packaging_check.rb [--root DIR]'
+  parser.on('--root DIR', 'the tree to build and install, which defaults to the one this script is in') do |directory|
+    options[:root] = Pathname.new(directory).expand_path
+  end
+end.parse!
+
+ROOT = options[:root]
 
 def run(command, directory: ROOT, env: {})
   output, status = Open3.capture2e(env, *command, :chdir => directory.to_s)
