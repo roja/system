@@ -25,6 +25,14 @@ RSpec.describe 'the release check' do
     File.read(repository.join('lib', 'system', 'version.rb'))[/VERSION = '([^']+)'/, 1]
   end
 
+  # What RubyGems answers under this gem's name, written where the check can read it as though it had asked, which is
+  # how a fault is shown to the query without a network.
+  def answer(dir, body)
+    path = Pathname.new(dir).join('answer.json')
+    path.binwrite(body)
+    path
+  end
+
   # A tree the check can be pointed at: a version file, a CHANGELOG and one library file to tag.
   def tree(version:, changelog:, source: "# frozen_string_literal: true\n")
     Dir.mktmpdir('system-release') do |temporary|
@@ -98,6 +106,76 @@ RSpec.describe 'the release check' do
       expect(status.exitstatus).to eq(2), output
       expect(output).to include('--published')
       expect(output).not_to include('NoMethodError')
+    end
+  end
+
+  # The fault of 10 Dec: a gem name RubyGems has never carried answers 404 with `This rubygem could not be found.` and a
+  # zero from curl, so the body reached the parser and the gate died with a backtrace after printing four checks as
+  # passed. A reader of those four lines cannot tell them from the output of a gate that held.
+  it 'refuses an answer that is not the list of versions, naming what came back rather than dying in the parser' do
+    Dir.mktmpdir('system-release') do |temporary|
+      path = answer(temporary, "This rubygem could not be found.\n")
+      output, status = check('--published-answer', path.to_s)
+
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('refused: the published versions').and include('This rubygem could not be found.')
+      expect(output).not_to include('JSON::ParserError')
+    end
+  end
+
+  it 'refuses an empty answer as no answer, so a gate that read nothing does not read as one that held' do
+    Dir.mktmpdir('system-release') do |temporary|
+      output, status = check('--published-answer', answer(temporary, '').to_s)
+
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('no answer')
+    end
+  end
+
+  # The API answers some faults with an object, `{"error": "..."}`, which is not a list of versions: read as one it
+  # raises a TypeError from `fetch` rather than the one line this check's contract is.
+  it 'refuses an answer that is an object rather than a list, naming what came back' do
+    Dir.mktmpdir('system-release') do |temporary|
+      path = answer(temporary, %({"error": "Something went wrong"}\n))
+      output, status = check('--published-answer', path.to_s)
+
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('Something went wrong')
+      expect(output).not_to include('TypeError')
+    end
+  end
+
+  # A list whose entry names no version reaches `Gem::Version.new(nil)` and dies there, two checks later, so the entry
+  # is refused where it is read.
+  it 'refuses an entry that names no version, rather than comparing this version with nothing' do
+    Dir.mktmpdir('system-release') do |temporary|
+      path = answer(temporary, %([{"number": "0.1.3"}, {"name": "system"}]\n))
+      output, status = check('--published-answer', path.to_s)
+
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('names no version')
+      expect(output).not_to include('TypeError')
+    end
+  end
+
+  # A refusal that refused every answer would pass the examples above and be useless, so the route that reads an
+  # answer is shown placing this tree's version above one.
+  it 'places the version above a list the answer states, so the refusal is about the answer' do
+    Dir.mktmpdir('system-release') do |temporary|
+      path = answer(temporary, %([{"number": "0.1.3"}, {"number": "0.1.2"}]\n))
+      output, status = check('--published-answer', path.to_s)
+
+      expect(status).to be_success, output
+      expect(output).to include('ok: the version is above every published one')
+    end
+  end
+
+  it 'refuses an answer file it cannot read, naming the file rather than a backtrace from the open' do
+    Dir.mktmpdir('system-release') do |temporary|
+      output, status = check('--published-answer', Pathname.new(temporary).join('nosuch.json').to_s)
+
+      expect(status.exitstatus).to eq(2), output
+      expect(output).to include('could not be read').and include('nosuch.json')
     end
   end
 end
