@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'json'
+require 'open3'
+require 'tmpdir'
 require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
@@ -213,6 +216,67 @@ RSpec.describe 'the support the README and the gemspec claim' do
     expect(released).to eq(System::VERSION)
     expect(files).to eq(globbed), "the gemspec listed #{files} files where the glob sees #{globbed}"
     expect(files).to be > 0
+  end
+
+  # The example above asks the fallback whether it is the glob it says it is, which is true of a glob that leaves a file
+  # out. A host with no git command is not the only place that route runs: a tree unpacked from a source archive is read
+  # the same way, which is how somebody building a gem from a download meets it. So this asks both routes the same
+  # question on one tree with a dotfile planted under `lib/`, where the two disagree and nothing else does.
+  it 'ships the same files whether a git command answers or not' do
+    skip 'this host has no git command, which is the route being compared' unless git?
+
+    Dir.mktmpdir('gemspec-routes') do |directory|
+      tree = Pathname.new(directory).expand_path.join('tree')
+      FileUtils.mkdir_p(tree)
+      %w[system.gemspec lib LICENSE README.md].each { |name| FileUtils.cp_r(root.join(name), tree.join(name)) }
+      FileUtils.touch(tree.join('lib', 'system', '.keep'))
+      repository(tree)
+
+      tracked = shipped(tree, ENV.fetch('PATH', ''))
+      fallback = shipped(tree, '')
+
+      # The git route is the truth here, since it lists what the repository holds. Were it to answer nothing, the
+      # comparison below would hold for the wrong reason, on a tree where both routes are the fallback.
+      expect(tracked).to include('lib/system/.keep'), 'git listed no dotfile, so this example compared nothing'
+      expect(fallback).to match_array(tracked)
+    end
+  end
+
+  # Whether this host can be asked the git route at all. The container and Alpine jobs run the suite in images with no
+  # git, where the fallback is the only route there is and this example has nothing to hold it against.
+  def git?
+    _output, status = Open3.capture2e('git', '--version')
+    status.success?
+  rescue SystemCallError
+    false
+  end
+
+  # A copy of the tree, made a repository so the git route has an index to answer from.
+  def repository(tree)
+    [%w[init --quiet], %w[add --all]].each do |command|
+      output, status = Open3.capture2e('git', *command, :chdir => tree.to_s)
+      expect(status).to be_success, "git #{command.first} failed: #{output}"
+    end
+  end
+
+  # The files the gemspec ships when a host with this PATH reads it.
+  def shipped(tree, path)
+    script = <<~RUBY
+      require 'json'
+      spec = Gem::Specification.load('system.gemspec')
+      abort 'the gemspec answered nothing' unless spec
+      print JSON.generate(spec.files)
+    RUBY
+    output, status = InlineScript.run(script, :environment => { 'PATH' => path }, :chdir => tree.to_s)
+
+    expect(status).to be_success, output
+
+    # An interpreter on a host with nothing on its path still prints what it has to say, so the answer is the line the
+    # example asked for rather than whatever else arrived.
+    answered = output.lines.find { |line| line.start_with?('[') }
+    expect(answered).not_to be_nil, output
+
+    JSON.parse(answered)
   end
 
   # "Pure Ruby, no native code, and nothing to install beside it" is three claims, and each of them is read off the

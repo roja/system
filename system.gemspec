@@ -20,13 +20,17 @@ Gem::Specification.new do |s|
 
   # Shipped files come from git, so the gem never carries a stale hand-written list. The glob is the fallback for a
   # tree without a checkout, such as one unpacked from a source archive, and for a host with no git command, where
-  # reading the gemspec would otherwise fail and answer nothing at all.
+  # reading the gemspec would otherwise fail and answer nothing at all. `File::FNM_DOTMATCH` is what makes the two
+  # routes agree: git tracks a file whose name begins with a dot and a glob passes over one, so without it the same
+  # tree builds a different gem on a host with a git command and on one without, silently.
   tracked = begin
     `git ls-files -- lib LICENSE README.md`.split("\n")
   rescue SystemCallError
     []
   end
-  tracked = Dir.glob('{lib/**/*,LICENSE,README.md}').select { |path| File.file?(path) } if tracked.empty?
+  if tracked.empty?
+    tracked = Dir.glob('{lib/**/*,LICENSE,README.md}', File::FNM_DOTMATCH).select { |path| File.file?(path) }
+  end
   s.files = tracked
   s.metadata = {
     'source_code_uri' => s.homepage,
