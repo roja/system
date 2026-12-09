@@ -140,6 +140,26 @@ RSpec.describe System::Environment do
       expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
     end
 
+    # A directory carries the execute bits on a UNIX, so the answer rests on its candidate being a file as well as
+    # executable. The two shapes stand side by side here, a directory of the name in one entry and the executable of
+    # the same name in the next, so an answer that stopped at the directory would report a command missing that a
+    # shell finds.
+    it 'walks past a directory on the search path to the executable of the same name' do
+      name = System::OS.windows? ? 'shadow-probe.exe' : 'shadow-probe'
+      shadowed = File.join(@directory, 'shadowed')
+      found = File.join(@directory, 'found')
+      Dir.mkdir(shadowed)
+      Dir.mkdir(found)
+      Dir.mkdir(File.join(shadowed, name))
+      write_executable(found, name)
+
+      ENV['PATH'] = [shadowed, found].join(File::PATH_SEPARATOR)
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+
+      ENV['PATH'] = shadowed
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(false)
+    end
+
     # Windows is the platform that needs the extension search, and presenting the host as Windows runs it on every
     # runner: a caller asking for `probe` means the `probe.exe` that is on the search path.
     it 'searches the extensions Windows lists, on a host presented as Windows' do
