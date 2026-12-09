@@ -67,6 +67,15 @@ RSpec.describe System::Environment do
       expect(described_class.exist?(:SYSTEM_SPEC_PRESENT)).to be(true)
       expect(described_class.exist?(' SYSTEM_SPEC_PRESENT ')).to be(true)
     end
+
+    # `EDITOR=` is how a shell clears a variable for a child while still setting it, so the process holds it and `ENV`
+    # says so; answering false would send a caller down the branch for a host without the variable. It is the same
+    # reading `.path?` states for a search path held empty.
+    it 'answers true for a variable held with an empty value' do
+      ENV['SYSTEM_SPEC_PRESENT'] = ''
+
+      expect(described_class.exist?('SYSTEM_SPEC_PRESENT')).to be(true)
+    end
   end
 
   describe '.path' do
