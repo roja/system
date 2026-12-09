@@ -19,7 +19,11 @@ installed = System::CPU.count
 usable = System::CPU.usable
 
 abort "total #{total} is above the #{LIMIT} byte limit" if total > LIMIT
-abort "available #{available.inspect} is above the #{LIMIT} byte limit" unless available && available <= LIMIT
+
+# A host that cannot state what is available answers nil rather than a figure, and a kernel before 3.14 is one: calling
+# nil a figure above the limit would name the wrong fault to whoever reads this in a job's log.
+abort "available #{available.inspect} states no figure" if available.nil?
+abort "available #{available} is above the #{LIMIT} byte limit" if available > LIMIT
 
 # The installed count states the host's processors even here, and the usable count is the cpuset the container was
 # started with. A usable count that answered the installed figure would size a thread pool for CPUs it cannot run on.
