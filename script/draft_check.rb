@@ -123,7 +123,10 @@ class DraftCheck
     tree.mkpath
     archive = Pathname.new(temporary).join('tree.tar')
     run('git', 'archive', '--output', archive.to_s, sha, :chdir => @root.to_s)
-    run('tar', '-xf', archive.to_s, '-C', tree.to_s, :chdir => temporary)
+
+    # Both names are relative to the directory tar runs in. An absolute path is not, on Windows: a drive letter reads
+    # as the `host:` a remote archive is named with, and tar answers "Cannot connect to D:" rather than unpacking.
+    run('tar', '-xf', archive.basename.to_s, '-C', tree.basename.to_s, :chdir => temporary)
     modes(tree)
     tree
   end
