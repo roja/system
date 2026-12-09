@@ -27,6 +27,15 @@ RSpec.describe System::Helpers::Powershell do
     expect(described_class.path).to start_with('D:/WinNT')
   end
 
+  # A variable that is set and empty is not an answer, and the other name is: a path built from nothing is
+  # `/System32/WindowsPowerShell/v1.0/powershell.exe`, which is not where this host keeps its interpreter.
+  it 'ignores a Windows directory variable that is set but empty' do
+    ENV['SystemRoot'] = ''
+    ENV['windir'] = 'D:/WinNT'
+
+    expect(described_class.path).to start_with('D:/WinNT')
+  end
+
   # A host that states neither is a host this cannot be asked about, and the name Windows puts on the path is what
   # this library had before it could name the file.
   it 'falls back to the name on the path where the host states neither' do
