@@ -80,6 +80,28 @@ RSpec.describe ReleaseNotes do
       expect(notes.faults("`system` 1.0.0 is out.\n").join).to include('states no digest')
     end
   end
+
+  # Every other example here compares the writer with itself or the checker with itself, so a writer reading any file
+  # but the artefact answers a digest that verifies nothing and nothing notices. The answer is pinned to known bytes.
+  it "states the digest of the artefact's own bytes, to a known answer" do
+    Dir.mktmpdir('release-notes') do |dir|
+      notes = release(dir, 'a gem')
+
+      expect(notes.digest).to eq(Digest::SHA256.hexdigest('a gem'))
+    end
+  end
+
+  # A body whose digest is right and which never names the release is the one a reader cannot install from, and no
+  # other example feeds it.
+  it 'refuses a body that names no version, even when the digest is right' do
+    Dir.mktmpdir('release-notes') do |dir|
+      notes = release(dir)
+
+      faults = notes.faults("sha256 `#{notes.digest}` is right and nothing else is stated.\n")
+
+      expect(faults.join).to include('does not name version 1.0.0')
+    end
+  end
 end
 
 # The command line is where this fault was met rather than argued: `--check` with the body file left off opened no file,

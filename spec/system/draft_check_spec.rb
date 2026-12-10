@@ -194,6 +194,20 @@ RSpec.describe 'the draft check' do
     end
   end
 
+  # The body builder states all three figures, so a body stating none of them is the one presentation no example made:
+  # the check read it as agreeing with the tree.
+  it 'refuses a body stating none of the three figures, and names the one it reads first' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => 'One is out. See the release page.')
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('the body states no').and include('the tree builds')
+    end
+  end
+
   # The same fault the other way round, which no other check reads: the body corrected and the attached file not.
   it 'refuses an asset GitHub carries that the tree does not build, and names both' do
     Dir.mktmpdir('draft-check') do |dir|
