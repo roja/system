@@ -98,7 +98,7 @@ $ bundle install
 $ bundle exec rake                      # the style the project holds itself to, then the suite
 $ bundle exec rspec                     # the suite alone
 $ ruby script/packaging_check.rb        # build the gem, install it in an empty directory, run the example above
-$ ruby script/dependents.rb --gems      # the gems that depend on this one, and the projects found calling it
+$ ruby script/dependents.rb             # the gems that depend on this one, and the projects found calling it
 ```
 
 JRuby runs in CI on Linux and macOS; it doesn't pass on Windows yet. If you add an answer, add the example in
