@@ -87,13 +87,6 @@ RSpec.describe 'the platform the suite runs on' do
     nil
   end
 
-  # The speed `lscpu` prints for one CPU, or nil where it prints none.
-  def lscpu_speed(cpu)
-    row = lscpu_rows&.find { |fields| fields.first == cpu.to_s }
-
-    row && Float(row[3].to_s, :exception => false)
-  end
-
   # A tool whose output names paths runs under the UTF-8 locale the library uses, because a path is whatever bytes
   # the host keeps for it and it is the locale that decides whether those bytes can be written at all: under `LANG=C`
   # these tools print `/Volumes/Donne?es` for a volume named `Données`, and the comparison would then hide a library
@@ -255,19 +248,24 @@ RSpec.describe 'the platform the suite runs on' do
     expect(core.physical_id).to eq(physical_id)
   end
 
-  # A speed moves while it is being asked, and the platform's own maximum can sit below what it states as current, so
-  # the comparison is a bound around the reading rather than an equality or a ceiling.
-  it 'reports a speed inside the bound lscpu reports for that core' do
+  # A speed is live, so it is not compared as an equality with a reading taken beside it: this host read 1653.952 MHz
+  # from a core while lscpu stated 2861 to 2895 for the same core a moment later, which is the governor scaling it
+  # rather than either side being wrong. What the platform can prove is that it states a speed for that core and that
+  # this library answers one, and the exact parse is held by the captured `/proc/cpuinfo` example instead.
+  it 'answers a speed for each core the platform states one for' do
     skip 'not a Linux host' unless System::OS.linux?
     skip 'this host cannot read what a child writes' unless ChildOutput.reads?
-    skip 'the first core states no speed' if System::CPU.cores.first.mhz.nil?
 
-    reading = -> { lscpu_speed(0) }
-    skip 'lscpu states no speed for CPU 0' if reading.call.nil?
+    rows = lscpu_rows
+    skip 'this host has no lscpu, or it printed no per-CPU rows' if rows.nil? || rows.empty?
 
-    (ours, low, high), = between_platform_readings(reading, 1.0) { System::CPU.cores.first.mhz }
+    stated = rows.select { |fields| Float(fields[3].to_s, :exception => false)&.positive? }.map { |fields| fields.first }
+    skip 'lscpu states no per-CPU speed' if stated.empty?
 
-    expect(ours).to be_between(low, high)
+    cores = System::CPU.cores
+    stated.each do |index|
+      expect(cores.fetch(Integer(index)).mhz).to be_a(Float).and be > 0
+    end
   end
 
   it 'reports the operating system the platform reports' do
