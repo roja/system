@@ -8,21 +8,14 @@ require 'tmpdir'
 require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
-# The line the README states is compared with the matrix CI runs, so a platform, a Ruby version or an implementation
-# named in the README and not run in CI fails here rather than in a user's application.
+# The line the README states is compared with the matrices every workflow runs, so a platform, a Ruby version or an
+# implementation named in the README and not run by a job that may not fail fails here rather than in a user's
+# application.
 # The runner each platform is tested on, named as the workflow names it.
 PLATFORMS = {
   'Linux' => 'ubuntu',
   'macOS' => 'macos',
   'Windows' => 'windows'
-}.freeze
-
-# The token each implementation's job carries: MRI is the numbered matrix, and another engine is named in the job that
-# runs it exactly as RubyGems names it.
-IMPLEMENTATIONS = {
-  'MRI' => /\bruby-version:\s*'?[\d.]+/,
-  'JRuby' => /jruby/i,
-  'TruffleRuby' => /truffleruby/i
 }.freeze
 
 # The one line a machine can read, which the prose around it then has to agree with:
@@ -39,27 +32,51 @@ RSpec.describe 'the support the README and the gemspec claim' do
     File.read(root.join('README.md'), :encoding => Encoding::UTF_8)
   end
 
-  def workflow
-    File.read(root.join('.github', 'workflows', 'ci.yml'), :encoding => Encoding::UTF_8)
+  # Every workflow this repository carries, by file name: a claim is proved by the job that runs it, wherever that job
+  # is filed, and a matrix read out of `ci.yml` alone stopped counting a job the day one moved beside it.
+  def workflows
+    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
+      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
+    end
   end
 
-  def jobs
-    YAML.safe_load(workflow, :aliases => true).fetch('jobs')
+  # The jobs a workflow states, less the ones allowed to fail: a job that may fail while its run concludes success is
+  # not evidence for a combination the README claims, which is what `head` and `JRuby on Windows` in `ci.yml` are.
+  def jobs_in(parsed)
+    parsed.fetch('jobs').reject { |_, job| job['continue-on-error'] }
+  end
+
+  # Every job that may not fail, by the file and the job it is, so a claim resting on none of them can say which.
+  def evidence
+    @evidence ||= workflows.flat_map do |name, parsed|
+      jobs_in(parsed).map { |job, body| ["#{name}:#{job}", body] }
+    end.to_h
   end
 
   # YAML reads a bare `on:` as the boolean true, so the triggers are found under either spelling.
-  def triggers
-    parsed = YAML.safe_load(workflow, :aliases => true)
-
+  def triggers_of(parsed)
     parsed['on'] || parsed[true] || {}
   end
 
-  def matrix_rubies
-    jobs.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'ruby')) }
+  # The workflows that date the evidence, found by their schedule rather than by a file name, so a second workflow that
+  # re-proves the job set is read for its own schedule instead of being assumed away.
+  def scheduled(carried = workflows)
+    carried.select { |_, parsed| triggers_of(parsed).key?('schedule') }
   end
 
-  def matrix_oses
-    jobs.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'os')) }
+  # The platforms each workflow runs, by file name, read from the jobs that may not fail: handed the workflows it
+  # compares, so an example can plant one, and named by file so a difference says where to look.
+  def platforms_by_workflow(carried)
+    carried.to_h { |name, parsed| [name, jobs_in(parsed).values.flat_map { |job| platforms_of(job) }.uniq] }
+  end
+
+  # What a reader is told when the README claims a platform no job runs: the platform, then the files that were read.
+  def unproved_message(unproved, read)
+    "#{unproved.join(', ')} is claimed by the README and run by no job that may not fail in #{read.join(', ')}"
+  end
+
+  def matrix_rubies
+    evidence.values.flat_map { |job| Array(job.dig('strategy', 'matrix', 'ruby')) }
   end
 
   def supported
@@ -78,21 +95,43 @@ RSpec.describe 'the support the README and the gemspec claim' do
                              'the README states no "Supported: Ruby X and later, on <platforms>, on <engines>." line'
   end
 
+  # A workflow added beside the matrix is read without this file being edited: what is read is the directory, and a
+  # claim proved only from `ci.yml` is the fault this holds.
+  it 'reads every workflow the repository carries, not only the one that runs the matrix' do
+    carried = root.join('.github', 'workflows').glob('*.yml').map { |path| path.basename.to_s }.sort
+
+    expect(workflows.keys).to eq(carried)
+    expect(carried.size).to be > 1
+  end
+
   it 'names only platforms the matrix runs' do
     stated = supported.fetch(:platforms)
-    runners = stated.map { |platform| PLATFORMS.fetch(platform) { platform.downcase } }
+    run = platforms_by_workflow(workflows)
+    unproved = stated - run.values.flatten
 
     expect(PLATFORMS.keys).to include(*stated)
-    expect(matrix_oses.join(' ')).to include(*runners)
+    expect(unproved).to be_empty, unproved_message(unproved, run.keys)
+  end
+
+  # A job filed in a workflow of its own is still the job that proves a claim, and the platform it names arrives with
+  # the file it was read from: a difference says which file to open rather than leaving a reader to grep five.
+  it 'reports the workflow a claimed platform is read from, so a difference says where to look' do
+    planted = {
+      'one.yml' => { 'jobs' => { 'test' => { 'runs-on' => 'ubuntu-latest' } } },
+      'two.yml' => { 'jobs' => { 'test' => { 'strategy' => { 'matrix' => { 'os' => ['macos-latest'] } } } } }
+    }
+    run = platforms_by_workflow(planted)
+
+    expect(run).to eq('one.yml' => ['Linux'], 'two.yml' => ['macOS'])
+    expect(platforms_by_workflow(planted.slice('one.yml'))).not_to include('two.yml')
+    expect(unproved_message(['Windows'] - run.values.flatten, run.keys)).to include('Windows', 'one.yml, two.yml')
   end
 
   it 'names only implementations CI runs' do
-    stated = supported.fetch(:implementations)
+    run = evidence.values.filter_map { |job| implementation_of(job) }.uniq
 
-    stated.each do |implementation|
-      token = IMPLEMENTATIONS.fetch(implementation) { /#{implementation}/i }
-
-      expect(workflow).to match(token), "the README names #{implementation} and no job runs it"
+    supported.fetch(:implementations).each do |implementation|
+      expect(run).to include(implementation), "the README names #{implementation} and no job that may not fail runs it"
     end
   end
 
@@ -112,6 +151,21 @@ RSpec.describe 'the support the README and the gemspec claim' do
     expect(metadata.values.uniq).to eq(metadata.values)
   end
 
+  # A job allowed to fail is not evidence: `JRuby on Windows` is marked `continue-on-error` so its run concludes success
+  # whatever it does, and a claim resting on that job alone is refused rather than proved.
+  it 'counts no job that may fail as proof of a platform' do
+    planted = {
+      'one.yml' => {
+        'jobs' => {
+          'allowed' => { 'runs-on' => 'windows-latest', 'continue-on-error' => true },
+          'asked' => { 'runs-on' => 'ubuntu-latest' }
+        }
+      }
+    }
+
+    expect(platforms_by_workflow(planted)).to eq('one.yml' => ['Linux'])
+  end
+
   # A platform and an engine named on one line are one claim: the line says a call works on every combination of them,
   # so every combination has to be a job. Two lists that each name what CI runs are not that claim, and a Mac on JRuby
   # answered :darwin with every job green.
@@ -127,23 +181,43 @@ RSpec.describe 'the support the README and the gemspec claim' do
   # and the next unrelated pull request is where that is found. A weekly run of the same jobs dates the evidence, so a
   # reader of a green badge can tell how current it is.
   it 'runs the whole job set weekly, so a green badge is dated' do
-    schedule = triggers.fetch('schedule') do
-      raise 'the workflow runs on no schedule, so nothing re-proves the matrix between commits'
+    expect(scheduled).not_to be_empty, 'no workflow runs on a schedule, so nothing re-proves the matrix between commits'
+
+    scheduled.each do |name, parsed|
+      schedule = triggers_of(parsed).fetch('schedule')
+
+      expect(schedule.length).to eq(1), "#{name} states a second schedule, which proves nothing the first does not"
+      day, month, weekday = schedule.first.fetch('cron').split.last(3)
+
+      expect([day, month]).to eq(%w[* *]), "#{name} names a day of the month, so it is not a weekly run"
+      expect(weekday).to match(/\A[0-7]\z/), "#{name} fires on #{weekday.inspect}, which is not one day of the week"
     end
+  end
 
-    expect(schedule.length).to eq(1), 'a second schedule proves nothing the first does not, and costs a second run'
-    day, month, weekday = schedule.first.fetch('cron').split.last(3)
+  # A workflow with no schedule of its own is read as no evidence of a weekly run, and one that has a schedule is read
+  # for it: a filter that read `ci.yml` by name would answer the same here and stop answering the day one moves.
+  it 'reads the schedule of every workflow that states one' do
+    planted = {
+      'pushed.yml' => { 'on' => { 'pull_request' => nil } },
+      'dated.yml' => { 'on' => { 'schedule' => [{ 'cron' => '0 16 * * 2' }] } }
+    }
 
-    expect([day, month]).to eq(%w[* *]), 'the schedule names a day of the month, so it is not a weekly run'
-    expect(weekday).to match(/\A[0-7]\z/), "the schedule fires on #{weekday.inspect}, which is not one day of the week"
+    expect(scheduled(planted).keys).to eq(['dated.yml'])
   end
 
   # A scheduled run that skips a job proves less than the claim the badge makes: the run has to be this job set, not a
   # subset of it, so nothing may be conditioned on which event started the run.
   it 'leaves no job out of the scheduled run' do
-    filtered = jobs.select { |_, job| job.to_s.match?(/event_name|github\.event/) }.keys
+    filtered = scheduled.flat_map do |name, parsed|
+      filtered_of(parsed).map { |job| "#{name}:#{job}" }
+    end
 
-    expect(filtered).to be_empty, "CI leaves #{filtered.inspect} out of a scheduled run, so it proves less"
+    expect(filtered).to be_empty, "a scheduled run leaves #{filtered.inspect} out, so it proves less"
+  end
+
+  # The jobs a scheduled run would skip, because they name the event that started it.
+  def filtered_of(parsed)
+    parsed.fetch('jobs').select { |_, job| job.to_s.match?(/event_name|github\.event/) }.keys
   end
 
   # And the reader is told, beside the other jobs, that the run repeats: a matrix described as running per commit is a
@@ -154,10 +228,10 @@ RSpec.describe 'the support the README and the gemspec claim' do
     expect(prose).to include('weekly')
   end
 
-  # The pairs the workflow runs: the platforms a job's runner names, and the interpreter it sets up. A job whose
-  # interpreter is not one the README can name, such as the interpreter under construction, states no pair.
+  # The pairs the jobs that may not fail run: the platforms a job's runner names, and the interpreter it sets up. A job
+  # whose interpreter is not one the README can name, such as the interpreter under construction, states no pair.
   def pairs
-    jobs.values.flat_map do |job|
+    evidence.values.flat_map do |job|
       implementation = implementation_of(job)
 
       platforms_of(job).map { |platform| [platform, implementation] } unless implementation.nil?
