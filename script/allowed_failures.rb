@@ -17,6 +17,7 @@
 # cannot be read at all, because a check that read nothing has verified nothing.
 
 require 'json'
+require 'optparse'
 
 # The jobs of one run that are not green, and whether the run's own conclusion hid them.
 class AllowedFailures
@@ -75,4 +76,25 @@ class AllowedFailures
   end
 end
 
-exit AllowedFailures.new(ARGV.first).run if $PROGRAM_NAME == __FILE__
+# The one word this check reads is a path of run output, and `-` names the standard input. It read no command
+# line before, so `--help` was taken for a path and answered with the errno a missing file is refused with, and a
+# second word was dropped in silence: handed two runs, it answered about the first and said every job of it did its
+# work. It states a banner and refuses what it cannot read, as the eight checks beside it do, and a word after the
+# path is sized the same as an option, because either one asks a question this check will not answer.
+if $PROGRAM_NAME == __FILE__
+  begin
+    OptionParser.new do |parser|
+      parser.banner = 'usage: ruby script/allowed_failures.rb [FILE|-]'
+    end.parse!
+  rescue OptionParser::ParseError => e
+    warn "allowed_failures: #{e.message} (FILE or - for the standard input)"
+    exit 2
+  end
+
+  unless ARGV.size <= 1
+    warn "allowed_failures: #{ARGV[1]} is not an argument (FILE or - for the standard input)"
+    exit 2
+  end
+
+  exit AllowedFailures.new(ARGV.first).run
+end

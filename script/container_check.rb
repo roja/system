@@ -8,7 +8,26 @@
 #
 # It answers a failure, rather than a figure, when either reading is above what the container was started with.
 
+require 'optparse'
 require 'system'
+
+# The check reads the container it runs in and takes no options, and it read no command line at all, so `--help`
+# ran it and answered with the container's memory limit: a fault of the host named to a caller who asked for usage.
+# A command line it cannot read is refused here, before anything is read, and with two rather than the one a host
+# that answers wrong exits with, so a reader can tell the two faults apart.
+begin
+  OptionParser.new do |parser|
+    parser.banner = 'usage: ruby -Ilib script/container_check.rb'
+  end.parse!
+rescue OptionParser::ParseError => e
+  warn "container_check: #{e.message} (it takes no options)"
+  exit 2
+end
+
+unless ARGV.empty?
+  warn "container_check: #{ARGV.first} is not an option (it takes no options)"
+  exit 2
+end
 
 LIMIT = 256 * 1024 * 1024
 CPUS = 2
