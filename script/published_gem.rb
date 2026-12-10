@@ -170,7 +170,7 @@ class PublishedGem
     # The name the platform reports: `uname -s` names the kernel, and a host with no uname is Windows.
     def name
       theirs = platform_names
-      mine = @asks.call('print System::OS.name').delete_prefix(':')
+      mine = @asks.call('print System::OS.name')
       return "#{mine.inspect}, which is not a name" unless mine.match?(/\A\w+\z/)
       return if theirs.include?(mine)
 
