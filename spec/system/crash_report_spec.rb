@@ -14,10 +14,31 @@ RSpec.describe 'the report a JVM leaves when it dies' do
     Pathname.new(__dir__).join('..', '..')
   end
 
-  # Read with aliases, so a workflow that states a job template once and refers to it is read rather than refused at.
-  def ci
-    @ci ||= YAML.safe_load(File.read(root.join('.github', 'workflows', 'ci.yml'), :encoding => Encoding::UTF_8),
-                           :aliases => true)
+  # Every workflow this repository carries, by file name: a job that runs a JVM is a job wherever it is filed, and
+  # `hidden.yml` beside `ci.yml` is exactly where such a job moved to once already.
+  def workflows
+    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
+      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
+    end
+  end
+
+  # Every job of every workflow, under the file and key a reader would look it up by, so a failure can say where.
+  def jobs(parsed = nil)
+    (parsed || workflows).flat_map do |file, document|
+      document.fetch('jobs', {}).map { |key, job| ["#{file}:#{key}", job] }
+    end.to_h
+  end
+
+  # A job that runs a JVM, found by the setup step that names one rather than by the job's name: the macOS and Windows
+  # jobs are the same interpreter on another host, and a rename of the key is not what decides this.
+  def jvm_jobs(parsed = nil)
+    jobs(parsed).select { |_, job| job.fetch('steps', []).any? { |step| names_a_jvm?(step) } }
+  end
+
+  def names_a_jvm?(step)
+    setting = step.is_a?(Hash) ? step['with'] : nil
+
+    setting.is_a?(Hash) && setting['ruby-version'].to_s.match?(/jruby/i)
   end
 
   # The two files a JVM writes when it dies: the report of the frames it was in, and the replay of the compilations
@@ -26,82 +47,113 @@ RSpec.describe 'the report a JVM leaves when it dies' do
     %w[hs_err_pid replay_pid]
   end
 
-  # A job that runs a JVM, found by the setup step that names one rather than by the job's name: the macOS and Windows
-  # jobs are the same interpreter on another host, so the line that says which is the line that decides this.
-  def jvm_jobs(parsed)
-    parsed.fetch('jobs').select do |_, job|
-      job.fetch('steps', []).any? { |step| names_a_jvm?(step) }
-    end
+  # A job keeps the report when a step after the one that runs the suite collects both files under a condition a crash
+  # cannot skip: a collector before that step, or one gated on it having passed, keeps nothing the run that needs it.
+  def keeps_report?(job)
+    steps = job.fetch('steps', [])
+    suite = steps.index { |step| step.is_a?(Hash) && step['run'].to_s.match?(/\brspec\b/) }
+    return false if suite.nil?
+
+    steps.each_with_index.any? { |step, at| at > suite && keeps_report_at?(step) }
   end
 
-  # The setup step that names the interpreter as `jruby`, which is the only step that says a job runs one.
-  def names_a_jvm?(step)
-    setting = step.is_a?(Hash) ? step['with'] : nil
+  def keeps_report_at?(step)
+    return false unless step.is_a?(Hash) && keeps_a_report?(step['uses'])
 
-    setting.is_a?(Hash) && setting['ruby-version'] == 'jruby'
+    collected = step.fetch('with', {})['path'].to_s.split(/[\n,]/).map(&:strip)
+
+    reports.all? { |name| collected.any? { |line| line.match?(/\A.*#{name}\*\.log\z/) } } && runs_after_a_failure?(step)
   end
 
-  # A step keeps the report when it collects both files and is asked to run after a step has already failed: a crash
-  # fails the step it happened in, so a collector gated on the step before it passing is one a crash avoids.
-  def keeps_report?(step)
-    return false unless step['uses'].to_s.match?(%r{\Aactions/upload-artifact@})
+  # `upload-artifact@v4` and later, since the third could not be asked to write to a run and is retired: a collector on
+  # a version that no longer runs keeps nothing while reading as one that does.
+  def keeps_a_report?(action)
+    version = action.to_s[%r{\Aactions/upload-artifact@v(\d+)\z}, 1]
 
-    collected = step.fetch('with', {}).fetch('path', '').to_s
-
-    reports.all? { |name| collected.include?(name) } && runs_after_a_failure?(step)
+    !version.nil? && version.to_i >= 4
   end
 
-  # `always()` is the one condition a crash cannot skip, and `failure()` and `cancelled()` are the two that name it.
+  # `always()` and `failure()` run a step the suite has already failed, and so does a condition that negates
+  # `cancelled()`. A bare `cancelled()` does not: it is false when a step failed, which is what a crash is.
   def runs_after_a_failure?(step)
-    step['if'].to_s.match?(/always\(\)|failure\(\)|cancelled\(\)/)
+    step['if'].to_s.match?(/always\(\)|failure\(\)|!\s*cancelled\(\)/)
   end
 
-  # The jobs that run a JVM and keep no report, by the name a reader would open the job list to find.
-  def unread(parsed)
-    jvm_jobs(parsed).reject { |_, job| job.fetch('steps', []).any? { |step| keeps_report?(step) } }.keys
+  # The jobs that run a JVM and keep no report, by the name the job list shows, so a reader can find the one to fix.
+  def unread(parsed = nil)
+    jvm_jobs(parsed).reject { |_, job| keeps_report?(job) }.map { |key, job| job['name'] || key }
   end
 
-  # A job set holding a job that runs a JVM, with the steps the example gives it.
+  # A job set holding one job that runs a JVM and the suite beside it, with the steps the example adds to those.
   def planted(*steps)
     setup = { 'name' => 'Set up JRuby', 'uses' => 'ruby/setup-ruby@v1', 'with' => { 'ruby-version' => 'jruby' } }
+    suite = { 'name' => 'Test', 'run' => 'rspec spec' }
 
-    { 'jobs' => { 'windows' => { 'steps' => [setup, *steps] } } }
+    { 'planted.yml' => { 'jobs' => { 'windows' => { 'name' => 'Windows', 'steps' => [setup, suite, *steps] } } } }
   end
 
   # A collector, as a workflow states one: the files it collects, and the condition it runs under.
-  def collector(path, condition)
-    { 'name' => 'Keep the report of a JVM that died', 'uses' => 'actions/upload-artifact@v4', 'if' => condition,
+  def collector(path, condition, version = 'v4')
+    { 'name' => 'Keep the report of a JVM that died', 'uses' => "actions/upload-artifact@#{version}", 'if' => condition,
       'with' => { 'path' => path, 'if-no-files-found' => 'ignore' } }
+  end
+
+  def both_files
+    "hs_err_pid*.log\nreplay_pid*.log"
   end
 
   it 'keeps the report of a JVM that died, on every job that runs one' do
     # A check that found no job at all has verified nothing, which is how a rewrite of the file would read as a pass.
-    expect(jvm_jobs(ci)).not_to be_empty, 'no job in ci.yml names a JVM, so this read nothing'
+    expect(jvm_jobs).not_to be_empty, 'no job in a workflow names a JVM, so this read nothing'
 
-    leaving = unread(ci)
+    leaving = unread
 
     expect(leaving).to be_empty,
-                       "#{leaving.join(', ')} run a JVM and keep no report of one that died, so a crash there is " \
-                       'read from the last example that printed, not from the frames it died in'
+                       "these jobs run a JVM and keep no report of one that died: #{leaving.join(', ')}"
   end
 
-  it 'reads a job that keeps both files after a failure as one whose report a crash leaves a reader' do
-    expect(unread(planted(collector("hs_err_pid*.log\nreplay_pid*.log", 'always()')))).to be_empty
+  it 'reads a collector after the suite that keeps both files as one a crash leaves a reader' do
+    expect(unread(planted(collector(both_files, 'always()')))).to be_empty
+  end
+
+  it 'reads a condition that negates cancelled as one that runs after a failure' do
+    expect(unread(planted(collector(both_files, '!cancelled()')))).to be_empty
   end
 
   # The fault a collector under the default condition has: it is skipped once the step it follows has failed, and a JVM
   # crash fails that step, so the one run that writes a report is the run that keeps none.
   it 'names a collector a crash would skip, since a crash fails the step it happened in' do
-    expect(unread(planted(collector("hs_err_pid*.log\nreplay_pid*.log", 'success()')))).to eq(%w[windows])
+    expect(unread(planted(collector(both_files, 'success()')))).to eq(%w[Windows])
+  end
+
+  # `cancelled()` is false when a step failed, so a collector gated on it alone is skipped by every crash and kept for
+  # the one thing that writes no report.
+  it 'names a collector gated on a cancelled run alone, which a crash is not' do
+    expect(unread(planted(collector(both_files, 'cancelled()')))).to eq(%w[Windows])
+  end
+
+  # A collector placed before the suite runs while there is nothing to collect, which is the placement that reads as the
+  # step being there.
+  it 'names a collector placed before the step that runs the suite' do
+    early = { 'planted.yml' => { 'jobs' => { 'windows' => { 'name' => 'Windows', 'steps' => [
+      { 'name' => 'Set up JRuby', 'uses' => 'ruby/setup-ruby@v1', 'with' => { 'ruby-version' => 'jruby' } },
+      collector(both_files, 'always()'), { 'name' => 'Test', 'run' => 'rspec spec' }
+    ] } } } }
+
+    expect(unread(early)).to eq(%w[Windows])
   end
 
   # The frames say where it died and the replay says which compilation led there, and the second is what distinguishes a
   # defect in the compiler from one in the interpreter.
   it 'names a collector that keeps the frames and not the replay beside them' do
-    expect(unread(planted(collector('hs_err_pid*.log', 'always()')))).to eq(%w[windows])
+    expect(unread(planted(collector('hs_err_pid*.log', 'always()')))).to eq(%w[Windows])
+  end
+
+  it 'names a collector on a version of the action that no longer runs' do
+    expect(unread(planted(collector(both_files, 'always()', 'v3')))).to eq(%w[Windows])
   end
 
   it 'names a job that runs a JVM and collects nothing at all' do
-    expect(unread(planted)).to eq(%w[windows])
+    expect(unread(planted)).to eq(%w[Windows])
   end
 end
