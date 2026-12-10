@@ -67,6 +67,41 @@ RSpec.describe 'the README example' do
     readme[/^## Status\n(.*?)(?=^## )/m, 1].to_s
   end
 
+  # The commands the documentation shows for the scripts, taken from the console blocks of the README and of the notes
+  # beside it: a command in those blocks is one a contributor copies and runs, where the same words in a sentence are
+  # prose about it.
+  def script_commands
+    %w[README.md NOTES.md]
+      .flat_map { |name| File.read(Pathname.new(__dir__).join('..', '..', name), :encoding => Encoding::UTF_8) }
+      .flat_map { |text| text.scan(/^```(?:console|sh)\n(.*?)^```/m).flatten }
+      .flat_map(&:lines)
+      .filter_map { |line| line[%r{\A\$ (ruby script/\S+\.rb[^#]*)}, 1] }
+      .map(&:strip)
+  end
+
+  # The banner at the top of a script, which is where it states the commands and the options it takes.
+  def banner_of(script)
+    Pathname.new(__dir__).join('..', '..', script).readlines
+            .take_while { |line| line.start_with?('#') || line.strip.empty? }
+            .join
+  end
+
+  def options_in(text)
+    text.scan(/--[a-z][a-z-]*/)
+  end
+
+  # Whether a text shows an option taking a value, as `--gems DIR` does where `--offline` is stated alone: what follows
+  # the option is a word rather than a comment or the end of the line.
+  def takes_a_value?(text, option)
+    text.match?(/#{Regexp.escape(option)}[ \t]+[^#\s]/)
+  end
+
+  # Whether the banner answers for an option in the shape the command gives it. An option the banner does not state, or
+  # one it states taking a value that the command leaves out, is a command a reader runs and the script refuses.
+  def answers_for?(banner, command, option)
+    options_in(banner).include?(option) && (!takes_a_value?(banner, option) || takes_a_value?(command, option))
+  end
+
   it 'names the version this tree builds, which is the version a release publishes' do
     version_file = Pathname.new(__dir__).join('..', '..', 'lib', 'system', 'version.rb')
     version = File.read(version_file)[/VERSION = '([^']+)'/, 1]
@@ -102,5 +137,20 @@ RSpec.describe 'the README example' do
     answered = EXAMPLE_CLAIMS.map { |call, (answer, kinds)| [call, answer.call, of_kind?(answer.call, kinds)] }
 
     expect(answered.reject(&:last)).to be_empty
+  end
+
+  # The commands beside the example are the other half of what a contributor copies, and one of them could not run: the
+  # README showed `ruby script/dependents.rb --gems` while the script's banner states `--gems DIR`, so the command
+  # answered `missing argument: --gems` and exited 2 under a comment describing the answer the plain command gives. The
+  # banner is the script's own statement of what it takes, so the two are held together here rather than in a reading.
+  it 'shows no script command with an option the script does not state in the shape the command gives it' do
+    refused = script_commands.flat_map do |command|
+      banner = banner_of(command[%r{script/[\w-]+\.rb}])
+
+      options_in(command).reject { |option| answers_for?(banner, command, option) }
+                         .map { |option| "#{command}: #{option}" }
+    end
+
+    expect(refused).to be_empty, "a documented command a reader cannot run:\n#{refused.join("\n")}"
   end
 end
