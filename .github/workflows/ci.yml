@@ -173,6 +173,8 @@ jobs:
           path: |
             hs_err_pid*.log
             replay_pid*.log
+            ${{ runner.temp }}/hs_err_pid*.log
+            ${{ runner.temp }}/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -213,6 +215,8 @@ jobs:
           path: |
             hs_err_pid*.log
             replay_pid*.log
+            ${{ runner.temp }}/hs_err_pid*.log
+            ${{ runner.temp }}/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -255,9 +259,9 @@ jobs:
 
       # A JVM that dies in native code fails no example, so the run keeps only the last line that printed: this job died
       # in `ntdll.dll` beside `environment_spec` on 10 December and the re-run of the same tree passed, which left the
-      # frames unread. The JVM writes them beside its working directory, into the checkout, so they are collected from
-      # there after the step that died. The name carries the job, because two jobs of one run may not write an artefact
-      # of one name.
+      # frames unread. The JVM writes them beside its working directory, into the checkout, and into the temporary
+      # directory when that one cannot be written, so both are collected here, after the step that died. The name
+      # carries the job, because two jobs of one run may not write an artefact of one name.
       - name: Keep the report of a JVM that died
         if: always()
         uses: actions/upload-artifact@v4
@@ -266,6 +270,8 @@ jobs:
           path: |
             hs_err_pid*.log
             replay_pid*.log
+            ${{ runner.temp }}/hs_err_pid*.log
+            ${{ runner.temp }}/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
 

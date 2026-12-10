@@ -60,9 +60,14 @@ RSpec.describe 'the report a JVM leaves when it dies' do
   def keeps_report_at?(step)
     return false unless step.is_a?(Hash) && keeps_a_report?(step['uses'])
 
-    collected = step.fetch('with', {})['path'].to_s.split(/[\n,]/).map(&:strip)
+    collected = collected_lines(step)
 
     reports.all? { |name| collected.any? { |line| line.match?(/\A.*#{name}\*\.log\z/) } } && runs_after_a_failure?(step)
+  end
+
+  # The files a collector names, as a workflow writes them: one path, which may be a block of them or a comma list.
+  def collected_lines(step)
+    step.fetch('with', {})['path'].to_s.split(/[\n,]/).map(&:strip)
   end
 
   # `upload-artifact@v4` and later, since the third could not be asked to write to a run and is retired: a collector on
@@ -82,6 +87,24 @@ RSpec.describe 'the report a JVM leaves when it dies' do
   # The jobs that run a JVM and keep no report, by the name the job list shows, so a reader can find the one to fix.
   def unread(parsed = nil)
     jvm_jobs(parsed).reject { |_, job| keeps_report?(job) }.map { |key, job| job['name'] || key }
+  end
+
+  # A JVM writes its report beside its working directory, and into the temporary directory when that one cannot be
+  # written. A collector that reaches only the first keeps nothing on the run that falls back, which is the run the
+  # collector exists for.
+  def collects_a_fallback?(job)
+    job.fetch('steps', []).any? do |step|
+      next false unless step.is_a?(Hash) && keeps_a_report?(step['uses'])
+
+      lines = collected_lines(step)
+
+      reports.all? { |name| lines.any? { |line| line.match?(%r{\A\$\{\{\s*runner\.temp\s*\}\}/#{name}\*\.log\z}) } }
+    end
+  end
+
+  # The jobs that reach the working directory and not the temporary one.
+  def unread_from_temp(parsed = nil)
+    jvm_jobs(parsed).reject { |_, job| collects_a_fallback?(job) }.map { |key, job| job['name'] || key }
   end
 
   # A job set holding one job that runs a JVM and the suite beside it, with the steps the example adds to those.
@@ -114,6 +137,28 @@ RSpec.describe 'the report a JVM leaves when it dies' do
 
   it 'reads a collector after the suite that keeps both files as one a crash leaves a reader' do
     expect(unread(planted(collector(both_files, 'always()')))).to be_empty
+  end
+
+  it 'collects the report from the temporary directory as well as the one it works in' do
+    leaving = unread_from_temp
+
+    expect(leaving).to be_empty,
+                       'these jobs keep a crash report from the workspace only, and a JVM that cannot write there ' \
+                       "writes to the temporary directory: #{leaving.join(', ')}"
+  end
+
+  # The fault of a collector that reads the workspace alone: the one case where the JVM writes its report somewhere
+  # else is the case where a run keeps nothing.
+  it 'names a collector that reaches the workspace and not the temporary directory' do
+    expect(unread_from_temp(planted(collector(both_files, 'always()')))).to eq(%w[Windows])
+  end
+
+  # And the good case the example above is measured against, so a check that answered the same way twice would fail.
+  it 'reads a collector that reaches both directories as one a report cannot escape' do
+    both_places = "hs_err_pid*.log\nreplay_pid*.log\n${{ runner.temp }}/hs_err_pid*.log\n" \
+                  '${{ runner.temp }}/replay_pid*.log'
+
+    expect(unread_from_temp(planted(collector(both_places, 'always()')))).to be_empty
   end
 
   it 'reads a condition that negates cancelled as one that runs after a failure' do
