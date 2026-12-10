@@ -163,6 +163,19 @@ jobs:
       - name: Test
         run: rspec spec
 
+      # The same report the Windows job keeps, on the other host a JVM runs on here: a crash is native, so it fails no
+      # example and leaves the log tail as the only thing to read.
+      - name: Keep the report of a JVM that died
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-crash-report-${{ github.job }}
+          path: |
+            hs_err_pid*.log
+            replay_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   jruby-macos:
     name: JRuby on macOS
     runs-on: macos-latest
@@ -189,6 +202,19 @@ jobs:
       # a right answer from a wrong one.
       - name: Test
         run: rspec spec
+
+      # The same report the Windows job keeps, on the other host a JVM runs on here: a crash is native, so it fails no
+      # example and leaves the log tail as the only thing to read.
+      - name: Keep the report of a JVM that died
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-crash-report-${{ github.job }}
+          path: |
+            hs_err_pid*.log
+            replay_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   jruby-windows:
     name: JRuby on Windows
@@ -226,6 +252,21 @@ jobs:
       # the example to read, and the log is one line per example rather than one per example of a passing run.
       - name: Test
         run: rspec spec --format documentation
+
+      # A JVM that dies in native code fails no example, so the run keeps only the last line that printed: this job died
+      # in `ntdll.dll` beside `environment_spec` on 10 December and the re-run of the same tree passed, which left the
+      # frames unread. The JVM writes them beside its working directory, so they are collected here, on a run that has
+      # already failed. The name carries the job, because two jobs of one run may not write an artefact of one name.
+      - name: Keep the report of a JVM that died
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jvm-crash-report-${{ github.job }}
+          path: |
+            hs_err_pid*.log
+            replay_pid*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   freebsd:
     name: FreeBSD
