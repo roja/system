@@ -33,6 +33,7 @@ RSpec.describe 'the release procedure in NOTES.md' do
       ['script/release_check.rb', 'the release check is not named'],
       ['script/draft_check.rb', 'the draft comparison is not named'],
       ['gem push', 'the push is not named'],
+      ['gh release download', 'the file pushed is not obtained from the draft'],
       [%w[script/published_gem.rb published.yml], 'the served file is not read'],
       [/owner/i, 'the push is not stated as the owner decision'],
       ['gem yank system -v', 'the undo is not named'],
@@ -91,6 +92,12 @@ RSpec.describe 'the release procedure in NOTES.md' do
     edited = edited.sub(/^## Releasing.*\z/m) { |section| "#{section}\n$ ruby script/draft_check.rb\n" }
 
     expect(refused(edited)).to include('the draft comparison comes after the push')
+  end
+
+  it 'refuses a section that pushes a file it never obtains' do
+    edited = notes.gsub(/^.*gh release download.*\n/, '')
+
+    expect(refused(edited)).to include('the file pushed is not obtained from the draft')
   end
 
   it 'refuses a section that names the undo nowhere, and one that gives it no window' do

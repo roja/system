@@ -46,11 +46,15 @@ The second builds the gem from the committed tree, so uncommitted work is never 
 exit mean the draft release's body and the file attached to it are that gem, byte for byte. A line of output and a
 non-zero exit name the two values that disagree, and the push waits until they agree.
 
-The owner of this gem decides when to push, because a published version is public and permanent:
+The owner of this gem decides when to push, because a published version is public and permanent. The file that gets
+pushed is the draft's own asset, which is the file the comparison above has just read:
 
 ```sh
+$ gh release download v1.0.0 --pattern 'system-1.0.0.gem'
 $ gem push system-1.0.0.gem
 ```
+
+A file built beside it comes from the working copy, and the working copy can differ from the commit being reviewed.
 
 `gem yank system -v 1.0.0` within the hour of a push is the only undo. Past that window a published version cannot be
 pushed again, so a mistake in one is answered by the next version.
