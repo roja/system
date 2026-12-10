@@ -22,7 +22,7 @@ should still work, and [the changelog](CHANGELOG.md) lists every place an answer
 
 ## Status
 
-Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
+Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
 1.0.0 is the version this tree builds.
 

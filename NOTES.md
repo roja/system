@@ -21,6 +21,8 @@ adds the slower ones.
 
 * `ruby script/release_check.rb` passes: the CHANGELOG's newest entry is the version about to be pushed, every
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
+* A new Ruby minor's cell in `.github/workflows/ci.yml` and the newest version in the README's support line move in
+  the same land: the line states the range the matrix runs, and `spec/system/claims_spec.rb` holds both ends of it
 * All tests pass
 * RuboCop passes
 * Documentation coverage is not measured here and no bar is claimed: no group of the `Gemfile` installs `yardstick`
