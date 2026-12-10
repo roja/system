@@ -35,6 +35,8 @@ class System
   autoload :LoadAverage, 'system/load_average'
   autoload :Filesystem, 'system/filesystem'
   autoload :Environment, 'system/environment'
+  # The short name a caller may use for `Environment`, written in the file beside it.
+  autoload :Env, 'system/environment'
   autoload :Dimensions, 'system/dimensions'
 end
 
