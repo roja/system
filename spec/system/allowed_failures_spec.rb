@@ -88,6 +88,44 @@ RSpec.describe 'the allowed-failure report' do
     expect(status.exitstatus).to eq(1)
   end
 
+  # The command line as a caller types it, which is the one route these examples read: the eight checks beside
+  # this one state a banner and refuse a word they cannot read, and this script read its first word as a path,
+  # so `--help` was answered with the errno a missing file is refused with.
+  def command_line(*args, stdin_data: nil)
+    Open3.capture2e(RbConfig.ruby, script, *args, :stdin_data => stdin_data)
+  end
+
+  it 'prints the usage it states and exits zero when asked for help, rather than naming a file of that name' do
+    output, status = command_line('--help')
+
+    expect(output).to include('usage: ruby script/allowed_failures.rb [FILE|-]')
+    expect(output).not_to include('rb_sysopen')
+    expect(status.exitstatus).to eq(0)
+  end
+
+  # `run.json red.json` answered about `run.json` and dropped the second, which is the fault that matters: the
+  # dropped run is the one naming a job a green conclusion hid, so the caller was told every job of one run it
+  # happened to name first did its work.
+  it 'refuses a second run rather than reading the first and reporting it as green' do
+    path = run_file(:conclusion => 'success', :jobs => [%w[Lint success]])
+    other = @directory.join('red.json')
+    other.write(JSON.generate({ :conclusion => 'success',
+                                :jobs => [{ :name => 'JRuby on Windows', :conclusion => 'failure' }] }))
+    output, status = command_line(path.to_s, other.to_s)
+
+    expect(output).to include("allowed_failures: #{other} is not an argument (FILE or - for the standard input)")
+    expect(output).not_to include('hidden')
+    expect(status.exitstatus).to eq(2)
+  end
+
+  it 'refuses an option it does not read, naming it as an option rather than as a file' do
+    output, status = command_line('--typo')
+
+    expect(output).to include('allowed_failures: invalid option: --typo')
+    expect(output).not_to include('rb_sysopen')
+    expect(status.exitstatus).to eq(2)
+  end
+
   # A `gh` that printed nothing leaves an empty standard input, and an empty one is the fault the file route states
   # rather than a run every job of which did its work.
   it 'refuses an empty standard input rather than reading it as green' do
