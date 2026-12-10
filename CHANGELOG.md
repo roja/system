@@ -6,9 +6,11 @@ the library has to name a version with an entry here.
 
 ## [2.0.0] - 2026-12-10
 
-One change: this release removes the calls 1.0.0 kept for a program written against 0.1.3. Nothing else moves, so a
-program on 1.0.0 moves by replacing the calls below, and one still on 0.1.3 should go to 1.0.0 first, where each of
-them answers what 0.1.3 answered and says what to use.
+Two changes. This release removes the calls 1.0.0 kept for a program written against 0.1.3, so a program on 1.0.0
+moves by replacing the calls below, and one still on 0.1.3 should go to 1.0.0 first, where each of them answers what
+0.1.3 answered and says what to use. It also stops `System::Environment.path` raising in a process that holds no
+environment at all: that reader answers `nil` there, which is the answer it documents, and `exist?`, `path?` and
+`executable_exists?` already answered as though nothing were set.
 
 ### Removed
 

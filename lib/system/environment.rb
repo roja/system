@@ -14,7 +14,7 @@ class System
     #
     # @example MRI
     #   System::Environment.exist? # => true
-    # @example A host without an environment, such as MRuby
+    # @example A process where ENV is not defined at all
     #   System::Environment.exist? # => false
     # @param [nil, #to_s] name
     # @return [true, false]
@@ -48,6 +48,10 @@ class System
     # @since 1.0.0
     def variable(name)
       wanted = name.to_s.strip
+
+      # A process with no environment at all holds no variable, and reading one there raises rather than answering: the
+      # three answers built on this one hold up their end of what `exist?` states by answering nothing.
+      return unless Kernel.const_defined?(:ENV)
       return ENV[wanted] if ENV.key?(wanted)
       return unless System::OS.windows?
 
