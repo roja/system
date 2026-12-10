@@ -23,9 +23,9 @@ adds the slower ones.
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
 * All tests pass
 * RuboCop passes
-* Documentation coverage is not checked here: `.yardstick.yml` states the bar, and no group of the `Gemfile` installs
-  `yardstick`, so the figure is taken by hand when the documentation is the question: `gem install yardstick`, then
-  ``yardstick 'lib/**/*.rb'`` in the checkout.
+* Documentation coverage is not measured here and no bar is claimed: no group of the `Gemfile` installs `yardstick`
+  and no rake task applies it, and the tool's own command line reports its default rules rather than any set this
+  project chooses. The YARD comments are reviewed by hand when the documentation is the question.
 * Changes committed and pushed
 
 ### Deploying
