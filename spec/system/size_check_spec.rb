@@ -12,7 +12,10 @@ require 'tmpdir'
 # check now, and a check is worth what the faults it refuses are worth. These examples hand it a README stating another
 # tree's size, a `.gem` figure that is not the file's, a README that states nothing at all, and a figure that would pass
 # a floor but is not the nearest whole KiB, which is the reading the card of 8 Dec and the measurement entry differed
-# on: 87,666 bytes was written as 86 in one place and 87 in the other.
+# on: 87,666 bytes was written as 86 in one place and 87 in the other. They also hand it the trees it cannot use, which
+# held no example at all: one holding two gemspecs or none, one whose gemspec will not build, a repository with nothing
+# committed to archive, and a tree with no README. Four of those five refusals were already the sentence a lane reads,
+# and nothing was holding them.
 RSpec.describe 'the size check' do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
@@ -151,6 +154,71 @@ RSpec.describe 'the size check' do
       accepted, status = check(:root => nearest)
       expect(status).to be_success, accepted
       expect(accepted).to include('ok: it unpacks to 2 KiB')
+    end
+  end
+
+  # The tree to build is named by the one gemspec it holds. A tree holding two of them, or none, is a tree this check
+  # cannot name, and with the guard weakened to a tree holding none the first gemspec is built and read as if it were
+  # the tree the README is about.
+  it 'refuses a tree holding two gemspecs, or none, rather than building one of them' do
+    Dir.mktmpdir('system-size') do |temporary|
+      two = fixture(Pathname.new(temporary).join('two'), :bytes => 1600, :readme => "- **light**: 2 KiB installed.\n")
+      FileUtils.cp(two.join('one.gemspec'), two.join('two.gemspec'))
+      none = fixture(Pathname.new(temporary).join('none'), :bytes => 1600, :readme => "- **light**: 2 KiB installed.\n")
+      none.join('one.gemspec').delete
+
+      { two => 'holds 2 gemspecs', none => 'holds 0 gemspecs' }.each do |root, states|
+        output, status = check(:root => root)
+
+        expect(status).not_to be_success
+        expect(output).to include("refused: #{root} #{states}, so the tree to build cannot be named")
+      end
+    end
+  end
+
+  # The build is the one thing here that can fail for a reason this check does not control, and the refusal carries
+  # what RubyGems said, so a lane reads the gemspec's own error rather than an Errno for a file nothing wrote.
+  it 'refuses a tree whose gemspec will not build, naming the tree and what the build said' do
+    Dir.mktmpdir('system-size') do |temporary|
+      root = fixture(Pathname.new(temporary), :bytes => 1600, :readme => "- **light**: 2 KiB installed.\n")
+      root.join('one.gemspec').write("Gem::Specification.new do |s|\n  s.name =\nend\n")
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: the gem did not build in', root.to_s)
+    end
+  end
+
+  # `git archive HEAD` is how the committed tree is read, and a repository with nothing committed has no HEAD to
+  # archive: the refusal names the tree and carries git's own line.
+  it 'refuses a repository with no commit, where the archive has nothing to read' do
+    skip 'this host has no git command to make a repository with' unless git?
+
+    Dir.mktmpdir('system-size') do |temporary|
+      root = fixture(Pathname.new(temporary), :bytes => 1600, :readme => "- **light**: 2 KiB installed.\n")
+      _output, status = Open3.capture2e('git', 'init', '--quiet', :chdir => root.to_s)
+      expect(status).to be_success
+
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: the committed tree could not be read in', root.to_s)
+    end
+  end
+
+  # A tree with nothing to read is the mistake a caller makes, and the refusal names the tree rather than the errno the
+  # read raised: every other refusal here says what could not be done with which tree, and a reader should not have to
+  # decode `rb_sysopen` to learn which one it was.
+  it 'refuses a tree holding no README, naming the tree rather than the errno the read raised' do
+    Dir.mktmpdir('system-size') do |temporary|
+      root = fixture(Pathname.new(temporary), :bytes => 1600, :readme => "- **light**: 2 KiB installed.\n")
+      root.join('README.md').delete
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(output.lines.grep(/\S/).length).to eq(1)
+      expect(output).to include('refused:', root.to_s, 'holds no README')
+      expect(output).not_to include('rb_sysopen')
     end
   end
 end
