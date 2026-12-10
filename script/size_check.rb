@@ -173,11 +173,26 @@ class SizeCheck
 end
 
 options = { :root => Pathname.new(__dir__).join('..') }
-OptionParser.new do |parser|
-  parser.banner = 'usage: ruby script/size_check.rb [--root DIR]'
-  parser.on('--root DIR', 'the tree to build and read, which defaults to the one this script is in') do |directory|
-    options[:root] = Pathname.new(directory)
-  end
-end.parse!
+
+# A mistyped option reached the top of this file as a Ruby backtrace and exit 1, where every other check in `script/`
+# prints one sentence and exits 2: a reader of a job's log could not tell the check's own refusal from a fault in it.
+begin
+  OptionParser.new do |parser|
+    parser.banner = 'usage: ruby script/size_check.rb [--root DIR]'
+    parser.on('--root DIR', 'the tree to build and read, which defaults to the one this script is in') do |directory|
+      options[:root] = Pathname.new(directory)
+    end
+  end.parse!
+rescue OptionParser::ParseError => e
+  warn "size_check: #{e.message} (--root DIR)"
+  exit 2
+end
+
+# And the parser leaves what it does not know in `ARGV`, so an argument nobody states was dropped and the check answered
+# its default question with `ok`: a mistyped option in a job reads as the figure having been checked.
+unless ARGV.empty?
+  warn "size_check: #{ARGV.first} is not an option (--root DIR)"
+  exit 2
+end
 
 exit SizeCheck.new(**options).run.zero? ? 0 : 1

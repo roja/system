@@ -233,6 +233,14 @@ if $PROGRAM_NAME == __FILE__
     exit 2
   end
 
+  # `parse!` takes out the options it knows and leaves everything else in `ARGV`, so an argument nobody states would
+  # otherwise be dropped and this check would answer about the newest draft, silently and with 0, which is the answer it
+  # gives when a draft agrees. A caller who mistyped an option would read that as a pass.
+  unless ARGV.empty?
+    warn "draft_check: #{ARGV.first} is not an option (--repo, --tag, --sha, --release, --releases, --root)"
+    exit 2
+  end
+
   draft = begin
     if releases
       DraftCheck::Drafts.new(:repo => repo, :tag => tag,
