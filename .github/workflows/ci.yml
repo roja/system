@@ -198,8 +198,9 @@ jobs:
     # example waiting on it waited with it, so this bound kills a wedged run rather than a slow one.
     #
     # It must not end a run that is still working, and the old bound did: the suite takes about thirteen minutes on this
-    # platform where it takes under two on the others, and a runner a little slower than the last took it past fifteen.
-    # Thirty is over twice the slowest pass measured, that thirteen, and still ends the runaway above.
+    # platform where it takes under two on the others, and one runner took eighteen minutes and thirteen seconds, which
+    # the fifteen it had would have ended. Thirty is well above the slowest pass measured and still ends the runaway
+    # above.
     #
     # A cancelled job cancels the run's conclusion, so a run whose only fault was this platform's speed read
     # `cancelled` while the other twenty-four jobs were green.
