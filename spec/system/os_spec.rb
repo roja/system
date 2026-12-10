@@ -135,6 +135,28 @@ RSpec.describe System::OS do
 
       expect(detected).to eq(System::OS::Types::Unknown)
     end
+
+    # Three systems are named by a string that carries neither the word their family is usually spelled with nor the
+    # flavour the family is narrowed to: a bare kernel build with no flavour in its target, an Android build whose
+    # target does not say linux, and Mac OS X written out rather than named darwin. Each has a line of its own in the
+    # chain, so each example is the only one that fails when that line goes.
+    it 'answers BSD for a bare kernel build, whose target names no flavour' do
+      detected = described_class.detect(:platform => 'x86_64-unknown-bsd', :host_os => nil, :build_vendor => nil)
+
+      expect(detected).to eq(System::OS::Types::BSD)
+    end
+
+    it 'answers Linux for an Android build, whose target need not say linux' do
+      detected = described_class.detect(:platform => 'aarch64-android', :host_os => nil, :build_vendor => nil)
+
+      expect(detected).to eq(System::OS::Types::Linux)
+    end
+
+    it 'answers OSX for a string that writes Mac OS X out instead of naming darwin' do
+      detected = described_class.detect(:platform => 'mac os x', :host_os => nil, :build_vendor => nil)
+
+      expect(detected).to eq(System::OS::Types::OSX)
+    end
   end
 
   describe '.list' do
