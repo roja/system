@@ -20,15 +20,15 @@ Measure: microseconds a `System::CPU.count` call costs once the process has aske
 
 ### microseconds a call, once required
 
-Typical 0.122, interval 0.079 to 0.18, measure error 0.058, worst case 0.18 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
+Typical 0.1, interval 0.08 to 0.175, measure error 0.075, worst case 0.175 (revision 947fca2b4bdfe0ec612489e3b4456ea4c9aa0360, 2026-12-10).
 
 ### milliseconds to require
 
-Typical 18.82, interval 15.4 to 66.64, measure error 47.82, worst case 66.64 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
+Typical 10.63, interval 9.57 to 32.15, measure error 21.52, worst case 32.15 (revision 947fca2b4bdfe0ec612489e3b4456ea4c9aa0360, 2026-12-10).
 
 ### milliseconds to the first answer
 
-Typical 25.18, interval 21.76 to 73.28, measure error 48.1, worst case 73.28 (revision 0c81cd7cbff1a3ed5b7dde5f95fd509877c4313a, 2026-12-08).
+Typical 20.29, interval 16.64 to 47.45, measure error 27.16, worst case 47.45 (revision 947fca2b4bdfe0ec612489e3b4456ea4c9aa0360, 2026-12-10).
 
 ## light
 
