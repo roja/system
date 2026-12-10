@@ -17,21 +17,22 @@ install.
 
 Ryan Scott Lewis and I wrote it in 2010, because my research needed a program to know what kind of machine it was on and
 how much it could ask of it. It sat quietly for years while people kept finding it, so this release brings it up to date
-and finally builds the memory, uptime, load and disk parts the old README promised. Anything written against 0.1.3
-should still work, and [the changelog](CHANGELOG.md) lists every place an answer changed.
+and finally builds the memory, uptime, load and disk parts the old README promised. 1.0.0 kept every 0.1.3 call
+working; this release removes the four it kept, because each was a second name for a method that already answers.
+[The changelog](CHANGELOG.md) lists what went, and every place an answer changed.
 
 ## Status
 
 Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
-1.0.0 is the version this tree builds.
+2.0.0 is the version this tree builds.
 
 Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install**: 85 KiB installed, with nothing else to install.
+- **nothing extra to install**: 83 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
