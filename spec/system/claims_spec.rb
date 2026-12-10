@@ -18,9 +18,11 @@ PLATFORMS = {
   'Windows' => 'windows'
 }.freeze
 
-# The one line a machine can read, which the prose around it then has to agree with:
-#   Supported: Ruby 3.1 and later, on Linux, macOS and Windows, on MRI.
-SUPPORTED_LINE = /^Supported: Ruby ([\d.]+) and later, on (.+), on ([^.\n]+)\.$/
+# The one line a machine can read, which the prose around it then has to agree with. Its versions are a range rather
+# than an open claim about every Ruby after a floor: "and later" covered a minor release nobody had run, because the
+# matrix runs the versions it lists and a new minor appears there only when someone adds it.
+#   Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
+SUPPORTED_LINE = /^Supported: Ruby ([\d.]+)(?: to ([\d.]+))?, on (.+), on ([^.\n]+)\.$/
 
 RSpec.describe 'the support the README and the gemspec claim' do
   def root
@@ -85,14 +87,26 @@ RSpec.describe 'the support the README and the gemspec claim' do
 
     {
       :ruby => match[1],
-      :platforms => match[2].split(/,\s*/).flat_map { |list| list.split(' and ') },
-      :implementations => match[3].split(/\s*,\s*|\s+and\s+/)
+      :newest => match[2],
+      :platforms => match[3].split(/,\s*/).flat_map { |list| list.split(' and ') },
+      :implementations => match[4].split(/\s*,\s*|\s+and\s+/)
     }
   end
 
   it 'states its support in one line, so that the line can be checked against CI' do
     expect(supported).not_to be_nil,
-                             'the README states no "Supported: Ruby X and later, on <platforms>, on <engines>." line'
+                             'the README states no "Supported: Ruby X to Y, on <platforms>, on <engines>." line'
+  end
+
+  # A range is a claim about both of its ends, and the matrix is what proves either: a line that stops at 4.0 while the
+  # matrix runs 4.1 understates what is proved, and one that still says 4.0 after the matrix dropped it overstates what
+  # a caller can rely on. Both are the same one-line edit apart, which is what the releasing checklist asks a person to
+  # remember, so the two ends are held against the matrix here instead.
+  it 'states the range the matrix runs, at both ends' do
+    stated = supported
+    oldest, newest = matrix_rubies.map { |version| Gem::Version.new(version) }.minmax
+
+    expect([stated.fetch(:ruby), stated.fetch(:newest)]).to eq([oldest, newest].map(&:to_s))
   end
 
   # A workflow added beside the matrix is read without this file being edited: what is read is the directory, and a
