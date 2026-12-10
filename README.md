@@ -29,6 +29,9 @@ Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
 Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
+An interpreter that cannot `require` this library cannot load it at all, which is the one shape of Ruby this release
+does not reach.
+
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.

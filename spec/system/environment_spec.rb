@@ -257,6 +257,36 @@ RSpec.describe System::Environment do
     end
   end
 
+  # A host with no environment at all is the shape `exist?` guards against, and no interpreter to hand is one: this
+  # presents it by removing the constant in a child and asking the library there. The four answers have to agree with
+  # each other, because a host holding nothing is the one case where a caller cannot read a difference between "no such
+  # variable" and "no environment to ask": asking has to answer nothing, rather than raise where the method documents an
+  # answer.
+  describe 'a process with no environment at all' do
+    # Where a child interpreter finds the tree under test.
+    def lib
+      Pathname.new(__dir__).join('..', '..', 'lib').expand_path.to_s
+    end
+
+    def answers
+      script = <<~RUBY
+        Object.send(:remove_const, :ENV)
+        require 'system'
+        puts [System::Environment.exist?, System::Environment.path, System::Environment.path?,
+              System::Environment.executable_exists?('ruby')].inspect
+      RUBY
+
+      output, status = InlineScript.run(script, '-I', lib)
+      raise "the run failed: #{output}" unless status.success?
+
+      output.lines.last.chomp
+    end
+
+    it 'answers nothing from every reader rather than raising, and agrees with exist?' do
+      expect(answers).to eq('[false, nil, false, false]')
+    end
+  end
+
   # The one example that asks the platform, rather than presenting one: the environment the gem reads has to be the
   # environment the platform's own tool prints.
   it "reads the same variables the platform's own tool prints" do
