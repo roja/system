@@ -326,4 +326,25 @@ RSpec.describe 'the draft check' do
       expect(output).to include('nosuch.json')
     end
   end
+
+  # An option nobody states was refused, and an argument that is not an option was not: `parse!` leaves it in `ARGV` and
+  # the check answered about the newest draft, silently and with 0, which is the answer it gives when a draft agrees. A
+  # caller who mistyped `--tga` therefore got a pass for a draft they never named.
+  it 'refuses an argument that is not one of its options, rather than reading the newest draft and exiting 0' do
+    output, status = run('/nonexistent-arg')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('draft_check: /nonexistent-arg is not an option ' \
+                              '(--repo, --tag, --sha, --release, --releases, --root)')
+    expect(output).not_to eq('')
+  end
+
+  # The refusal must not swallow the banner: `--help` ends the parse inside `OptionParser`, before anything reads
+  # `ARGV`.
+  it 'still prints its usage for --help' do
+    output, status = run('--help')
+
+    expect(status).to be_success, output
+    expect(output).to include('usage: ruby script/draft_check.rb')
+  end
 end

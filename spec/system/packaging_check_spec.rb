@@ -165,4 +165,31 @@ RSpec.describe 'the packaging check' do
       expect(output).to include('system/memory')
     end
   end
+
+  # The second of the two parsers in `script/` with no rescue, so a mistyped option arrived as a Ruby backtrace and exit
+  # 1: the check's own refusal and a fault in the check read the same in a job's log.
+  it 'refuses an option it does not know with one sentence rather than a backtrace' do
+    output, status = Open3.capture2e(RbConfig.ruby, repository.join('script', 'packaging_check.rb').to_s, '--bogus')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('packaging_check: invalid option: --bogus (--root DIR)')
+    expect(output).not_to include('.rb:')
+  end
+
+  # An argument that is not an option was dropped in silence and the whole check ran, so the run answers a question
+  # nobody asked and exits 0, which is what a pass looks like.
+  it 'refuses an argument that is not one of its options, rather than running the check' do
+    script = repository.join('script', 'packaging_check.rb').to_s
+
+    output, status = Open3.capture2e(RbConfig.ruby, script, '/nonexistent-arg')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('packaging_check: /nonexistent-arg is not an option (--root DIR)')
+    expect(output).not_to include('installed system.gem')
+
+    output, status = Open3.capture2e(RbConfig.ruby, script, '--help')
+
+    expect(status).to be_success, output
+    expect(output).to include('usage: ruby script/packaging_check.rb')
+  end
 end

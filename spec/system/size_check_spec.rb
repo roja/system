@@ -221,4 +221,34 @@ RSpec.describe 'the size check' do
       expect(output).not_to include('rb_sysopen')
     end
   end
+
+  # This parser had no rescue at all, so a mistyped option reached the top of the file: a Ruby backtrace naming the
+  # script's own line and exit 1, where the seven other scripts print one sentence and exit 2. A reader in CI cannot
+  # tell a backtrace from a bug in the check.
+  it 'refuses an option it does not know with one sentence rather than a backtrace' do
+    script = repository.join('script', 'size_check.rb').to_s
+
+    output, status = Open3.capture2e(RbConfig.ruby, script, '--bogus')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('size_check: invalid option: --bogus (--root DIR)')
+    expect(output).not_to include('.rb:')
+  end
+
+  # And it read nothing that `parse!` left behind, so an argument nobody documents was dropped and the check answered
+  # its default question with `ok`: the mistyped option in CI reads as the figure having been checked.
+  it 'refuses an argument that is not one of its options, rather than answering ok' do
+    script = repository.join('script', 'size_check.rb').to_s
+
+    output, status = Open3.capture2e(RbConfig.ruby, script, '/nonexistent-arg')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('size_check: /nonexistent-arg is not an option (--root DIR)')
+    expect(output).not_to include('ok: it unpacks')
+
+    output, status = Open3.capture2e(RbConfig.ruby, script, '--help')
+
+    expect(status).to be_success, output
+    expect(output).to include('usage: ruby script/size_check.rb')
+  end
 end
