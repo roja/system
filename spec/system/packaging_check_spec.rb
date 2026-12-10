@@ -12,7 +12,9 @@ require 'tmpdir'
 # faults it refuses are worth, and this one could be shown none until it could be pointed at a tree other than the
 # checkout it sits in. The example here hands it a copy of this tree whose gemspec leaves one library file out, which is
 # the shape a build has actually shipped: a tree holding `lib/` gave the gem 19 files with a git checkout and 18 without
-# one.
+# one. The README's example is the other thing this check is for, and it was held by nothing: the tree's own example
+# prints nothing, so a fence renamed, a heading gone or a block emptied all ran `ruby -e ''`, exited 0 and printed the
+# sentence that says an example ran. Each of those READMEs is handed to the check here, and one whose example fails.
 RSpec.describe 'the packaging check' do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
@@ -61,6 +63,93 @@ RSpec.describe 'the packaging check' do
     status.success?
   rescue StandardError
     false
+  end
+
+  # The README with the Usage section the example states, and the rest of it as this tree has it. The example the check
+  # runs is the one thing in this tree a rewrite can lose without any file being wrong, so it is what the faults below
+  # hold: the fence that says the block is ruby, the heading that says where to look, and the code inside it. The file
+  # is read as UTF-8 because that is how the check reads it, where a C locale would hold these bytes as US-ASCII and
+  # refuse to match the section at all.
+  def usage_replaced(into, usage)
+    everything_a_build_carries(into)
+    readme = into.join('README.md')
+    readme.write(readme.read(:encoding => Encoding::UTF_8).sub(/^## Usage$.*?(?=^## )/m, usage))
+    into
+  end
+
+  # A Usage section stating the block the example hands the check, with the prose that follows it in this tree's README.
+  def usage(block)
+    "## Usage\n\n#{block}\n\nThe OS name is a Symbol.\n\n"
+  end
+
+  # A rewritten README refused before anything is built leaves one line and nothing else, which is what a lane reading a
+  # red job reads: the file, what is wrong with it, and no stack.
+  def refusals(output)
+    output.lines.grep(/\S/)
+  end
+
+  # The fence is what says the block is ruby. Renamed, the pattern answers nothing, and before this check refused that
+  # the block was run as an empty program: `ruby -e ''` exits 0, so a README stating no example passed.
+  it 'refuses a Usage fence that no longer says ruby, where an empty program used to pass as the example' do
+    Dir.mktmpdir('system-packaging') do |temporary|
+      root = usage_replaced(Pathname.new(temporary).join('tree'),
+                            usage("```text\nSystem::OS.name\n```"))
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(refusals(output).length).to eq(1)
+      expect(output).to include('refused:', root.join('README.md').to_s, 'states no ruby example under ## Usage')
+    end
+  end
+
+  # The heading is how the check finds the block. Gone, the pattern was called on `nil` and the check answered a
+  # NoMethodError with a stack, which fails the job and says nothing about the README.
+  it 'refuses a README with no Usage heading in one line, where the heading pattern was called on nothing' do
+    Dir.mktmpdir('system-packaging') do |temporary|
+      heading = "## How to use it\n\nEverything the library answers.\n\n"
+      root = usage_replaced(Pathname.new(temporary).join('tree'), heading)
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(refusals(output).length).to eq(1)
+      expect(output).to include('refused:', root.join('README.md').to_s, 'states no ## Usage heading')
+    end
+  end
+
+  # A fence a rewrite emptied, and one it left holding comments where the calls were: the block is stated and the
+  # program in it is nothing, which is the same silence one step further in, so both are refused in the same words
+  # rather than run.
+  it 'refuses a ruby example the README states but that holds no code' do
+    Dir.mktmpdir('system-packaging') do |temporary|
+      empty = usage_replaced(Pathname.new(temporary).join('empty'), usage("```ruby\n```"))
+      comments = usage_replaced(Pathname.new(temporary).join('comments'),
+                                usage("```ruby\n# System::OS.name\n# System::CPU.count\n```"))
+
+      [empty, comments].each do |root|
+        output, status = check(:root => root)
+
+        expect(status).not_to be_success
+        expect(refusals(output).length).to eq(1)
+        expect(output).to include('refused:', root.join('README.md').to_s,
+                                  'that holds no code, so there is nothing to run')
+      end
+    end
+  end
+
+  # What the check is for: this tree's README example is executed against the installed gem, so an example that fails
+  # there fails the job. Nothing held this before, because the tree's own example prints nothing and a check that never
+  # ran it printed the same sentence as one that did.
+  it 'runs the example the README states, so an example that fails is refused with its own output' do
+    skip 'this host has no gem command, which is what the check builds with' unless gem_command?
+
+    Dir.mktmpdir('system-packaging') do |temporary|
+      root = usage_replaced(Pathname.new(temporary).join('tree'),
+                            usage("```ruby\nraise 'the example the README states failed'\n```"))
+      output, status = check(:root => root)
+
+      expect(status).not_to be_success
+      expect(output).to include('the example the README states failed')
+    end
   end
 
   # `System::Memory` is registered for a read on first naming, so a gem without it requires cleanly and fails at the

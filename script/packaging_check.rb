@@ -8,7 +8,9 @@
 #
 # A check is worth what the faults it refuses are worth, and the fault it exists for is a gem that leaves a file out, so
 # it takes another root: a copy of the tree whose gemspec lists one file fewer is refused, where a checkout it could
-# only be pointed at was a tree nothing could be wrong with.
+# only be pointed at was a tree nothing could be wrong with. The README is the other half: a rewrite that loses its
+# example leaves an empty program, and `ruby -e ''` exits 0, so a README the check can take no example from is refused
+# rather than run.
 
 require 'fileutils'
 require 'open3'
@@ -34,11 +36,26 @@ def run(command, directory: ROOT, env: {})
   output
 end
 
-# The ruby block under Usage, which is the example a caller copies out.
+# The ruby block under Usage, which is the example a caller copies out, and the one thing here a rewrite can lose
+# without any file being wrong. Each route that leaves nothing to run is refused instead of run: an empty program exits
+# 0, so a README stating no example would pass this check and its last sentence would claim one was run.
 def readme_example
-  readme = File.read(ROOT.join('README.md'), :encoding => Encoding::UTF_8)
-  readme[/^## Usage$(.*)\z/m, 1][/^```ruby\n(.*?)^```/m, 1]
+  path = ROOT.join('README.md')
+  readme = File.read(path, :encoding => Encoding::UTF_8)
+  section = readme[/^## Usage$(.*)\z/m, 1]
+  abort "refused: #{path} states no ## Usage heading, so there is no example to run" if section.nil?
+
+  example = section[/^```ruby\n(.*?)^```/m, 1]
+  abort "refused: #{path} states no ruby example under ## Usage, so there is nothing to run" if example.nil?
+  abort "refused: #{path} states a ruby example under ## Usage that holds no code, so there is nothing to run" if
+    example.lines.none? { |line| line.strip != '' && !line.strip.start_with?('#') }
+
+  example
 end
+
+# Read before the build, so a README that states no example is refused in a line rather than after a gem is built and
+# installed to answer a question that was already settled.
+EXAMPLE = readme_example
 
 Dir.mktmpdir('system-packaging') do |temporary|
   build = Pathname.new(temporary).join('build')
@@ -64,9 +81,9 @@ Dir.mktmpdir('system-packaging') do |temporary|
     print System::VERSION
   RUBY
 
-  example = run([RbConfig.ruby, '-e', readme_example], :directory => outside, :env => environment)
+  printed = run([RbConfig.ruby, '-e', EXAMPLE], :directory => outside, :env => environment)
 
   puts "installed #{artefact.basename} into an empty gem directory, answered version #{answers.strip}, and ran the "
   puts 'README example against it'
-  puts example unless example.empty?
+  puts printed unless printed.empty?
 end
