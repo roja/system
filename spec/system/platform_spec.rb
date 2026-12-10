@@ -78,6 +78,22 @@ RSpec.describe 'the platform the suite runs on' do
     tool(*command).lines.map(&:chomp).reject(&:empty?)
   end
 
+  # What `lscpu` prints per CPU, as rows of CPU, CORE, SOCKET and MHZ, or nil on a host without it. Its comment banner
+  # and its column heading are not rows, so a line whose first field is not a number is dropped.
+  def lscpu_rows
+    rows = lines('lscpu', '--parse=CPU,CORE,SOCKET,MHZ').map { |line| line.split(',') }
+    rows.select { |fields| fields.first.to_s.match?(/\A\d+\z/) }
+  rescue SystemCallError
+    nil
+  end
+
+  # The speed `lscpu` prints for one CPU, or nil where it prints none.
+  def lscpu_speed(cpu)
+    row = lscpu_rows&.find { |fields| fields.first == cpu.to_s }
+
+    row && Float(row[3].to_s, :exception => false)
+  end
+
   # A tool whose output names paths runs under the UTF-8 locale the library uses, because a path is whatever bytes
   # the host keeps for it and it is the locale that decides whether those bytes can be written at all: under `LANG=C`
   # these tools print `/Volumes/Donne?es` for a volume named `Données`, and the comparison would then hide a library
@@ -214,6 +230,44 @@ RSpec.describe 'the platform the suite runs on' do
 
   it 'reports the usable CPU count the platform reports' do
     expect(System::CPU.usable).to eq(Integer(platform_usable_count[/\d+/]))
+  end
+
+  # The list is one entry per CPU the platform reports, which is the one part of it every platform can state.
+  it 'reports one core for each CPU the platform reports' do
+    expect(System::CPU.cores.length).to eq(Integer(platform_count[/\d+/]))
+  end
+
+  # Linux is the only platform that states a per-core topology, so it is the only one that can be held against a tool
+  # that prints it. BusyBox carries no lscpu and the Alpine and container jobs run there, so a host without it says so
+  # rather than failing a right answer for the host it happens to be.
+  it 'reports the physical core and package lscpu reports, where the host has lscpu' do
+    skip 'not a Linux host' unless System::OS.linux?
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    rows = lscpu_rows
+    skip 'this host has no lscpu, or it printed no per-CPU rows' if rows.nil? || rows.empty?
+
+    index, core_id, physical_id = rows.first.first(3).map { |field| Integer(field) }
+    core = System::CPU.cores.fetch(index)
+
+    expect(core.index).to eq(index)
+    expect(core.core_id).to eq(core_id)
+    expect(core.physical_id).to eq(physical_id)
+  end
+
+  # A speed moves while it is being asked, and the platform's own maximum can sit below what it states as current, so
+  # the comparison is a bound around the reading rather than an equality or a ceiling.
+  it 'reports a speed inside the bound lscpu reports for that core' do
+    skip 'not a Linux host' unless System::OS.linux?
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+    skip 'the first core states no speed' if System::CPU.cores.first.mhz.nil?
+
+    reading = -> { lscpu_speed(0) }
+    skip 'lscpu states no speed for CPU 0' if reading.call.nil?
+
+    (ours, low, high), = between_platform_readings(reading, 1.0) { System::CPU.cores.first.mhz }
+
+    expect(ours).to be_between(low, high)
   end
 
   it 'reports the operating system the platform reports' do

@@ -16,6 +16,7 @@ EXAMPLE_CLAIMS = {
   'System::OS.unix?' => [-> { System::OS.unix? }, [true, false]],
   'System::CPU.count' => [-> { System::CPU.count }, [Integer]],
   'System::CPU.usable' => [-> { System::CPU.usable }, [Integer]],
+  'System::CPU.cores' => [-> { System::CPU.cores }, [Array]],
   'System::Memory.total_bytes' => [-> { System::Memory.total_bytes }, [Integer]],
   'System::Memory.available_bytes' => [-> { System::Memory.available_bytes }, [Integer, nil]],
   'System::Uptime.seconds' => [-> { System::Uptime.seconds }, [Integer, nil]],

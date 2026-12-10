@@ -2,6 +2,7 @@
 
 require 'system'
 require 'system/cpu/adapter'
+require 'system/cpu/core'
 
 class System
   # Information about the current CPU(s) running on the current system.
@@ -35,6 +36,9 @@ class System
       def adapter=(new_adapter)
         @adapter = new_adapter
         @count = nil
+        @cores = nil
+        @cpuinfo_known = false
+        @cpuinfo = nil
       end
 
       # The number of CPUs installed on this host, including individual cores.
@@ -67,6 +71,23 @@ class System
         positive(adapter.nprocessors) || count
       end
 
+      # The cores this host states, one entry per core.
+      #
+      # Linux lists every core in `/proc/cpuinfo`, so each entry answers the kernel's index, the physical core it
+      # belongs to and its live speed. macOS and Windows state counts and per-socket facts and no list, so an entry
+      # there answers its position and nothing else. The list is built from the text {count} has already read, once,
+      # because that file is generated per read rather than served from the page cache and a caller who asks for a
+      # count and a list should pay for one read. Nothing in `require`, {count} or {usable} builds it, so a caller who
+      # wants one number does not pay for a list.
+      #
+      # @return [Array<CPU::Core>]
+      # @raise [UnknownCount] when no path on this host can answer a count.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
+      # @since 2.0.0
+      def cores
+        @cores ||= build_cores
+      end
+
       private
 
       def probe
@@ -83,8 +104,59 @@ class System
       # Each processor in /proc/cpuinfo opens a block of facts with a `processor` line. Some kernels, arm64 among
       # them, list the CPUs without one, and then the file cannot answer.
       def from_proc
-        cpuinfo = adapter.proc_cpuinfo
-        cpuinfo && positive(cpuinfo.scan(/^processor\s*:/).size)
+        text = cpuinfo
+        text && positive(text.scan(/^processor\s*:/).size)
+      end
+
+      # The one read of `/proc/cpuinfo`, kept for the life of the process. The file is generated per read rather than
+      # served from the page cache, so a second read is a cost paid twice for one answer, and the count and the list
+      # both take it from here.
+      def cpuinfo
+        return @cpuinfo if @cpuinfo_known
+
+        @cpuinfo_known = true
+        @cpuinfo = adapter.proc_cpuinfo
+      end
+
+      # One core per block the kernel lists. A host that states no list answers one entry per CPU it counts, which is
+      # a position rather than a guess at a topology it does not have.
+      def build_cores
+        blocks = core_blocks
+        return blocks.each_with_index.map { |block, position| core_from(block, position) } unless blocks.empty?
+
+        Array.new(count) { |position| Core.new(:index => position) }
+      end
+
+      # `/proc/cpuinfo` separates one processor's facts from the next with a blank line.
+      def core_blocks
+        text = cpuinfo
+        return [] unless text
+
+        blocks = text.split(/\n\s*\n/).map(&:strip).reject(&:empty?)
+        blocks.length == count ? blocks : []
+      rescue UnknownCount
+        []
+      end
+
+      def core_from(block, position)
+        Core.new(
+          :index => integer_in(block, 'processor') || position,
+          :core_id => integer_in(block, 'core id'),
+          :physical_id => integer_in(block, 'physical id'),
+          :mhz => float_in(block, 'cpu MHz')
+        )
+      end
+
+      # A fact a block states as one whole number, or nil where it states none.
+      def integer_in(block, name)
+        value = block[/^#{Regexp.escape(name)}\s*:\s*(\d+)/, 1]
+        value&.to_i
+      end
+
+      # A fact a block states as a decimal, which is how the kernel states a live speed.
+      def float_in(block, name)
+        value = block[/^#{Regexp.escape(name)}\s*:\s*([\d.]+)/, 1]
+        value&.to_f
       end
 
       # The kernel also lists which CPUs it has, as one set of numbers and ranges, and a kernel whose `/proc/cpuinfo`

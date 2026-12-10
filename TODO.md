@@ -12,10 +12,11 @@ next person does not reopen them by accident, and so the reason is on the record
 - **`GraphicsAdapter`, `Display` and `GPU`.** A headless runner has no display to read and no GPU to name, so a matrix
   cell cannot compare an answer with the platform's own tool. They come back if a runner with a display can be part of
   the matrix, where each answer is compared with what the platform reports.
-- **The per-core CPU API** (`CPU[0].cores`, `CPU[0].speed`, `CPU[0].cache`, a core's flags and siblings). 0.1.0
-  documented it and never shipped it. It comes back with a captured reading per platform (`/proc/cpuinfo`, `sysctl`,
-  the Windows WMI query) and one matrix cell per platform comparing the count and the identifiers with that platform's
-  own tool.
+- **The per-core CPU API.** `System::CPU.cores` shipped in 2.0.0: each core answers its index, and on Linux the package
+  and physical core the kernel numbers it by and its live speed. Two parts are still out. `mhz` is `nil` on Windows,
+  which states a per-core speed only through a performance counter rather than a property. And no core answers a
+  cache, because all three platforms keep one per sharing group or per socket, so it belongs on a package object
+  instead. `CPU[0].speed` and `CPU[0].cache` as 0.1.0 wrote them do not come back.
 - **`OS.language` with `:iso_639` and its flags.** A language is a property of the environment a process was started
   in, not of the host, so the answer changes with a variable rather than with the machine. It comes back when a table of
   locales to languages can be asserted against fixtures and the environment is set by the test, which the locale runs
