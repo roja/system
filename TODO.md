@@ -20,8 +20,11 @@ next person does not reopen them by accident, and so the reason is on the record
   in, not of the host, so the answer changes with a variable rather than with the machine. It comes back when a table of
   locales to languages can be asserted against fixtures and the environment is set by the test, which the locale runs
   already show is possible.
-- **MRuby.** It has neither `ENV` nor `RUBY_PLATFORM`, so there is nothing here to detect a host with, and it would need
-  its own C adapter. It comes back with a matrix job that runs MRuby, which is the only way to know the adapter works.
+- **MRuby.** A default build has `ENV`, `File` and `IO.popen`, and no `RUBY_PLATFORM`, `RbConfig`, `Etc` or
+  `Kernel#system`, `require` or `load`. So the obstacle is the loader rather than a C extension: nothing can be
+  required into an mruby process, and the build would have to embed these files the way it embeds its own gems, with
+  the platform string coming from the build rather than from an interpreter constant. It comes back with an mruby
+  build that embeds the library and a matrix job that runs it, which is the only way to know the answers are right.
 
 ## Adapters
 
