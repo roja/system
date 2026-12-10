@@ -14,7 +14,9 @@
 #   ruby script/allowed_failures.rb run.json
 #
 # Silence and zero mean every job did its work. A job that did not is named, and the run is refused when its jobs
-# cannot be read at all, because a check that read nothing has verified nothing.
+# cannot be read at all, because a check that read nothing has verified nothing. A run that has not finished is refused
+# the same way, and for the same reason: a job still working holds no conclusion yet, so a report that read it as a
+# failure would name a red main that never was one, which is the same defect as hiding a failure, from the other side.
 
 require 'json'
 require 'optparse'
@@ -33,10 +35,13 @@ class AllowedFailures
     @source = source
   end
 
-  # Zero when every job is green, one when a job is not, and two when the run could not be read.
+  # Zero when every job is green, one when a job is not, and two when the run could not be read or has not finished.
   def run
     conclusion, jobs = read
-    failed = jobs.reject { |job| GREEN.include?(job.fetch('conclusion').to_s) }
+    unfinished = jobs.reject { |job| finished?(job) }
+    return waiting(unfinished) unless unfinished.empty?
+
+    failed = failed_in(jobs)
     return 0 if failed.empty?
 
     failed.each { |job| puts line(job, conclusion) }
@@ -47,6 +52,26 @@ class AllowedFailures
   end
 
   private
+
+  # The jobs that answered and did not do their work.
+  def failed_in(jobs)
+    jobs.reject { |job| GREEN.include?(job.fetch('conclusion').to_s) }
+  end
+
+  # A run with a job still working has no verdict to give, so it is refused the way a run that cannot be read is: the
+  # jobs that have not answered are named and the report answers two. What it must not do is call such a job a failure,
+  # which reports a red main that never was one.
+  def waiting(jobs)
+    jobs.each { |job| puts "waiting: #{job.fetch('name')} has not finished, so this run answers nothing yet" }
+    2
+  end
+
+  # Whether a job has answered at all. The API states `status` beside `conclusion`, and a job still queued or working
+  # carries neither a conclusion nor a verdict. An answer without the field is an older one, read as finished.
+  def finished?(job)
+    status = job['status']
+    status.nil? || status == 'completed'
+  end
 
   # The run's own conclusion and its jobs, from the JSON a run answers with. A run that states no job, or that names no
   # conclusion, is refused rather than read as green.

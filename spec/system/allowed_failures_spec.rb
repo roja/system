@@ -30,11 +30,16 @@ RSpec.describe 'the allowed-failure report' do
     Pathname.new(__dir__).join('..', '..', 'script', 'allowed_failures.rb').expand_path.to_s
   end
 
-  # A run as the API answers one: its own conclusion, and the conclusion each of its jobs reached.
-  def run_file(conclusion:, jobs:)
+  # A run as the API answers one: its own conclusion, and the conclusion each of its jobs reached. A job the run has
+  # not finished holds no conclusion at all, so an example says whether the job is still working with `statuses`.
+  def run_file(conclusion:, jobs:, statuses: {})
     path = @directory.join('run.json')
     path.write(JSON.generate({ :conclusion => conclusion,
-                               :jobs => jobs.map { |name, state| { :name => name, :conclusion => state } } }))
+                               :jobs => jobs.map do |name, state|
+                                 job = { :name => name, :conclusion => state }
+                                 job[:status] = statuses.fetch(name) if statuses.key?(name)
+                                 job
+                               end }))
     path
   end
 
@@ -67,6 +72,29 @@ RSpec.describe 'the allowed-failure report' do
     expect(output).to include('red: Ruby head failed, and the run concluded failure')
     expect(output).not_to include('hidden')
     expect(status.exitstatus).to eq(1)
+  end
+
+  it 'refuses a run that has not finished rather than calling the jobs still working failures' do
+    path = run_file(:conclusion => '', :jobs => [['JRuby', ''], ['JRuby on Windows', '']],
+                    :statuses => { 'JRuby' => 'in_progress', 'JRuby on Windows' => 'in_progress' })
+    output, status = report(:source => path)
+
+    expect(output).to include('waiting: JRuby on Windows has not finished, so this run answers nothing yet')
+    expect(output).not_to include('red:')
+    expect(output).not_to include('hidden:')
+    expect(status.exitstatus).to eq(2)
+  end
+
+  # A run that is both red and unfinished: the verdict on the finished job is not this report's to give while another
+  # job has answered nothing, and naming only the failure would read as a report about a run that had finished.
+  it 'names only the job still working when a finished job beside it failed' do
+    path = run_file(:conclusion => 'failure', :jobs => [['Ruby head', 'failure'], ['JRuby', '']],
+                    :statuses => { 'Ruby head' => 'completed', 'JRuby' => 'in_progress' })
+    output, status = report(:source => path)
+
+    expect(output).to include('waiting: JRuby has not finished')
+    expect(output).not_to include('red: Ruby head')
+    expect(status.exitstatus).to eq(2)
   end
 
   it 'refuses a run that states no job rather than reading it as green' do
