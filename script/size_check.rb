@@ -11,7 +11,9 @@
 #   ruby script/size_check.rb             # this tree
 #   ruby script/size_check.rb --root DIR  # the tree in DIR
 #
-# A README that states no figure is refused rather than passed: a check that read nothing has verified nothing.
+# A README that states no figure is refused rather than passed: a check that read nothing has verified nothing. So is a
+# tree this check cannot use, named rather than described as an errno: one holding no README, no gemspec or two, a gem
+# that will not build, or a repository with nothing committed to archive.
 
 require 'fileutils'
 require 'open3'
@@ -94,11 +96,21 @@ class SizeCheck
     Dir.mktmpdir('system-size') do |temporary|
       temporary = Pathname.new(temporary)
       tree = release_tree(temporary.join('tree'))
-      @readme = tree.join('README.md').read(:encoding => Encoding::UTF_8)
+      @readme = readme(tree)
       artefact = build(tree, temporary.join('build'))
       @unpacked = unpacked(artefact, temporary.join('unpacked'))
       @artefact = artefact.size
     end
+  end
+
+  # The README the figures are stated in, refused in this check's own words when the tree holds none: a tree pointed at
+  # by mistake would otherwise answer the errno a reader has to decode, where every other refusal here names the tree
+  # and says what could not be done with it.
+  def readme(tree)
+    path = tree.join('README.md')
+    raise "#{tree} holds no README, so this check has no figure to hold" unless path.file?
+
+    path.read(:encoding => Encoding::UTF_8)
   end
 
   # The gem this tree's gemspec builds, written outside it so no artefact lands in the tree. The command is RubyGems'
