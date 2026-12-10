@@ -259,7 +259,9 @@ RSpec.describe 'the platform the suite runs on' do
     rows = lscpu_rows
     skip 'this host has no lscpu, or it printed no per-CPU rows' if rows.nil? || rows.empty?
 
-    stated = rows.select { |fields| Float(fields[3].to_s, :exception => false)&.positive? }.map { |fields| fields.first }
+    stated = rows.select do |fields|
+      Float(fields[3].to_s, :exception => false)&.positive?
+    end.map(&:first)
     skip 'lscpu states no per-CPU speed' if stated.empty?
 
     cores = System::CPU.cores
