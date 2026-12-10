@@ -38,6 +38,17 @@ RSpec.describe System::CPU do
 
       expect(System::CPU::Adapter.new.proc_cpuinfo).to eq(content)
     end
+
+    # The one source that is a library call rather than a file, and the one `usable` reads before the installed count.
+    # An adapter answering nil here would answer the host's total on every host instead, so a process pinned to fewer
+    # CPUs would size its pools from hardware it may not use, and no example would say so.
+    it 'answers the count the C library reports' do
+      require 'etc'
+
+      allow(Etc).to receive(:nprocessors).and_return(7)
+
+      expect(System::CPU::Adapter.new.nprocessors).to eq(7)
+    end
   end
 
   describe '.count' do
