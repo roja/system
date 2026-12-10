@@ -39,7 +39,3 @@ class System
   autoload :Env, 'system/environment'
   autoload :Dimensions, 'system/dimensions'
 end
-
-# The 0.1 layer is read here rather than registered: its calls are class methods, and a method cannot be registered for
-# a later read the way a constant can.
-require 'system/backwards_compatibility'

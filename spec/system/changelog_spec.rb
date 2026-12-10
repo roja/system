@@ -15,6 +15,11 @@ require 'spec_helper'
 #   - **`System::OS.name` on `dragonfly`**: `:unknown` in 0.1.3, `:bsd` now, ...
 ANSWERS_SECTION = 'Answers that changed'
 
+# The calls the release after 1.0.0 removes, which is the one change a 0.1.3 caller meets as a missing method rather
+# than a different answer. They are named rather than matched by a pattern, so a second disappearance is a finding
+# rather than silence.
+REMOVED_IN_2 = { 'System' => %w[os operating_system java? jruby?] }.freeze
+
 # One bullet of that section: the call, the host it was asked of, and what the bullet says.
 BULLET = /^- \*\*`([\w:.?!]+)` on `([\w-]+)`\*\*: (.*?)(?=^- |\z)/m
 
@@ -98,24 +103,34 @@ RSpec.describe 'the CHANGELOG' do
                       "the 0.1.3 entry names #{absent.inspect}, which `gem install system -v 0.1.3` does not answer"
   end
 
-  it 'keeps every call the published gem answered, so a 0.1.3 caller changes nothing' do
+  it 'keeps every call the published gem answered, except the 0.1 calls 2.0 removed by name' do
     kept = published.fetch('modules').flat_map do |mod, methods|
-      methods.map { |method| [Object.const_get(mod), method.sub('self.', '')] }
+      methods.map { |method| [mod, method.sub('self.', '')] }
     end
+    kept.reject! { |mod, method| REMOVED_IN_2.fetch(mod, []).include?(method) }
 
-    missing = kept.reject { |owner, method| owner.respond_to?(method) }
-    expect(missing.map(&:last)).to be_empty, "this tree answers no #{missing.inspect}"
-
-    expect(missing).to be_empty
+    missing = kept.reject { |mod, method| Object.const_get(mod).respond_to?(method) }
+    expect(missing).to be_empty, "this tree answers no #{missing.inspect}"
   end
 
-  it 'warns for the 0.1.0 calls where the published gem was silent' do
+  # A removal is only honest if the entry for the release that makes it says so, and the tree agrees that the calls are
+  # gone: a CHANGELOG naming a removal the tree did not make is as wrong as a removal it does not name.
+  it 'names what 2.0 removed, and this tree answers none of it' do
     expect(published.fetch('warnings')).to be_empty
 
-    output, = InlineScript.run('require "system"; System.os; System.java?; System.jruby?',
-                               '-W:deprecated', '-I', root.join('lib').to_s)
+    passage = section('2.0.0', 'Removed')
 
-    expect(output.scan('is deprecated and will be removed in 2.0').size).to eq(3)
+    REMOVED_IN_2.each do |mod, methods|
+      owner = Object.const_get(mod)
+
+      methods.each do |method|
+        expect(owner.respond_to?(method)).to be(false), "this tree still answers #{mod}.#{method}"
+        expect(calls_in(passage)).to include([mod, method]), "the 2.0.0 entry does not name #{mod}.#{method}"
+      end
+    end
+
+    expect(System.const_defined?(:HostSystem, false)).to be(false), 'this tree still answers HostSystem'
+    expect(passage).to include('`HostSystem`')
   end
 
   it 'states what the published gem answered, at a host where this tree answers something else' do

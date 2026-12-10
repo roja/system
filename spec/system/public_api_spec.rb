@@ -18,7 +18,7 @@ RSpec.describe 'the public API' do
 
   def api
     {
-      System => %i[java? jruby? operating_system os],
+      System => %i[],
       System::OS => %i[aix? bsd? current cygwin? darwin? detect dragonfly? flavour freebsd? hpux? irix? linux? list
                        name netbsd? openbsd? osx? solaris? unix? unknown? windows?],
       System::OS::Types => %i[== === flavour list os_name to_sym],
@@ -71,35 +71,5 @@ RSpec.describe 'the public API' do
     end
 
     expect(unresolved).to be_empty, "a name the library announces does not resolve: #{unresolved.join(', ')}"
-  end
-
-  # The 0.1 calls go in 2.0 and warn until then, once each. `HostSystem` is a constant, and a constant cannot warn
-  # without closing over constant lookup, so only the calls warn. A fresh interpreter is what makes the count exact:
-  # the warning is process-global, so counting it inside this suite would depend on which example ran first.
-  describe 'the 0.1 compatibility layer' do
-    it 'warns once for each deprecated call and still answers the 0.1.3 result' do
-      script = <<~RUBY
-        require 'system'
-        Warning[:deprecated] = true
-        3.times do
-          System.os
-          System.operating_system
-          System.java?
-          System.jruby?
-        end
-        puts [System.os, System.operating_system, System.java?, System.jruby?, HostSystem == System].inspect
-      RUBY
-
-      output, status = InlineScript.run(script, '-I', lib)
-      raise "the run failed: #{output}" unless status.success?
-
-      warnings, answers = output.lines.map(&:chomp).partition { |line| line.include?('deprecated') }
-      os_name = System::OS.name.inspect
-      calls = %w[System.os System.operating_system System.java? System.jruby?]
-
-      expect(warnings.map { |line| line[/System\.\w+\??/] }).to eq(calls)
-      expect(warnings).to all(include('2.0'))
-      expect(answers).to eq(["[#{os_name}, #{os_name}, #{System::Ruby.java?}, #{System::Ruby.jruby?}, true]"])
-    end
   end
 end
