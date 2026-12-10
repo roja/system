@@ -166,7 +166,7 @@ RSpec.describe 'the published gem check' do
   it 'refuses a file served under one version that states another' do
     Dir.mktmpdir('system-published') do |temporary|
       artefact = build_fixture(Pathname.new(temporary), :version => '9.9.9', :source => another_count('9.9.9'))
-      output, status = check('--version', '1.0.0', '--digest', digest_of(artefact),
+      output, status = check('--version', version, '--digest', digest_of(artefact),
                              '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
 
       expect(status).not_to be_success

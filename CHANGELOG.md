@@ -4,6 +4,22 @@ Every release of this gem, newest first, with what a caller has to change. This 
 reads: its newest heading has to be the version in `lib/system/version.rb`, and every `@since` and `@deprecated` tag in
 the library has to name a version with an entry here.
 
+## [2.0.0] - 2026-12-10
+
+One change: this release removes the calls 1.0.0 kept for a program written against 0.1.3. Nothing else moves, so a
+program on 1.0.0 moves by replacing the calls below, and one still on 0.1.3 should go to 1.0.0 first, where each of
+them answers what 0.1.3 answered and says what to use.
+
+### Removed
+
+The 0.1.0 calls, removed as 1.0.0 said they would be. Each is one line to replace.
+
+- **`System.os`**: ask `System::OS.name`.
+- **`System.operating_system`**: ask `System::OS.name`.
+- **`System.java?`**: ask `System::Ruby.java?`.
+- **`System.jruby?`**: ask `System::Ruby.jruby?`.
+- **`HostSystem`**: name `System`, which is what the constant was an alias of.
+
 ## [1.0.0] - 2026-12-06
 
 The first supported release since 0.1.3, which came out in 2012. It keeps every 0.1.3 call working, with the
