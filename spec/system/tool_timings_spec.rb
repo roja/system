@@ -78,4 +78,19 @@ RSpec.describe 'the tool timings census' do
     expect(status).to be_success, output
     expect(output).to include('uptime: 1 readings,')
   end
+
+  # The census is proved against the counts it cannot use and silent about the arguments it cannot read: an argument
+  # left in `ARGV` was dropped, and the whole census ran and exited 0, which reads as the readings having been taken.
+  it 'refuses an argument that is not one of its options, rather than printing the census' do
+    output, status = census('/nonexistent-arg')
+
+    expect(status.exitstatus).to eq(2), output
+    expect(output).to include('tool_timings: /nonexistent-arg is not an option (--samples N, --call NAME, --json)')
+    expect(output).not_to include('readings, median')
+
+    output, status = census('--help')
+
+    expect(status).to be_success, output
+    expect(output).to include('usage: ruby script/tool_timings.rb')
+  end
 end
