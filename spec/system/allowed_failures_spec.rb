@@ -106,4 +106,16 @@ RSpec.describe 'the allowed-failure report' do
     expect(output).to be_empty
     expect(status.exitstatus).to eq(0)
   end
+
+  # The fourth conclusion that means a job did its work, and the one no run of this project's own jobs has reached: a
+  # job the API calls `neutral` answered nothing it was asked to fail at, so naming it would report a failure that did
+  # not happen, and refusing the run would say the report could not read a run it read.
+  it 'says nothing of a job the API calls neutral, which is neither a failure nor a fault' do
+    path = run_file(:conclusion => 'success',
+                    :jobs => [['Ruby 3.4 on ubuntu-latest', 'success'], ['A gated job', 'neutral']])
+    output, status = report(:source => path)
+
+    expect(output).to be_empty
+    expect(status.exitstatus).to eq(0)
+  end
 end

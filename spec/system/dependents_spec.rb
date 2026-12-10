@@ -164,6 +164,28 @@ RSpec.describe 'the dependents check' do
     end
   end
 
+  # What a dependent declares is printed beside what it answered, and two declarations the three published gems do not
+  # make are the ones a reader would meet next: a gemspec naming this library with no requirement, and one that does
+  # not name it at all. Both are written here, so the check reads them rather than this suite assuming a text.
+  it 'prints a dependent naming this library without a requirement, and one that does not name it' do
+    Dir.mktmpdir('system-dependents') do |temporary|
+      gems = File.join(temporary, 'gems')
+      dependents(gems)
+      library(File.join(temporary, 'lib'))
+      File.write(File.join(gems, 'sys_lib_detector-0.2.2', 'sys_lib_detector.gemspec'),
+                 %(Gem::Specification.new do |s|\n  s.add_dependency 'system'\nend\n))
+      File.write(File.join(gems, 'rbgo-0.3.3', 'rbgo.gemspec'),
+                 %(Gem::Specification.new do |s|\n  s.add_dependency 'nio4r', '~> 2.0'\nend\n))
+
+      output, status = check('--gems', gems, '--lib', File.join(temporary, 'lib'))
+
+      expect(status).to be_success, output
+      expect(output).to include('sys_lib_detector 0.2.2 (any version)')
+      expect(output).to include('rbgo 0.3.3 (no requirement stated)')
+      expect(output).to include('rack-jsonz 0.0.3 (~> 1.0)')
+    end
+  end
+
   # The served copy of a release is a gem of whatever layout that release had, and 0.1.3 states its version in its
   # specification alone. A check that reads `lib/system/version.rb` from inside the gem dies on it with `ENOENT`, which
   # is a check that answered nothing on the file a caller installs.
@@ -191,6 +213,10 @@ RSpec.describe 'the dependents check' do
 
       expect(status).not_to be_success, output
       expect(output).to include('rbgo').and include('8')
+      # Every dependent runs in its own child, so the raising count raises in each of them rather than once: `rbgo` and
+      # `rack-jsonz` are refused and `sys_lib_detector`, which asks for the name, answers. The tally is the line a
+      # reader takes for the answer, so it counts the one that answered rather than the three it ran.
+      expect(output).to include('dependents: 1 of 3 answered')
     end
   end
 
