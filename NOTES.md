@@ -21,6 +21,8 @@ adds the slower ones.
 
 * `ruby script/release_check.rb` passes: the CHANGELOG's newest entry is the version about to be pushed, every
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
+* `ruby script/draft_check.rb` passes: the draft release this repository carries states the gem the tree builds, in its
+  body and in the file attached to it
 * A new Ruby minor's cell in `.github/workflows/ci.yml` and the newest version in the README's support line move in
   the same land: the line states the range the matrix runs, and `spec/system/claims_spec.rb` holds both ends of it
 * All tests pass
@@ -32,7 +34,32 @@ adds the slower ones.
 
 ### Deploying
 
+Two comparisons stand around the push: one before it, one after it. Each answers in silence when it has nothing to
+report, so a command that prints nothing has passed, and a line of output has not.
+
 ```sh
-$ gem build system.gemspec
-$ gem push system-VERSION.gem
+$ ruby script/release_check.rb
+$ ruby script/draft_check.rb --tag v1.0.0
 ```
+
+The second builds the gem from the committed tree, so uncommitted work is never what gets compared. Silence and a zero
+exit mean the draft release's body and the file attached to it are that gem, byte for byte. A line of output and a
+non-zero exit name the two values that disagree, and the push waits until they agree.
+
+The owner of this gem decides when to push, because a published version is public and permanent:
+
+```sh
+$ gem push system-1.0.0.gem
+```
+
+`gem yank system -v 1.0.0` within the hour of a push is the only undo. Past that window a published version cannot be
+pushed again, so a mistake in one is answered by the next version.
+
+What RubyGems then serves is read back, and its size and digest are held against the figures the release page states:
+
+```sh
+$ ruby script/published_gem.rb --version 1.0.0 --digest SHA256 --bytes N
+```
+
+or the `published.yml` dispatch, which runs the same reading on Linux and macOS and exits non-zero when the served file
+differs from those figures.
