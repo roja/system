@@ -12,6 +12,15 @@ moves by replacing the calls below, and one still on 0.1.3 should go to 1.0.0 fi
 environment at all: that reader answers `nil` there, which is the answer it documents, and `exist?`, `path?` and
 `executable_exists?` already answered as though nothing were set.
 
+### Added
+
+- **`System::CPU.cores`** lists the cores this host states, one `System::CPU::Core` each. A core answers its `index`,
+  and on Linux the `physical_id` and `core_id` the kernel numbers it by, and its live `mhz`. macOS and Windows state
+  counts and per-socket facts and no list, so a core there answers its position, and `mhz` is `nil` there rather than a
+  package figure divided by the cores. No core answers a cache: all three platforms keep one per sharing group or per
+  socket, so it would be an answer about a group of cores. The list is built from the text `System::CPU.count` already
+  read, so a caller who asks for both pays for one read, and `count` and `usable` still build no list.
+
 ### Removed
 
 The 0.1.0 calls, removed as 1.0.0 said they would be. Each is one line to replace.

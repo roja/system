@@ -35,7 +35,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install**: 83 KiB installed, with nothing else to install.
+- **nothing extra to install**: 89 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -63,6 +63,8 @@ require "system"
 System::OS.name    # => :linux, :osx, :windows, :bsd, :solaris, :darwin, :aix, :irix, :hpux or :unknown
 System::CPU.count  # => the number of CPUs installed, cores included
 System::CPU.usable # => the number this process may use
+System::CPU.cores  # => one entry per core, each with its index and, where the platform states them, its package,
+                   #    physical core and live speed
 ```
 
 ## Usage
@@ -77,6 +79,7 @@ System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, 
 System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::CPU.count   # => Number of CPUs installed, including individual cores
 System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
+System::CPU.cores   # => Each core's index and, where the platform states them, its package and live speed
 
 System::Memory.total_bytes     # => Bytes this process can be given: the host's memory, or a container's limit
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say
@@ -91,9 +94,12 @@ System::Environment.executable_exists?("ruby") # => Is ruby on the PATH?
 
 The OS name is a Symbol, so `System::OS.name == System::OS::OSX` and a `case` over the names both work.
 `System::CPU.count` is the CPUs installed; `System::CPU.usable` is how many this process may actually use, which is
-fewer under `taskset`, a container or a JVM limit. Memory answers a container's own limit where there is one, because
-that's what the process is held to. If a platform tool hangs, the call gives up after a deadline and says so, instead of
-waiting forever.
+fewer under `taskset`, a container or a JVM limit. `System::CPU.cores` lists them one at a time: Linux states each
+core's package, physical core and live speed, and macOS and Windows state counts and per-socket facts, so a core there
+answers its position and nothing the platform cannot know. No core answers a cache, because all three platforms keep
+one per sharing group or per socket rather than per core. Memory answers a container's own limit where there is one,
+because that's what the process is held to. If a platform tool hangs, the call gives up after a deadline and says so,
+instead of waiting forever.
 
 ## Working on it
 

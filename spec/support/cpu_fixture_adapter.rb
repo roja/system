@@ -60,3 +60,16 @@ class CpuFixtureAdapter
     @answers.fetch(source)
   end
 end
+
+# An adapter for one question: whether the product code reads a source more often than it needs to. `/proc/cpuinfo` is
+# generated per read rather than served from the page cache, so a list that reads it beside the count already read it
+# pays for the file twice. This one raises on the second ask, which turns that into a failure rather than a figure
+# nobody compares.
+class SingleReadAdapter < CpuFixtureAdapter
+  def proc_cpuinfo
+    @reads = (@reads || 0) + 1
+    raise 'proc_cpuinfo was read twice' if @reads > 1
+
+    super
+  end
+end
