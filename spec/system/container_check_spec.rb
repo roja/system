@@ -34,6 +34,38 @@ RSpec.describe 'the container check' do
   # asserting a read that cannot happen.
   before { skip 'this host cannot read what a child writes' unless ChildOutput.reads? }
 
+  # The command line, read before anything is read from the host. Every other check in `script/` states a banner and
+  # refuses a word it cannot read; this one read no command line at all, so `--help` ran the check and answered with the
+  # container's memory limit, which names a fault of the host to a caller who asked for usage.
+  def command_line(*args)
+    output, status = Open3.capture2e(
+      RbConfig.ruby,
+      '-I', repository.join('lib').to_s,
+      repository.join('script', 'container_check.rb').to_s,
+      *args
+    )
+
+    [output.dup.force_encoding(Encoding::UTF_8).scrub, status]
+  end
+
+  it 'prints the usage it states and exits zero when asked for help, rather than reading the host' do
+    output, status = command_line('--help')
+
+    expect(output).to include('usage: ruby -Ilib script/container_check.rb')
+    expect(output).not_to include('byte limit')
+    expect(status.exitstatus).to eq(0)
+  end
+
+  # A command line it cannot read is not a container that answers wrong, and two exit codes are what tell them apart:
+  # before this, both faults arrived as exit 1 and a reader could not say which one the log was about.
+  it 'refuses an argument it does not read before it reads the host, and exits two rather than one' do
+    output, status = command_line('--bogus')
+
+    expect(output).to include('container_check: invalid option: --bogus')
+    expect(output).not_to include('byte limit')
+    expect(status.exitstatus).to eq(2)
+  end
+
   # The reading the check exists for: a process capped at 256 MiB that reads `/proc/meminfo` is told the machine's 4 GiB
   # and is killed long before then.
   it 'refuses a host whose total is the machine\'s, naming the figure and the limit it exceeds' do
