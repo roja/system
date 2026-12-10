@@ -164,4 +164,32 @@ RSpec.describe System::Ruby do
       end
     end
   end
+
+  # The three the README shows a reader putting anywhere. Each answers through the language the interpreter was built
+  # in, so a predicate read off the engine's own name answers false about a JRuby host while every other answer agrees
+  # with the platform it ran on.
+  describe 'the language predicates' do
+    it 'answers jruby? on an interpreter built on the JVM' do
+      stub_const('RUBY_ENGINE', 'jruby')
+
+      expect(described_class.jruby?).to be(true)
+      expect(described_class.java?).to be(true)
+      expect(described_class.ruby?).to be(false)
+    end
+
+    it 'answers ruby? on an interpreter built in C' do
+      stub_const('RUBY_ENGINE', 'ruby')
+
+      expect(described_class.jruby?).to be(false)
+      expect(described_class.java?).to be(false)
+      expect(described_class.ruby?).to be(true)
+    end
+
+    it 'answers ruby? on an interpreter built in C++' do
+      stub_const('RUBY_ENGINE', 'rbx')
+
+      expect(described_class.jruby?).to be(false)
+      expect(described_class.ruby?).to be(true)
+    end
+  end
 end
