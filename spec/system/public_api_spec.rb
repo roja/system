@@ -5,6 +5,11 @@ require 'spec_helper'
 # Callers read these answers off the namespace, so a method that appears or disappears unannounced breaks them
 # silently, and a method whose arrival depends on the interpreter's own constants makes the surface move under a
 # caller's feet without a release note. The list below is the contract: changing it is a deliberate edit here.
+# The names a caller may write that the two hashes below cannot hold. A hash is keyed by the object it reaches, and
+# `System::Env` is the same module as `System::Environment`, so writing both rows would keep one and drop the other in
+# silence. A caller writes the short name all the same, so it is listed here and asked for in a process of its own.
+ALIASES = %w[System::Env].freeze
+
 RSpec.describe 'the public API' do
   # Where the child interpreter below finds the tree under test.
   def lib
@@ -50,6 +55,22 @@ RSpec.describe 'the public API' do
     announced = instance_api.transform_values(&:sort)
 
     expect(answered).to eq(announced)
+  end
+
+  # A name and the methods behind it are one promise, and a caller meets it in a process that has done nothing but
+  # require the library. One name per process, because a name that resolves only after a neighbour has been read is
+  # exactly the fault this holds: `System::Env` is an alias defined beside `Environment`, in a file the entry point
+  # registered for `Environment` alone, so a program that asked for the short name first raised NameError while one that
+  # asked for the long name first never saw it.
+  it 'resolves every name it announces in a process that has only required the library' do
+    names = (api.keys + instance_api.keys).map(&:to_s) + ALIASES
+
+    unresolved = names.reject do |name|
+      _output, status = InlineScript.run("require 'system'\nObject.const_get(#{name.inspect})\n", '-I', lib)
+      status.success?
+    end
+
+    expect(unresolved).to be_empty, "a name the library announces does not resolve: #{unresolved.join(', ')}"
   end
 
   # The 0.1 calls go in 2.0 and warn until then, once each. `HostSystem` is a constant, and a constant cannot warn
