@@ -67,11 +67,13 @@ RSpec.describe 'the packaging check' do
 
   # The README with the Usage section the example states, and the rest of it as this tree has it. The example the check
   # runs is the one thing in this tree a rewrite can lose without any file being wrong, so it is what the faults below
-  # hold: the fence that says the block is ruby, the heading that says where to look, and the code inside it.
+  # hold: the fence that says the block is ruby, the heading that says where to look, and the code inside it. The file
+  # is read as UTF-8 because that is how the check reads it, where a C locale would hold these bytes as US-ASCII and
+  # refuse to match the section at all.
   def usage_replaced(into, usage)
     everything_a_build_carries(into)
     readme = into.join('README.md')
-    readme.write(readme.read.sub(/^## Usage$.*?(?=^## )/m, usage))
+    readme.write(readme.read(:encoding => Encoding::UTF_8).sub(/^## Usage$.*?(?=^## )/m, usage))
     into
   end
 
