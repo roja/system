@@ -212,8 +212,13 @@ jobs:
 
       # A JVM on Windows does not pass the suite: it is a gap this job states rather than one the support line hides,
       # and it is allowed to fail until the gaps it prints are closed.
+      #
+      # The suite has also stopped here without failing, at a shell's `Terminate batch job (Y/N)?` prompt, which the
+      # bound below then ends: the progress line it left named no example, so nothing said which call started the child
+      # that asked. The documentation formatter prints each example as it starts, so the last line of a wedged log is
+      # the example to read, and the log is one line per example rather than one per example of a passing run.
       - name: Test
-        run: rspec spec
+        run: rspec spec --format documentation
 
   freebsd:
     name: FreeBSD
