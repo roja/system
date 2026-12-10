@@ -101,6 +101,13 @@ if $PROGRAM_NAME == __FILE__
     exit 2
   end
 
+  # An argument left in `ARGV` was dropped, and the whole census ran and exited 0, which reads as the readings having
+  # been taken: the count this refuses to print is not the only way a census can answer a question nobody asked.
+  unless ARGV.empty?
+    warn "tool_timings: #{ARGV.first} is not an option (--samples N, --call NAME, --json)"
+    exit 2
+  end
+
   # A census of no readings answers a median of nothing, and the line around it still reads as a census of the calls it
   # names, so a count the readings cannot be taken from is refused rather than printed. The count arrives as free text
   # from a dispatch form, which is where a zero comes from.

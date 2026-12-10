@@ -20,12 +20,26 @@ require 'tmpdir'
 
 options = { :root => Pathname.new(__dir__).join('..').expand_path }
 
-OptionParser.new do |parser|
-  parser.banner = 'usage: ruby script/packaging_check.rb [--root DIR]'
-  parser.on('--root DIR', 'the tree to build and install, which defaults to the one this script is in') do |directory|
-    options[:root] = Pathname.new(directory).expand_path
-  end
-end.parse!
+# A mistyped option arrived as a Ruby backtrace naming this file's own line and exited 1, the shape of a fault in the
+# check rather than of its refusal: every other check in `script/` prints one sentence and exits 2.
+begin
+  OptionParser.new do |parser|
+    parser.banner = 'usage: ruby script/packaging_check.rb [--root DIR]'
+    parser.on('--root DIR', 'the tree to build and install, which defaults to the one this script is in') do |directory|
+      options[:root] = Pathname.new(directory).expand_path
+    end
+  end.parse!
+rescue OptionParser::ParseError => e
+  warn "packaging_check: #{e.message} (--root DIR)"
+  exit 2
+end
+
+# An argument the parser did not take was dropped and the whole check ran, exiting 0: the run answers a question nobody
+# asked, and what it prints is what its pass prints.
+unless ARGV.empty?
+  warn "packaging_check: #{ARGV.first} is not an option (--root DIR)"
+  exit 2
+end
 
 ROOT = options[:root]
 
