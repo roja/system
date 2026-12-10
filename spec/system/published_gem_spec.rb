@@ -18,8 +18,26 @@ RSpec.describe 'the published gem check' do
   end
 
   # The check reads the file it is given, so an example can hand it a broken one without touching this checkout.
-  def check(*arguments)
-    Open3.capture2e(RbConfig.ruby, repository.join('script', 'published_gem.rb').to_s, *arguments)
+  # The check as a caller runs it, with the environment an example needs to present a tool the host would otherwise
+  # answer for itself.
+  def check(*arguments, env: {})
+    Open3.capture2e(env, RbConfig.ruby, repository.join('script', 'published_gem.rb').to_s, *arguments)
+  end
+
+  # An `nproc` of the example's own, ahead of the real one on the PATH: a process narrowed with
+  # `docker run --cpuset-cpus` or `taskset` reads its affinity mask from the plain call and the host's whole count
+  # only with `--all`, so the two answers are what tells the check's reading from the pin it was started under.
+  def present_nproc(directory, all:, affinity:)
+    path = directory.join('nproc')
+    path.write(<<~SCRIPT)
+      #!/bin/sh
+      case "$1" in
+        --all) echo #{all} ;;
+        *) echo #{affinity} ;;
+      esac
+    SCRIPT
+    FileUtils.chmod(0o755, path)
+    path
   end
 
   def version
@@ -98,6 +116,26 @@ RSpec.describe 'the published gem check' do
       expect(output).to include('ok: it answers the CPU count the host reports')
       expect(output).to include('ok: it answers the system the host reports')
       expect(output).to include("published: system #{version}")
+    end
+  end
+
+  # The count the platform states about a host is every CPU installed, and `nproc` answers the affinity mask the
+  # process was started under unless it is asked for all of them. A runner pinned to fewer CPUs is the one place the
+  # two answers differ, so a check asking the plain question would agree with whatever pin it inherited and pass a
+  # figure the host does not hold.
+  it 'reads the count the host installed, where the affinity mask is narrower' do
+    skip 'only a Linux host states its processors with nproc' unless RbConfig::CONFIG['host_os'].include?('linux')
+
+    Dir.mktmpdir('system-published') do |temporary|
+      directory = Pathname.new(temporary)
+      artefact = build_tree(directory)
+      present_nproc(directory, :all => System::CPU.count, :affinity => 1)
+      output, status = check('--version', version, '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s,
+                             :env => { 'PATH' => "#{directory}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}" })
+
+      expect(status).to be_success, output
+      expect(output).to include('ok: it answers the CPU count the host reports')
     end
   end
 
