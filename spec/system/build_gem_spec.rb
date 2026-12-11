@@ -23,9 +23,10 @@ RSpec.describe 'the build a release uses' do
     Pathname.new(__dir__).join('..', '..', 'script', 'build_gem.rb').expand_path.to_s
   end
 
-  # The build, run the way the release notes state it: a child, given a tree and a directory to write the gem in.
-  def build(root, into)
-    Open3.capture2e(RbConfig.ruby, script, '--root', root.to_s, '--output', into.to_s)
+  # The build, run the way the release notes state it: a child, given a tree and a directory to write the gem in, and
+  # whatever else a person typed after them.
+  def build(root, into, *extra)
+    Open3.capture2e(RbConfig.ruby, script, '--root', root.to_s, '--output', into.to_s, *extra)
   end
 
   def git?
@@ -33,6 +34,13 @@ RSpec.describe 'the build a release uses' do
     status.success?
   rescue SystemCallError
     false
+  end
+
+  # The build itself, for the two refusals no real tree can present. Loaded once, because a second load redefines the
+  # constants the file carries and Ruby says so on every run after it.
+  def build_class
+    load script unless defined?(BuiltGem)
+    BuiltGem
   end
 
   def git(root, *arguments)
@@ -175,6 +183,80 @@ RSpec.describe 'the build a release uses' do
 
       expect(status.exitstatus).to eq(2)
       expect(output).to include(root.to_s).and include('holds 2 gemspecs')
+    end
+  end
+
+  # A person's own run is the half nothing tested: the arguments are a `case` whose `else` is the only refusal here a
+  # command line can reach, and deleted, a typo is passed over and the build runs from the tree it defaults to, so a
+  # person's `--outpt` answers about this checkout rather than about the tree they named.
+  it 'refuses an option it does not take, naming it, rather than building the tree it defaults to' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+
+      output, status = build(root, dir.join('out'), '--outpt', dir.join('out').to_s)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include('--outpt').and include('is not an option')
+    end
+  end
+
+  # The commit is read with git, and a sha the tree does not hold is a command that fails rather than a tree this build
+  # cannot name. Every example above builds a commit the tree really holds, so the line that turns git's failure into a
+  # sentence was reached by nothing and could be deleted with the file green.
+  it 'refuses a commit the tree does not hold, naming the tree and what git said' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+
+      output, status = build(root, dir.join('out'), '--sha', 'a' * 40)
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include(root.to_s).and include('git failed in')
+    end
+  end
+
+  # A host where the read command cannot be started is the other side of that refusal, and the suite skips on such a
+  # host, so no example here reached the rescue either. A spawn that cannot find its command raises `SystemCallError`,
+  # so this example raises what a host without git raises rather than emptying `PATH`: an empty `PATH` is not that
+  # fault, because an interpreter whose launcher runs through a shell resolves the command against the tree and the
+  # tree has a file of that name, which is what the JRuby jobs said. The sha puts the read on the path this sentence
+  # covers, since reading the tree's own commit answers a raise of its own before it.
+  it 'refuses a host where git is not a command, naming the command it reads the tree with' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      allow(Open3).to receive(:capture2e).and_wrap_original do |original, *arguments, **options|
+        raise Errno::ENOENT, 'git' if arguments.first == 'git'
+
+        original.call(*arguments, **options)
+      end
+
+      builder = build_class.new(:root => root)
+
+      expect { builder.build(:into => dir.join('out'), :sha => 'a' * 40) }
+        .to raise_error(BuiltGem::Unreadable, /git is not a command this host runs/)
+    end
+  end
+
+  # A build that answers success and leaves no file is the fault the file lookup exists for, and no tree produces it
+  # through RubyGems: its runner writes the gem it built or it fails. So this example calls the build itself, with the
+  # runner answering as one that succeeded and wrote nothing, which is the shape a host whose gem runner moved between
+  # versions would have. The other side of the build is left as it is, so the tree is still read from its commit.
+  it 'refuses a build that wrote no gem, rather than naming a file that is not there' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      allow(Open3).to receive(:capture2e).and_wrap_original do |original, *arguments, **options|
+        next ['', instance_double(Process::Status, :success? => true)] if arguments.include?('-rrubygems/gem_runner')
+
+        original.call(*arguments, **options)
+      end
+
+      builder = build_class.new(:root => root)
+
+      expect { builder.build(:into => dir.join('out')) }
+        .to raise_error(BuiltGem::Unreadable, /wrote no gem/)
     end
   end
 
