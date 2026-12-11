@@ -23,6 +23,8 @@ adds the slower ones.
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
 * `ruby script/draft_check.rb` passes: the draft release this repository carries states the gem the tree builds, in its
   body and in the file attached to it
+* `ruby script/build_gem.rb` writes the file that release states, into `pkg/`: it builds the commit rather than the
+  working copy, and its one line names the digest the release body carries
 * A new Ruby minor's cell in `.github/workflows/ci.yml` and the newest version in the README's support line move in
   the same land: the line states the range the matrix runs, and `spec/system/claims_spec.rb` holds both ends of it
 * All tests pass
@@ -45,6 +47,19 @@ $ ruby script/draft_check.rb --tag v1.0.0
 The second builds the gem from the committed tree, so uncommitted work is never what gets compared. Silence and a zero
 exit mean the draft release's body and the file attached to it are that gem, byte for byte. A line of output and a
 non-zero exit name the two values that disagree, and the push waits until they agree.
+
+The gem those two comparisons speak of is the one build this project has, and it answers with the file it wrote:
+
+```sh
+$ ruby script/build_gem.rb
+built: pkg/system-2.0.0.gem 29184 bytes sha256 deedab…
+```
+
+Its file modes come from the commit. A gem carries the mode of every file it holds, and the modes a working copy
+carries are the umask of whoever made it. So the same commit built in a clone whose files only their owner can read
+answers a different digest for byte-identical content. The digest a release states is therefore one that any checkout
+of that commit answers. `gem build` in a working copy is a different build, and a file it writes names another digest.
+A maintainer who rebuilds with it and reports a mismatch is reporting the modes of their own directory.
 
 The owner of this gem decides when to push, because a published version is public and permanent. The file that gets
 pushed is the draft's own asset, which is the file the comparison above has just read:

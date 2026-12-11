@@ -35,8 +35,10 @@ jobs:
       - name: Test
         run: bundle exec rspec
 
+      # The build a release uses, rather than `gem build` in the checkout: a gem carries the mode of every file it
+      # holds, so this one reads the commit and answers the digest any directory answers for it.
       - name: Build the gem
-        run: gem build system.gemspec
+        run: ruby script/build_gem.rb
 
       # The artefact is installed into an empty gem directory and the README example is run against it from outside the
       # tree, so a file the gemspec left out, or a require that only works in the checkout, fails here.
