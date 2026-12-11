@@ -10,28 +10,22 @@
 # A release is two documents about one file: the body, which states the digest, the byte count and the version, and the
 # asset beside it. Both are held against the gem the named commit builds, because a draft can be internally consistent
 # and still be the previous tree's: on 9 Dec a commit that touched the README moved the digest of the gem a draft would
-# publish while leaving its byte count at 28,672, and only a person measuring afterwards found it.
+# publish while leaving its byte count at 28,672, and only a person measuring afterwards found it. The build is the one
+# `script/build_gem.rb` makes, so the digest this check holds a draft to is one any directory answers for the commit.
 #
 # Silent and 0 when the two agree, so a green answer is the absence of a line rather than the presence of a word. One
 # line per disagreement and 1 when they do not, naming both values. Two when one of the sides cannot be read at all: a
 # draft nobody could read is not a draft that agreed.
 
-require 'digest'
 require 'json'
 require 'open3'
 require 'optparse'
 require 'pathname'
-require 'rbconfig'
-require 'rubygems/package'
 require 'tmpdir'
+require_relative 'build_gem'
 
 # The draft release, held against the gem the commit it names builds.
 class DraftCheck
-  # The epoch a build here stamps. It is RubyGems' own default, 1980-01-02, which is the day after the earliest a zip
-  # can carry, and it is passed rather than inherited so an older RubyGems, whose default is the day of the build,
-  # stamps the same bytes.
-  EPOCH = 315_619_200
-
   # The three figures a release body states about the file it carries.
   STATED = {
     'digest' => /sha256 `(?<value>\h{64})`/,
@@ -87,11 +81,15 @@ class DraftCheck
     "the draft is tagged #{tag} but the tree builds #{built['version']}"
   end
 
-  # The file GitHub already holds for this draft, which can be the one before the body was corrected.
+  # The file GitHub already holds for this draft, which can be the one before the body was corrected. The build the
+  # figure is held against is named with it: a file a maintainer built with `gem build` in a working copy answers
+  # another digest for byte-identical content, and a refusal naming only the two figures would read as a fault in the
+  # tree when it is a fact about that working copy.
   def carried
     return if asset['digest'] == "sha256:#{built['digest']}"
 
-    "the asset GitHub carries is #{asset['digest'].inspect} but the tree builds sha256:#{built['digest']}"
+    "the asset GitHub carries is #{asset['digest'].inspect} but the tree builds sha256:#{built['digest']}, " \
+      'which is the build script/build_gem.rb makes'
   end
 
   def asset
@@ -102,65 +100,23 @@ class DraftCheck
   # cut at and still be behind a shipped file that moved since, which is what happened on 9 Dec and would pass here if
   # the draft were allowed to choose the tree it was held against.
   def sha
-    @sha ||= run('git', 'rev-parse', 'HEAD', :chdir => @root.to_s).strip
+    @sha ||= run('git', 'rev-parse', 'HEAD').strip
   end
 
-  # The figures of the gem the named commit builds.
+  # The figures of the gem the named commit builds, built the way a release builds it: a digest here is one anybody
+  # rebuilding the same commit in another directory answers with, which is what makes the comparison worth making. A
+  # commit the build cannot read is this check's own refusal, since a side nobody could read is not a side that agreed.
   def built
     @built ||= Dir.mktmpdir('system-draft') do |temporary|
-      figures(build(extract(temporary)))
+      BuiltGem.figures(BuiltGem.new(:root => @root).build(:into => Pathname.new(temporary), :sha => sha))
     end
-  end
-
-  # The tree the named commit holds, unpacked where this check can build it. An archive of the commit rather than a
-  # checkout, so a working copy on another platform, or one with a file half written, cannot answer for the tree.
-  #
-  # Each file's mode is then set from the commit rather than from what the extraction left behind: a gem stores the mode
-  # of every file it carries, so an extraction that let the ambient umask through would build different bytes on a host
-  # that sets it differently. Git records two modes, which is all a gem can hold.
-  def extract(temporary)
-    tree = Pathname.new(temporary).join('tree')
-    tree.mkpath
-    archive = Pathname.new(temporary).join('tree.tar')
-    run('git', 'archive', '--output', archive.to_s, sha, :chdir => @root.to_s)
-
-    # Both names are relative to the directory tar runs in. An absolute path is not, on Windows: a drive letter reads
-    # as the `host:` a remote archive is named with, and tar answers "Cannot connect to D:" rather than unpacking.
-    run('tar', '-xf', archive.basename.to_s, '-C', tree.basename.to_s, :chdir => temporary)
-    modes(tree)
-    tree
-  end
-
-  # The mode each file in the commit is recorded with, written onto the copy this check builds.
-  def modes(tree)
-    run('git', 'ls-tree', '-r', sha, :chdir => @root.to_s).each_line do |line|
-      mode, _type, _object, path = line.split(/\s+/, 4)
-      File.chmod(mode == '100755' ? 0o755 : 0o644, tree.join(path.strip))
-    end
-  end
-
-  # The gem the tree builds, at the epoch every release here stamps.
-  def build(tree)
-    spec = tree.glob('*.gemspec').first
-    raise Unreadable, "#{sha} holds no gemspec, so there is no gem the tree can build" if spec.nil?
-
-    run(RbConfig.ruby, '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', 'build',
-        spec.basename.to_s, :env => { 'SOURCE_DATE_EPOCH' => EPOCH.to_s }, :chdir => tree.to_s)
-
-    gem_file = tree.glob('*.gem').first
-    raise Unreadable, "#{sha} built no gem, so there is nothing to hold the draft against" if gem_file.nil?
-
-    gem_file
-  end
-
-  def figures(gem_file)
-    { 'digest' => Digest::SHA256.file(gem_file).hexdigest, 'size' => gem_file.size,
-      'version' => Gem::Package.new(gem_file.to_s).spec.version.to_s }
+  rescue BuiltGem::Unreadable => e
+    raise Unreadable, e.message
   end
 
   # A command that has to succeed: anything else means this check could not read one of its two sides.
-  def run(*command, chdir:, env: {})
-    output, status = Open3.capture2e(env, *command, :chdir => chdir)
+  def run(*command)
+    output, status = Open3.capture2e(*command, :chdir => @root.to_s)
     raise Unreadable, "#{command.first} failed in #{@root}:\n#{output}" unless status.success?
 
     output
