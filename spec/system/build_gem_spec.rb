@@ -138,4 +138,59 @@ RSpec.describe 'the build a release uses' do
       expect(output).to include(tree.to_s).and include('no commit')
     end
   end
+
+  # The tree as a committed one, since this build reads the commit rather than the copy.
+  def commit(root, message)
+    git(root, 'add', '--all')
+    git(root, '-c', 'user.email=an@example', '-c', 'user.name=an example', 'commit', '--quiet', '-m', message)
+  end
+
+  # Every figure a release states comes from this build, and it refuses a tree it cannot name. Those refusals were
+  # driven by nothing: `script/size_check.rb` refuses these three trees before this build is reached, so no failure had
+  # come through the build's own guard, and each of the three could be deleted with the suite green.
+  it 'refuses a tree holding no gemspec, naming the tree, rather than building nothing' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      root.join('one.gemspec').delete
+      commit(root, 'a tree with no gemspec')
+
+      output, status = build(root, dir.join('out'))
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include(root.to_s).and include('holds no gemspec')
+    end
+  end
+
+  # Two gemspecs name two gems, and the build answers whichever the glob returns first unless it refuses, so the digest
+  # a release states would be one of a tree nobody chose.
+  it 'refuses a tree holding two gemspecs, rather than building the first the glob returns' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      root.join('two.gemspec').write(specification.sub("s.name = 'one'", "s.name = 'two'"))
+      commit(root, 'two gemspecs')
+
+      output, status = build(root, dir.join('out'))
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include(root.to_s).and include('holds 2 gemspecs')
+    end
+  end
+
+  # A gemspec that will not build is the fault this build meets most often, since it runs RubyGems' own judgement on a
+  # specification rather than its own.
+  it 'refuses a tree whose gemspec will not build, naming the tree and what the build said' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      root.join('one.gemspec').write("raise 'this tree has no specification'\n")
+      commit(root, 'a gemspec that raises')
+
+      output, status = build(root, dir.join('out'))
+
+      expect(status.exitstatus).to eq(2)
+      expect(output).to include(root.to_s).and include('did not build')
+    end
+  end
 end
