@@ -139,6 +139,23 @@ RSpec.describe 'the release notes command' do
     end
   end
 
+  # The two examples around this one drive the ends of the command, so the refusal between them was asserted only on the
+  # object and the line a caller reads when the body is wrong could be deleted with every example still green. This one
+  # hands the command a body naming another file's digest, which is the fault that reached a draft release.
+  it 'refuses a body naming another digest, from the command line, rather than exiting like a pass' do
+    Dir.mktmpdir('release-notes') do |dir|
+      arguments = tree(dir)
+      body, = run(*arguments)
+      stale = body.sub(Digest::SHA256.hexdigest('a gem'), '0' * 64)
+      File.write(File.join(dir, 'notes.md'), stale)
+
+      output, status = run(*arguments, '--check', File.join(dir, 'notes.md'))
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('0' * 64).and include(Digest::SHA256.hexdigest('a gem'))
+    end
+  end
+
   it 'passes the body it wrote itself, so the refusal cannot be met by refusing everything' do
     Dir.mktmpdir('release-notes') do |dir|
       body, written = run(*tree(dir))
