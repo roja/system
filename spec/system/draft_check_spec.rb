@@ -2,13 +2,14 @@
 
 require 'spec_helper'
 require 'digest'
-require 'fileutils'
 require 'json'
 require 'open3'
 require 'pathname'
 require 'rbconfig'
 require 'rubygems/package'
 require 'tmpdir'
+require 'yaml'
+require 'zlib'
 
 # Two readings in two nights were caught by a person measuring after the fact rather than by a check: on 8 Dec a
 # `--check` that opened no file exited 0, and on 9 Dec a docs commit moved the digest of the gem a draft carried while
@@ -101,23 +102,50 @@ RSpec.describe 'the draft check' do
                     :chdir => root.to_s)
   end
 
-  # A copy of the built gem carrying another `rubygems_version`, which is what a build under another RubyGems answers.
+  # A copy of the built gem whose metadata states another `rubygems_version`, which is what a build under another
+  # RubyGems writes. That version lives in the file rather than in the spec, and some RubyGems versions write their own
+  # back even where the packaging check is skipped, so the copy is made here: a build on this host is no way to make
+  # another tool's file, and this example has to say the same thing on every Ruby the matrix runs.
   def restamped(fixture, dir, version)
-    into = Pathname.new(dir).join('restamped')
-    into.mkpath
-    FileUtils.mv(restamp(fixture, version).to_s, into.join('one-1.0.0.gem').to_s)
-    into.join('one-1.0.0.gem')
+    file = Pathname.new(dir).join('restamped', 'one-1.0.0.gem')
+    file.dirname.mkpath
+    File.open(fixture[:gem].to_s, 'rb') do |built|
+      File.open(file.to_s, 'wb') do |copy|
+        Gem::Package::TarWriter.new(copy) do |written|
+          Gem::Package::TarReader.new(built) { |gem| restamp_entries(written, gem, version) }
+        end
+      end
+    end
+    file
   end
 
-  # The built gem's own specification, written out with another stamp in it: the packaging check rewrites the stamp to
-  # the running RubyGems, so this one build skips it, which is what a build under that other RubyGems writes.
-  def restamp(fixture, version)
-    spec = Gem::Package.new(fixture[:gem].to_s).spec
-    spec.rubygems_version = version
-    Dir.chdir(fixture[:root].to_s) do
-      Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Gem::Package.build(spec, true) }
+  # Every entry of the gem, in the order a gem holds them: the metadata restamped, the checksums that follow it taken
+  # again from the bytes the copy writes, and the content unchanged.
+  def restamp_entries(written, gem, version)
+    metadata = nil
+    gem.each do |entry|
+      bytes = entry.read
+      if entry.full_name == 'metadata.gz'
+        metadata = bytes = restamped_metadata(bytes, version)
+      elsif entry.full_name == 'checksums.yaml.gz'
+        bytes = reconciled(bytes, metadata)
+      end
+      written.add_file_simple(entry.full_name, entry.header.mode, bytes.bytesize) { |io| io.write(bytes) }
     end
-    fixture[:root].join('one-1.0.0.gem')
+  end
+
+  # The metadata of a gem, with another packaging version stamped in it.
+  def restamped_metadata(bytes, version)
+    Zlib.gzip(Zlib.gunzip(bytes).sub(/^rubygems_version: .*$/, "rubygems_version: #{version}"))
+  end
+
+  # The checksums a gem states for its own entries, with the metadata's taken again from the bytes just written: a
+  # stamp moved on its own is a file RubyGems' own reader refuses to open, and a fixture it cannot read would fail this
+  # example for the wrong reason.
+  def reconciled(bytes, metadata)
+    sums = YAML.safe_load(Zlib.gunzip(bytes))
+    sums.each { |algorithm, digests| digests['metadata.gz'] = Digest.const_get(algorithm).hexdigest(metadata) }
+    Zlib.gzip(YAML.dump(sums))
   end
 
   # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
