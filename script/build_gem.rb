@@ -68,7 +68,7 @@ class BuiltGem
   # The commit this tree is at, which is the one a release builds.
   def committed
     @committed ||= begin
-      output, status = Open3.capture2e('git', 'rev-parse', 'HEAD', :chdir => @root.to_s)
+      output, status = capture('git', 'rev-parse', 'HEAD')
       unless status.success?
         raise Unreadable, "#{@root} holds no commit: a mode taken from the copy here would move the digest, and " \
                           "there is no tree to take one from (#{output.strip.lines.first.to_s.strip})"
@@ -149,15 +149,21 @@ class BuiltGem
     found.first
   end
 
+  # The output of a command and its status, run where the tree is. A host that does not run the command is one fault
+  # whichever read meets it, so both the commit read and the tree read answer the same sentence for it.
+  def capture(*command)
+    Open3.capture2e(*command, :chdir => @root.to_s)
+  rescue SystemCallError
+    raise Unreadable, "#{command.first} is not a command this host runs, and this build reads the tree with it"
+  end
+
   # A command that has to succeed, run where the tree is: anything else means this build could not read one of the two
   # sides it holds together.
   def run(*command)
-    output, status = Open3.capture2e(*command, :chdir => @root.to_s)
+    output, status = capture(*command)
     raise Unreadable, "#{command.first} failed in #{@root}:\n#{output}" unless status.success?
 
     output
-  rescue SystemCallError
-    raise Unreadable, "#{command.first} is not a command this host runs, and this build reads the tree with it"
   end
 end
 
