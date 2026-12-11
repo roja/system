@@ -38,4 +38,4 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 98, interval 98 to 98, measure error 0, worst case 98, which is 100,848 bytes (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
+Typical 99, interval 99 to 99, measure error 0, worst case 99, which is 101,580 bytes (revision c1c06b5f1388caf05d23f5e7b79c0eb763c3c2da, 2026-12-11).
