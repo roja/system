@@ -33,7 +33,7 @@ class System
       # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def mounts
-        adapter.unix? ? from_df : from_volumes
+        stated(adapter.unix? ? from_df : from_volumes)
       end
 
       # A `df -P` line is the device, three numbers, the capacity and the mount point, in that order. Both the device
@@ -78,6 +78,11 @@ class System
       # The Windows rows are a drive letter and a size, separated by the bar the adapter prints between them.
       def from_volumes
         adapter.volumes&.lines&.filter_map { |line| mount_of_volume(line) }
+      end
+
+      # The mounts a table states, or nil where it states none: a tool that answered writes a line for each filesystem.
+      def stated(mounts)
+        mounts unless mounts.nil? || mounts.empty?
       end
 
       # A drive is a letter and the size of the volume behind it, in the order the adapter prints them. A drive
