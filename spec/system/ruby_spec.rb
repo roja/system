@@ -121,6 +121,19 @@ RSpec.describe System::Ruby do
         it { is_expected.to eq(:maglev) }
       end
     end
+
+    # The engine is fixed when the interpreter is built, so the name is read once per process: a second call answers
+    # what the first read, whatever the engine is restated as in between. A caller pays for the read once, and a host
+    # is presented by a fresh interpreter rather than by this one.
+    it 'answers the name it read first, however the interpreter is restated' do
+      stub_const('RUBY_ENGINE', 'ruby')
+
+      expect(described_class.name).to eq(:mri)
+
+      stub_const('RUBY_ENGINE', 'jruby')
+
+      expect(described_class.name).to eq(:mri)
+    end
   end
 
   describe '#language' do
@@ -162,6 +175,20 @@ RSpec.describe System::Ruby do
 
         it { is_expected.to eq(:smalltalk) }
       end
+    end
+
+    # The language follows the name, so it is read once per process with it: the scan that answers it costs four objects
+    # a call, and the two predicates a caller puts in a loop read it through. A restated engine cannot change it, and
+    # only a fresh interpreter can present another one.
+    it 'answers the language it read first, however the interpreter is restated' do
+      stub_const('RUBY_ENGINE', 'ruby')
+
+      expect(described_class.language).to eq(:c)
+
+      stub_const('RUBY_ENGINE', 'jruby')
+
+      expect(described_class.language).to eq(:c)
+      expect(described_class.java?).to be(false)
     end
   end
 
