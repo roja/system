@@ -15,11 +15,15 @@ environment at all: that reader answers `nil` there, which is the answer it docu
 ### Added
 
 - **`System::CPU.cores`** lists the cores this host states, one `System::CPU::Core` each. A core answers its `index`,
-  and on Linux the `physical_id` and `core_id` the kernel numbers it by, and its live `mhz`. macOS and Windows state
-  counts and per-socket facts and no list, so a core there answers its position, and `mhz` is `nil` there rather than a
-  package figure divided by the cores. No core answers a cache: all three platforms keep one per sharing group or per
-  socket, so it would be an answer about a group of cores. The list is built from the text `System::CPU.count` already
-  read, so a caller who asks for both pays for one read, and `count` and `usable` still build no list.
+  and on Linux the `physical_id` and `core_id` the kernel numbers it by, and its live `mhz`. Windows states no list but
+  names each processor in its `Processor Information` counter set, so a core there answers its position in that order
+  and the speed its processor states, which is a reading rather than a rating. macOS states counts and per-socket facts
+  and no per-core figure, so a core there answers its position, and `mhz` is `nil` there rather than a package figure
+  divided by the cores. No core answers a cache: all three platforms keep one per sharing group or per socket, so it
+  would be an answer about a group of cores. The list is built from what the host has already stated, so a caller pays
+  one read of `/proc/cpuinfo` on Linux and one pass of the counter set on Windows. A counter set naming a different
+  number of processors from the count raises `System::CPU::MismatchedCores` rather than putting a reading on a core it
+  does not belong to, and `count` and `usable` still build no list.
 - **`System::Environment.language`** answers the language the process's locale names, as an ISO 639-1 code. A POSIX
   locale name is `language[_territory][.codeset][@modifier]`, so the leading component is the language and the rest
   says nothing about it: `de_DE.UTF-8` answers `:de` and `pt_BR` answers `:pt`. The variables are read in the order

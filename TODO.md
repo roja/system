@@ -12,11 +12,11 @@ next person does not reopen them by accident, and so the reason is on the record
 - **`GraphicsAdapter`, `Display` and `GPU`.** A headless runner has no display to read and no GPU to name, so a matrix
   cell cannot compare an answer with the platform's own tool. They come back if a runner with a display can be part of
   the matrix, where each answer is compared with what the platform reports.
-- **The per-core CPU API.** `System::CPU.cores` shipped in 2.0.0: each core answers its index, and on Linux the package
-  and physical core the kernel numbers it by and its live speed. Two parts are still out. `mhz` is `nil` on Windows,
-  which states a per-core speed only through a performance counter rather than a property. And no core answers a
-  cache, because all three platforms keep one per sharing group or per socket, so it belongs on a package object
-  instead. `CPU[0].speed` and `CPU[0].cache` as 0.1.0 wrote them do not come back.
+- **The per-core CPU API.** `System::CPU.cores` shipped in 2.0.0: each core answers its index, on Linux the package and
+  physical core the kernel numbers it by and its live speed, and on Windows the speed its processor states through the
+  `Processor Information` counter set. One part is still out. No core answers a cache, because all three platforms keep
+  one per sharing group or per socket, so it belongs on a package object instead. `CPU[0].speed` and `CPU[0].cache` as
+  0.1.0 wrote them do not come back.
 - **`OS.language` with `:iso_639` and its flags.** `System::Environment.language` shipped in 2.0.0, under the name of
   the thing the answer depends on: a language is a property of the environment a process was started in, not of the
   host, so the answer changes with a variable rather than with the machine. The table it needs is asserted one row per

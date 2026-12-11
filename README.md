@@ -35,7 +35,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install**: 92 KiB installed, with nothing else to install.
+- **nothing extra to install**: 98 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -96,9 +96,10 @@ System::Environment.language                   # => The language the locale name
 The OS name is a Symbol, so `System::OS.name == System::OS::OSX` and a `case` over the names both work.
 `System::CPU.count` is the CPUs installed; `System::CPU.usable` is how many this process may actually use, which is
 fewer under `taskset`, a container or a JVM limit. `System::CPU.cores` lists them one at a time: Linux states each
-core's package, physical core and live speed, and macOS and Windows state counts and per-socket facts, so a core there
-answers its position and nothing the platform cannot know. No core answers a cache, because all three platforms keep
-one per sharing group or per socket rather than per core. Memory answers a container's own limit where there is one,
+core's package, physical core and live speed, Windows names each processor in its `Processor Information` counter set
+and states its speed there, and macOS states a speed for the package and none for a core, so a core answers what its
+platform states and nothing it does not. No core answers a cache, because all three platforms keep one per sharing
+group or per socket rather than per core. Memory answers a container's own limit where there is one,
 because that's what the process is held to. A language is the environment's fact rather than the host's, so
 `System::Environment.language` reads the locale the process was started in, and answers nil rather than a guess
 where that locale names no language. If a platform tool hangs, the call gives up after a deadline and says so,
