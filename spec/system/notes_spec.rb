@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'open3'
 require 'pathname'
+require 'rbconfig'
+require 'tmpdir'
 
 # `NOTES.md` is where a maintainer reads the order a release runs in, and it is not one of the files the gem ships, so
 # it is the place the procedure can be stated and held during a release freeze. Its checklist named the release check
@@ -77,8 +80,92 @@ RSpec.describe 'the release procedure in NOTES.md' do
            .map { |path| "#{path} is named and does not exist" }
   end
 
+  # The build transcript, in the shape `script/build_gem.rb` prints it: the file it wrote, its bytes and the start of
+  # its digest.
+  def built_line
+    /^built: \S*system-(?<version>[0-9.]+)\.gem (?<bytes>\d+) bytes sha256 (?<digest>[0-9a-f]{6})/
+  end
+
+  # The steps that name the release being made rather than one already behind it: the tag the draft is compared at, the
+  # asset the push is downloaded from, the file pushed, the version served and read back, and the version undone.
+  def naming
+    [%r{script/draft_check\.rb --tag v(?<version>[0-9.]+)}, /gh release download v(?<version>[0-9.]+)/,
+     /gem push system-(?<version>[0-9.]+)\.gem/, /published_gem\.rb --version (?<version>[0-9.]+)/,
+     /gem yank system -v (?<version>[0-9.]+)/]
+  end
+
+  # Whether this tree's commit can be read at all: the Alpine and FreeBSD jobs run this suite without git, and the
+  # container job's checkout belongs to another user, which git refuses to read. A build of a tree with no commit has no
+  # figure to hold the transcript to.
+  def readable_commit?
+    _output, status = Open3.capture2e('git', '-C', root.to_s, 'rev-parse', '--verify', 'HEAD')
+    status.success?
+  rescue SystemCallError
+    false
+  end
+
+  # The build of this tree, which is the gem a release of it states.
+  def built
+    @built ||= Dir.mktmpdir('notes-build') do |into|
+      output, status = Open3.capture2e(RbConfig.ruby, root.join('script', 'build_gem.rb').to_s, '--root', root.to_s,
+                                       '--output', into)
+      raise "build_gem.rb failed:\n#{output}" unless status.success?
+
+      output[built_line, 0] && { 'bytes' => Regexp.last_match[:bytes], 'digest' => Regexp.last_match[:digest] }
+    end
+  end
+
+  # The transcript and the steps against the tree they sit in. A maintainer recognises a release by the figures the
+  # build answers and reads the steps as written, so a transcript naming another file, or a step naming another
+  # version, is a first command that fails rather than a paragraph that has aged.
+  def figure_complaints(section)
+    stated = section.match(built_line)
+    return ['the build transcript states no figure'] unless stated
+
+    stated_complaints(stated) + naming.filter_map { |pattern| named_version_complaint(section, pattern) }
+  end
+
+  # One complaint for each figure the transcript states that a build of this tree does not answer. The digest is not
+  # among them: a gem carries the packaging tool's stamp beside its content, so the same commit built under another
+  # RubyGems answers another digest, and this matrix builds it under eight of them. The release's own draft comparison
+  # holds the digest, on the one host that pushes.
+  def stated_complaints(stated)
+    figures = [['version', System::VERSION], ['bytes', built['bytes']]]
+    figures.filter_map do |figure, answer|
+      next if stated[figure] == answer
+
+      "the transcript states #{stated[figure]} for its #{figure}, where this tree answers #{answer}"
+    end
+  end
+
+  # The version one step names, against the version this tree carries. A step that names no tag is not read here: the
+  # checklist above says whether the section names it at all.
+  def named_version_complaint(section, pattern)
+    stated = section.match(pattern)
+    return nil if stated.nil? || stated[:version] == System::VERSION
+
+    "a step names #{stated[:version]}, where this tree is #{System::VERSION}"
+  end
+
   it 'names the two comparisons, the push between them and the undo, in the order a release runs them' do
     expect(refused(notes)).to be_empty
+  end
+
+  it 'states the gem this tree builds, and names this version in the steps that make the release' do
+    skip 'this tree has no commit this host can read, and this build reads a commit' unless readable_commit?
+
+    expect(figure_complaints(procedure(notes))).to be_empty
+  end
+
+  it 'refuses a transcript whose figures the tree does not build' do
+    skip 'this tree has no commit this host can read, and this build reads a commit' unless readable_commit?
+
+    edited = notes.sub(/^built: .*$/, 'built: pkg/system-1.0.0.gem 29184 bytes sha256 deedab1…')
+
+    complaints = figure_complaints(procedure(edited))
+
+    expect(complaints).to include(a_string_matching(/29184 for its bytes/))
+    expect(complaints).to include(a_string_matching(/1\.0\.0 for its version/))
   end
 
   it 'refuses a section that drops the draft comparison, and says which comparison went' do
