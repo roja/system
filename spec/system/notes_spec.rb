@@ -94,9 +94,11 @@ RSpec.describe 'the release procedure in NOTES.md' do
      /gem yank system -v (?<version>[0-9.]+)/]
   end
 
-  # Every side of this build is read with git, which the Alpine and FreeBSD jobs run this suite without.
-  def git?
-    _output, status = Open3.capture2e('git', '--version')
+  # Whether this tree's commit can be read at all: the Alpine and FreeBSD jobs run this suite without git, and the
+  # container job's checkout belongs to another user, which git refuses to read. A build of a tree with no commit has no
+  # figure to hold the transcript to.
+  def readable_commit?
+    _output, status = Open3.capture2e('git', '-C', root.to_s, 'rev-parse', '--verify', 'HEAD')
     status.success?
   rescue SystemCallError
     false
@@ -150,13 +152,13 @@ RSpec.describe 'the release procedure in NOTES.md' do
   end
 
   it 'states the gem this tree builds, and names this version in the steps that make the release' do
-    skip 'this host has no git command, and this build reads a commit' unless git?
+    skip 'this tree has no commit this host can read, and this build reads a commit' unless readable_commit?
 
     expect(figure_complaints(procedure(notes))).to be_empty
   end
 
   it 'refuses a transcript whose figures the tree does not build' do
-    skip 'this host has no git command, and this build reads a commit' unless git?
+    skip 'this tree has no commit this host can read, and this build reads a commit' unless readable_commit?
 
     edited = notes.sub(/^built: .*$/, 'built: pkg/system-1.0.0.gem 29184 bytes sha256 deedab1…')
 
