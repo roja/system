@@ -1,0 +1,23 @@
+processor	: 0
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 85
+model name	: Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz
+physical id	: 1
+siblings	: 24
+core id		: 4
+cpu cores	: 12
+cpu MHz		: 2400.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov
+
+processor	: 1
+vendor_id	: GenuineIntel
+cpu family	: 6
+model		: 85
+model name	: Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz
+physical id	: 1
+siblings	: 24
+core id		: 28
+cpu cores	: 12
+cpu MHz		: 2400.000
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov
