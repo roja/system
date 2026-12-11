@@ -41,7 +41,7 @@ report, so a command that prints nothing has passed, and a line of output has no
 
 ```sh
 $ ruby script/release_check.rb
-$ ruby script/draft_check.rb --tag v1.0.0
+$ ruby script/draft_check.rb --tag v2.0.0
 ```
 
 The second builds the gem from the committed tree, so uncommitted work is never what gets compared. Silence and a zero
@@ -52,8 +52,11 @@ The gem those two comparisons speak of is the one build this project has, and it
 
 ```sh
 $ ruby script/build_gem.rb
-built: pkg/system-2.0.0.gem 29184 bytes sha256 deedab…
+built: pkg/system-2.0.0.gem 32256 bytes sha256 7ca4b5eb…
 ```
+
+The figure above is what the build of the commit being released answers, and `spec/system/notes_spec.rb` holds it
+there, so it moves with the bytes rather than ageing beside them.
 
 Its file modes come from the commit. A gem carries the mode of every file it holds, and the modes a working copy
 carries are the umask of whoever made it. So the same commit built in a clone whose files only their owner can read
@@ -65,19 +68,19 @@ The owner of this gem decides when to push, because a published version is publi
 pushed is the draft's own asset, which is the file the comparison above has just read:
 
 ```sh
-$ gh release download v1.0.0 --pattern 'system-1.0.0.gem'
-$ gem push system-1.0.0.gem
+$ gh release download v2.0.0 --pattern 'system-2.0.0.gem'
+$ gem push system-2.0.0.gem
 ```
 
 A file built beside it comes from the working copy, and the working copy can differ from the commit being reviewed.
 
-`gem yank system -v 1.0.0` within the hour of a push is the only undo. Past that window a published version cannot be
+`gem yank system -v 2.0.0` within the hour of a push is the only undo. Past that window a published version cannot be
 pushed again, so a mistake in one is answered by the next version.
 
 What RubyGems then serves is read back, and its size and digest are held against the figures the release page states:
 
 ```sh
-$ ruby script/published_gem.rb --version 1.0.0 --digest SHA256 --bytes N
+$ ruby script/published_gem.rb --version 2.0.0 --digest SHA256 --bytes N
 ```
 
 or the `published.yml` dispatch, which runs the same reading on Linux and macOS and exits non-zero when the served file
