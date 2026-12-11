@@ -17,6 +17,23 @@ RSpec.describe 'System::CPU.cores' do
     System::CPU.adapter = CpuFixtureAdapter.new(answers)
   end
 
+  # A `typeperf` pass whose readings row stops before the header's last column, which is the shape a read that did not
+  # finish gives. Not a captured host: the point is the shape rather than the figures.
+  def short_pass
+    <<~'PASS'
+      "(PDH-CSV 4.0) (GMT Standard Time)(0)","\\RUNNER\Processor Information(0,0)\Processor Frequency","\\RUNNER\Processor Information(1,0)\Processor Frequency"
+      "12/10/2026 21:04:11.512","2793.000000"
+    PASS
+  end
+
+  # The same pass, whole, with its second column stated as words rather than a number.
+  def malformed_pass
+    <<~'PASS'
+      "(PDH-CSV 4.0) (GMT Standard Time)(0)","\\RUNNER\Processor Information(0,0)\Processor Frequency","\\RUNNER\Processor Information(1,0)\Processor Frequency"
+      "12/10/2026 21:04:11.512","2793.000000","not a number"
+    PASS
+  end
+
   after { System::CPU.adapter = System::CPU::Adapter.new }
 
   # The captured `/proc/cpuinfo` is the first four processor blocks of a 48-core host, so the list is those four.
@@ -45,6 +62,18 @@ RSpec.describe 'System::CPU.cores' do
     present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
 
     expect(System::CPU.cores.first.mhz).to be_within(0.001).of(2894.402)
+  end
+
+  # The package is not the core's number: the kernel numbers the physical cores across the packages a host has, so a
+  # second package starts at a number of its own. An answer that swaps the two reads the same wherever a core's first
+  # number and its package coincide, which is what every fixture here did until this one.
+  it 'answers the package apart from the physical core on a host whose first core is not in package 0' do
+    present(:proc_cpuinfo => fixture('proc_cpuinfo_second_package.txt'))
+
+    core = System::CPU.cores.first
+
+    expect(core.physical_id).to eq(1)
+    expect(core.core_id).to eq(4)
   end
 
   # Windows states a processor's present speed through its `Processor Information` counter set, which names each
@@ -83,6 +112,23 @@ RSpec.describe 'System::CPU.cores' do
 
     expect(cores.length).to eq(4)
     expect(cores.map(&:mhz)).to all(be_nil)
+  end
+
+  # A pass is one row under its header: a row that stops before the header's last column is a read that did not finish,
+  # and answering the columns it did print would put a speed on a processor the pass never reached.
+  it 'answers no speed where the pass stops short of its header' do
+    present(:unix => false, :number_of_processors => '2', :processor_frequency => short_pass)
+
+    expect(System::CPU.cores.map(&:mhz)).to all(be_nil)
+  end
+
+  # A column the pass states as something other than a number is not a speed, which is what a host whose counters answer
+  # in a language this library cannot read gives. Raising over it would make the count throw where it answers nothing,
+  # and the columns beside it are still readings.
+  it 'answers nil for a column the pass states as no number, and the other columns beside it' do
+    present(:unix => false, :number_of_processors => '2', :processor_frequency => malformed_pass)
+
+    expect(System::CPU.cores.map(&:mhz)).to eq([2793.0, nil])
   end
 
   # One `typeperf` pass answers the list and every speed in it, and the count still starts no child process: a caller
