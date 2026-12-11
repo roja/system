@@ -105,3 +105,36 @@ Metrics/MethodLength:
 RSpec:
   Exclude:
     - 'spec/child/**/*'
+
+# `mrblib` is the file mruby reads before the library, and it is not Ruby this interpreter runs: it answers `require`
+# and `autoload` because mruby has neither, so it has to reopen `Kernel` and `Module` and define a constant only where
+# the interpreter has not. The style rules that ask for one namespace per file, a keyword class and a predicate name
+# describe a library file, and this is the one file that is not one. Each exclusion is merged rather than set, so the
+# exclusions these cops already carry for the suite stay in place.
+Style/Documentation:
+  inherit_mode:
+    merge:
+      - Exclude
+  Exclude:
+    - 'mrblib/**/*.rb'
+
+Style/OneClassPerFile:
+  inherit_mode:
+    merge:
+      - Exclude
+  Exclude:
+    - 'mrblib/**/*.rb'
+
+Style/EmptyClassDefinition:
+  inherit_mode:
+    merge:
+      - Exclude
+  Exclude:
+    - 'mrblib/**/*.rb'
+
+Naming/PredicateMethod:
+  inherit_mode:
+    merge:
+      - Exclude
+  Exclude:
+    - 'mrblib/**/*.rb'

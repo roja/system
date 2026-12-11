@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+require 'open3'
+
+# A build states the platform string itself, and nothing inside the interpreter can check it: mruby has no
+# `RUBY_PLATFORM`, no `RbConfig` and no loader, so an embedded build that names the wrong host answers the wrong host
+# and looks exactly like one that names the right one. The cell below holds what the build answered against what the
+# runner's own tools state about the same host, one line per fact they disagree about.
+#
+# The two sides are handed in rather than read here, so the cell can be fed a contradiction. That is the known-fault
+# test: a build answering `:darwin` on a Linux runner has to be reported, and deleting the comparison makes it pass.
+RSpec.describe 'the answers an embedded build gives' do
+  # What the build answered, read from the lines its program printed: `count=48`, `os=linux`, `platform=x86_64-…`.
+  def answers(output)
+    output.lines.filter_map do |line|
+      fact, value = line.strip.split('=', 2)
+      [fact, value.to_s] unless value.nil? || fact.to_s.empty?
+    end.to_h
+  end
+
+  # Every fact the two sides state differently, said so that a red run names both answers.
+  def disagreements(build:, runner:)
+    build.filter_map do |fact, answered|
+      next unless runner.key?(fact)
+      next if answered.to_s == runner[fact].to_s
+
+      "#{fact}: the build answered #{answered.inspect}, the runner says #{runner[fact].inspect}"
+    end
+  end
+
+  # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
+  # processors, and the name the platform gives itself.
+  def runner_answers
+    { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
+      'os' => `uname -s`.strip.downcase }
+  end
+
+  it 'reports a build whose platform contradicts the runner, naming both answers' do
+    build = { 'os' => 'darwin', 'count' => '8' }
+
+    expect(disagreements(:build => build, :runner => { 'os' => 'linux', 'count' => '8' }))
+      .to eq(['os: the build answered "darwin", the runner says "linux"'])
+  end
+
+  # The count has two routes inside the library, the C library's and the kernel's, and an embedded build has only the
+  # second. A build that answers a number the runner does not have is the fault that would say so.
+  it 'reports a count the runner does not have, naming both numbers' do
+    expect(disagreements(:build => { 'count' => '4' }, :runner => { 'count' => '8' }))
+      .to eq(['count: the build answered "4", the runner says "8"'])
+  end
+
+  it 'reports nothing when the build agrees with every fact the runner states' do
+    expect(disagreements(:build => { 'os' => 'linux', 'count' => '8' }, :runner => { 'os' => 'linux', 'count' => '8' }))
+      .to eq([])
+  end
+
+  # The build itself, on the one class that builds it. Everything above works without an interpreter; this is the part
+  # that only the job can prove, so it is skipped rather than passed when no build was named.
+  it 'agrees with the runner it was built on, fact by fact' do
+    binary = ENV.fetch('MRUBY_SYSTEM_MRUBY', nil)
+    skip 'no embedded build was named, so there is nothing to compare with the runner' if binary.nil?
+
+    # Written for mruby rather than for this interpreter, so the facts are joined rather than interpolated here: an
+    # interpolation in this string would be answered by the suite's Ruby before mruby ever saw it.
+    program = 'puts "count=" + System::CPU.count.to_s; puts "os=" + System::OS.name.to_s; ' \
+              'puts "platform=" + System::Ruby.platform.to_s'
+    output, status = Open3.capture2e(binary, '-e', program)
+
+    expect(status.exitstatus).to eq(0), output
+    build = answers(output)
+    expect(build['platform']).not_to be_empty
+
+    # The cell that guards this build is shown to be live before it is believed: handed a platform the runner does not
+    # have, it has to report one disagreement. Without this the example would pass on a build it never looked at.
+    expect(disagreements(:build => build.merge('os' => 'nowhere'), :runner => runner_answers).length).to eq(1)
+    expect(disagreements(:build => build, :runner => runner_answers)).to eq([])
+  end
+end
