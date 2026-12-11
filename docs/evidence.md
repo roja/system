@@ -10,10 +10,6 @@ Measure: percent of the CI matrix cells where every fact equals the platform's o
 
 ### percent of the matrix cells
 
-Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision b940a77fd589401ff3f736beb5596a4c4fa47550, 2026-12-11).
-
-### percent of the matrix cells
-
 Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
 
 ## cheap calls
@@ -42,20 +38,8 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 89, interval 89 to 89, measure error 0, worst case 89 (revision f025107b2ceffca37e08f403aca11dc721a6310d, 2026-12-10).
-
-### KiB installed
-
-Typical 98, interval 98 to 98, measure error 0, worst case 98 (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
+Typical 99, interval 99 to 99, measure error 0, worst case 99 (revision b5e722644ac6ba6b5b97ecbeb3cf3ece9f72e48a, 2026-12-11).
 
 ### bytes the .gem is
 
-Typical 32256, interval 32256 to 32256, measure error 0, worst case 32256 (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
-
-### KiB installed
-
-Typical 99, interval 99 to 99, measure error 0, worst case 99 (revision fbd798c0b35f62cdbce2d32c6a8b64b2e1e899b5, 2026-12-11).
-
-### bytes the .gem is
-
-Typical 32768, interval 32768 to 32768, measure error 0, worst case 32768 (revision fbd798c0b35f62cdbce2d32c6a8b64b2e1e899b5, 2026-12-11).
+Typical 32768, interval 32768 to 32768, measure error 0, worst case 32768 (revision b5e722644ac6ba6b5b97ecbeb3cf3ece9f72e48a, 2026-12-11).

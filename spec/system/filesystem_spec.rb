@@ -200,9 +200,10 @@ RSpec.describe System::Filesystem do
         expect(described_class.mounts).to be_nil
       end
 
-      # The volume class reports one line per drive and exits non-zero when one of them cannot be read, the way `df`
-      # does, so a partial table is answered by the drives it holds here too rather than refused as a whole.
-      it 'answers the drives a volume table holds when one drive could not be read' do
+      # A volume query that names only some of the host's drives is answered by the drives it names, which is the rule
+      # the mount table follows too: the drive that is missing from the table is missing rather than invented, and
+      # refusing the table would cost a host that lost one drive every mount it still has.
+      it 'answers the drives a volume table names when it names only some of them' do
         present(:unix => false, :volumes => "C|53687091200\r\nE|21474836480\r\n")
 
         expect(described_class.mounts.map { |mount| [mount.device, mount.path] }).to eq([['C:', 'C:/'], ['E:', 'E:/']])
