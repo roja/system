@@ -6,7 +6,10 @@ require 'json'
 require 'open3'
 require 'pathname'
 require 'rbconfig'
+require 'rubygems/package'
 require 'tmpdir'
+require 'yaml'
+require 'zlib'
 
 # Two readings in two nights were caught by a person measuring after the fact rather than by a check: on 8 Dec a
 # `--check` that opened no file exited 0, and on 9 Dec a docs commit moved the digest of the gem a draft carried while
@@ -97,6 +100,52 @@ RSpec.describe 'the draft check' do
     Open3.capture2e({ 'SOURCE_DATE_EPOCH' => '315619200' }, RbConfig.ruby,
                     '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', 'build', 'one.gemspec',
                     :chdir => root.to_s)
+  end
+
+  # A copy of the built gem whose metadata states another `rubygems_version`, which is what a build under another
+  # RubyGems writes. That version lives in the file rather than in the spec, and some RubyGems versions write their own
+  # back even where the packaging check is skipped, so the copy is made here: a build on this host is no way to make
+  # another tool's file, and this example has to say the same thing on every Ruby the matrix runs.
+  def restamped(fixture, dir, version)
+    file = Pathname.new(dir).join('restamped', 'one-1.0.0.gem')
+    file.dirname.mkpath
+    File.open(fixture[:gem].to_s, 'rb') do |built|
+      File.open(file.to_s, 'wb') do |copy|
+        Gem::Package::TarWriter.new(copy) do |written|
+          Gem::Package::TarReader.new(built) { |gem| restamp_entries(written, gem, version) }
+        end
+      end
+    end
+    file
+  end
+
+  # Every entry of the gem, in the order a gem holds them: the metadata restamped, the checksums that follow it taken
+  # again from the bytes the copy writes, and the content unchanged.
+  def restamp_entries(written, gem, version)
+    metadata = nil
+    gem.each do |entry|
+      bytes = entry.read
+      if entry.full_name == 'metadata.gz'
+        metadata = bytes = restamped_metadata(bytes, version)
+      elsif entry.full_name == 'checksums.yaml.gz'
+        bytes = reconciled(bytes, metadata)
+      end
+      written.add_file_simple(entry.full_name, entry.header.mode, bytes.bytesize) { |io| io.write(bytes) }
+    end
+  end
+
+  # The metadata of a gem, with another packaging version stamped in it.
+  def restamped_metadata(bytes, version)
+    Zlib.gzip(Zlib.gunzip(bytes).sub(/^rubygems_version: .*$/, "rubygems_version: #{version}"))
+  end
+
+  # The checksums a gem states for its own entries, with the metadata's taken again from the bytes just written: a
+  # stamp moved on its own is a file RubyGems' own reader refuses to open, and a fixture it cannot read would fail this
+  # example for the wrong reason.
+  def reconciled(bytes, metadata)
+    sums = YAML.safe_load(Zlib.gunzip(bytes))
+    sums.each { |algorithm, digests| digests['metadata.gz'] = Digest.const_get(algorithm).hexdigest(metadata) }
+    Zlib.gzip(YAML.dump(sums))
   end
 
   # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
@@ -222,6 +271,25 @@ RSpec.describe 'the draft check' do
     end
   end
 
+  # One commit, one set of shipped files, and a digest per packaging tool: RubyGems writes its own version into the
+  # metadata of every gem it builds, so a maintainer on another Ruby who rebuilds and reports a mismatch is reporting
+  # their tool, and a refusal naming two digests alone reads as a wrong asset. The file the draft carries is named
+  # here, which is how the stamp on that side is read, so the refusal can say which tool answered for which file.
+  it 'names the packaging version that stamped each side, rather than reading another tool as a wrong asset' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      other = restamped(fixture, dir, '3.1.0')
+      assets = [{ 'name' => 'one-1.0.0.gem', 'size' => other.size,
+                  'digest' => "sha256:#{Digest::SHA256.file(other).hexdigest}" }]
+      path = release(dir, fixture, :body => body(fixture), :assets => assets)
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s, '--gem-file', other.to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('RubyGems 3.1.0').and include("RubyGems #{Gem::VERSION}")
+    end
+  end
+
   it 'exits 2 for a draft carrying no asset, rather than passing what it did not read' do
     Dir.mktmpdir('draft-check') do |dir|
       fixture = tree(dir)
@@ -335,7 +403,7 @@ RSpec.describe 'the draft check' do
 
     expect(status.exitstatus).to eq(2), output
     expect(output).to include('draft_check: /nonexistent-arg is not an option ' \
-                              '(--repo, --tag, --sha, --release, --releases, --root)')
+                              '(--repo, --tag, --sha, --release, --releases, --gem-file, --root)')
     expect(output).not_to eq('')
   end
 

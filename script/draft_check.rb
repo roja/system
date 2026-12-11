@@ -6,21 +6,27 @@
 #   ruby script/draft_check.rb --tag v1.0.0 --sha SHA       # one draft, and another commit
 #   ruby script/draft_check.rb --release FILE --root DIR    # a release the caller already has, which is how a fault is
 #                                                          # shown to this check
+#   ruby script/draft_check.rb --gem-file FILE              # the file the draft carries, downloaded, so the packaging
+#                                                          # version that stamped each side is read and named
 #
 # A release is two documents about one file: the body, which states the digest, the byte count and the version, and the
 # asset beside it. Both are held against the gem the named commit builds, because a draft can be internally consistent
 # and still be the previous tree's: on 9 Dec a commit that touched the README moved the digest of the gem a draft would
 # publish while leaving its byte count at 28,672, and only a person measuring afterwards found it. The build is the one
-# `script/build_gem.rb` makes, so the digest this check holds a draft to is one any directory answers for the commit.
+# `script/build_gem.rb` makes, so the digest this check holds a draft to is one any directory answers for the commit
+# under the same RubyGems, which the build prints beside the digest and a gem carries in its metadata: another one
+# stamps its own version into the file and answers another digest for the same bytes.
 #
 # Silent and 0 when the two agree, so a green answer is the absence of a line rather than the presence of a word. One
 # line per disagreement and 1 when they do not, naming both values. Two when one of the sides cannot be read at all: a
 # draft nobody could read is not a draft that agreed.
 
+require 'digest'
 require 'json'
 require 'open3'
 require 'optparse'
 require 'pathname'
+require 'rubygems/package'
 require 'tmpdir'
 require_relative 'build_gem'
 
@@ -39,10 +45,13 @@ class DraftCheck
   # @param release [Hash] the release as the API answers it: its tag, its target, its body and its assets.
   # @param root [Pathname] the tree the commit is read from.
   # @param sha [String, nil] the commit to build, by default the one this tree is at.
-  def initialize(release:, root:, sha: nil)
+  # @param gem_file [Pathname, String, nil] the file the draft carries, when the caller has downloaded it, which is the
+  #   only way one of the two sides states its own packaging version.
+  def initialize(release:, root:, sha: nil, gem_file: nil)
     @release = release
     @root = Pathname.new(root)
     @sha = sha
+    @gem_file = gem_file && Pathname.new(gem_file).expand_path
   end
 
   # Every disagreement between the draft and the tree, each naming both values, and empty when they agree.
@@ -85,11 +94,69 @@ class DraftCheck
   # figure is held against is named with it: a file a maintainer built with `gem build` in a working copy answers
   # another digest for byte-identical content, and a refusal naming only the two figures would read as a fault in the
   # tree when it is a fact about that working copy.
+  #
+  # A gem carries the version of the packaging tool that built it in its metadata, so the same commit built under
+  # another RubyGems answers another digest as well, and a maintainer who rebuilds under theirs and reports a mismatch
+  # is reporting their tool. `--gem-file` names the file the draft carries, which is how that side's stamp is read: a
+  # digest from the API says nothing about the tool that wrote it.
   def carried
-    return if asset['digest'] == "sha256:#{built['digest']}"
+    stated = asset['digest'].to_s
+    return given_complaint(stated) if @gem_file && "sha256:#{given_digest}" != stated
+    return if stated == "sha256:#{built['digest']}" && (@gem_file.nil? || given_digest == built['digest'])
 
-    "the asset GitHub carries is #{asset['digest'].inspect} but the tree builds sha256:#{built['digest']}, " \
-      'which is the build script/build_gem.rb makes'
+    disagree(stated)
+  end
+
+  # One line where the file the caller handed over is not the one the draft states, which makes the comparison below
+  # a comparison with another file rather than with the draft's.
+  def given_complaint(stated)
+    "the file given is sha256:#{given_digest} and the asset GitHub carries is #{stated.inspect}, so it is not the " \
+      'file the draft states'
+  end
+
+  # One line where the file GitHub carries and the tree disagree, naming both digests and, where the caller gave this
+  # check the file, the packaging tool that stamped each of them.
+  def disagree(stated)
+    return no_file_complaint(stated) if @gem_file.nil?
+
+    rubygems_of(@gem_file) == built['rubygems'] ? same_tool_complaint(stated) : two_tools_complaint(stated)
+  end
+
+  # The refusal when the only figure from the other side is the digest the API states: this check can name the stamp on
+  # its own side and say where the other one is read.
+  def no_file_complaint(stated)
+    "the asset GitHub carries is #{stated.inspect} but the tree builds sha256:#{built['digest']}, which is the " \
+      "build script/build_gem.rb makes under RubyGems #{built['rubygems']}; another RubyGems stamps its own version " \
+      'into the file it writes, so --gem-file names the file the draft carries and reads that stamp here'
+  end
+
+  # The refusal when both files name the same tool, so the bytes are the whole of the difference.
+  def same_tool_complaint(stated)
+    "the asset GitHub carries is #{stated.inspect} but the tree builds sha256:#{built['digest']}, both under " \
+      "RubyGems #{built['rubygems']}, so the file holds other bytes than this tree's"
+  end
+
+  # The refusal when each file names another tool: a maintainer rebuilding under another RubyGems answers another
+  # digest for byte-identical content, which is their tool rather than a wrong asset.
+  def two_tools_complaint(stated)
+    "the asset GitHub carries is #{stated.inspect}, stamped by RubyGems #{rubygems_of(@gem_file)}, and the tree " \
+      "builds sha256:#{built['digest']}, stamped by RubyGems #{built['rubygems']}: the two digests answer two tools " \
+      'as well as two files, and only a build under one of them compares the two'
+  end
+
+  # The digest of the file the caller handed over, which is the side GitHub carries when a maintainer has downloaded
+  # it. A file that is not there is this check's own refusal rather than a mismatch.
+  def given_digest
+    @given_digest ||= Digest::SHA256.file(@gem_file.to_s).hexdigest
+  rescue SystemCallError => e
+    raise Unreadable, "#{@gem_file} is not a file this check can read: #{e.message}"
+  end
+
+  # The packaging tool that stamped a file, read from the metadata every gem carries.
+  def rubygems_of(path)
+    Gem::Package.new(path.to_s).spec.rubygems_version.to_s
+  rescue Gem::Exception, SystemCallError => e
+    raise Unreadable, "#{path} is not a gem this check can read the packaging version of: #{e.message}"
   end
 
   def asset
@@ -169,12 +236,13 @@ if $PROGRAM_NAME == __FILE__
   sha = nil
   file = nil
   releases = nil
+  gem_file = nil
   root = Pathname.new(__dir__).join('..').expand_path
 
   begin
     OptionParser.new do |parser|
       parser.banner = 'usage: ruby script/draft_check.rb [--repo OWNER/REPO] [--tag TAG] [--sha SHA] ' \
-                      '[--release FILE] [--releases FILE] [--root DIR]'
+                      '[--release FILE] [--releases FILE] [--gem-file FILE] [--root DIR]'
       parser.on('--repo OWNER/REPO', 'the repository whose draft is read') { |value| repo = value }
       parser.on('--tag TAG', 'the draft to read, by default the newest') { |value| tag = value }
       parser.on('--sha SHA', 'the commit to build, by default the one this tree is at') { |value| sha = value }
@@ -182,10 +250,13 @@ if $PROGRAM_NAME == __FILE__
       parser.on('--releases FILE', 'the releases the repository carries, instead of asking GitHub') do |value|
         releases = value
       end
+      parser.on('--gem-file FILE', 'the file the draft carries, if the caller has it') do |value|
+        gem_file = value
+      end
       parser.on('--root DIR', 'the tree to read the commit from') { |value| root = Pathname.new(value) }
     end.parse!
   rescue OptionParser::ParseError => e
-    warn "draft_check: #{e.message} (--repo, --tag, --sha, --release, --releases, --root)"
+    warn "draft_check: #{e.message} (--repo, --tag, --sha, --release, --releases, --gem-file, --root)"
     exit 2
   end
 
@@ -193,7 +264,7 @@ if $PROGRAM_NAME == __FILE__
   # otherwise be dropped and this check would answer about the newest draft, silently and with 0, which is the answer it
   # gives when a draft agrees. A caller who mistyped an option would read that as a pass.
   unless ARGV.empty?
-    warn "draft_check: #{ARGV.first} is not an option (--repo, --tag, --sha, --release, --releases, --root)"
+    warn "draft_check: #{ARGV.first} is not an option (--repo, --tag, --sha, --release, --releases, --gem-file, --root)"
     exit 2
   end
 
@@ -215,7 +286,7 @@ if $PROGRAM_NAME == __FILE__
   end
 
   faults = begin
-    DraftCheck.new(:release => draft, :root => root, :sha => sha).faults
+    DraftCheck.new(:release => draft, :root => root, :sha => sha, :gem_file => gem_file).faults
   rescue DraftCheck::Unreadable => e
     warn "draft_check: #{e.message}"
     exit 2
