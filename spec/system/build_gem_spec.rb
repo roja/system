@@ -59,6 +59,12 @@ RSpec.describe 'the build a release uses' do
     root.join('one.gemspec').binwrite(specification)
     File.chmod(0o644, root.join('lib', 'one.rb'), root.join('one.gemspec'))
     git(root, 'init', '--quiet')
+    # git tidies a repository in the background after a commit, writing inside `.git` while the example that made it is
+    # still running, and the example then removes the tree it made: a file being written to is the one the removal
+    # raises on, which failed one macOS job in twenty-five. A fixture that deletes its own tree has no reason to let
+    # git maintain it.
+    git(root, 'config', 'gc.auto', '0')
+    git(root, 'config', 'maintenance.auto', 'false')
     git(root, 'add', '--all')
     git(root, '-c', 'user.email=an@example', '-c', 'user.name=an example', 'commit', '--quiet', '-m', 'a tree')
     root
