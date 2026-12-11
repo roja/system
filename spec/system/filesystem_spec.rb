@@ -177,12 +177,36 @@ RSpec.describe System::Filesystem do
         expect(described_class.mounts).to be_nil
       end
 
+      # `df` exits non-zero when it can read the table but not every filesystem in it, naming the one it could not read
+      # on stderr and printing the rows of the ones it could. Those rows are facts this host stated, so they are
+      # answered: refusing the table would cost a host with one stale network mount every mount it has, and the row
+      # that is missing is missing rather than invented, since no tool stated its device or its size.
+      it 'answers the rows a table holds when it is missing the filesystem df could not read' do
+        present(:df => "Filesystem 1024-blocks Used Available Capacity Mounted on\n" \
+                       "/dev/sda1 31457280 1225088 30232192 4% /\n" \
+                       "none 492 4 488 1% /dev\n")
+
+        mounts = described_class.mounts
+
+        expect(mounts.map(&:device)).to eq(['/dev/sda1', 'none'])
+        expect(mounts.map(&:path)).to eq(['/', '/dev'])
+      end
+
       # The Windows query prints a line for every drive, so a query that printed none is the interpreter failing to
       # answer rather than a host with nothing mounted, which no Windows host is.
       it 'answers nil when the Windows volume query printed nothing' do
         present(:unix => false, :volumes => '')
 
         expect(described_class.mounts).to be_nil
+      end
+
+      # A volume query that names only some of the host's drives is answered by the drives it names, which is the rule
+      # the mount table follows too: the drive that is missing from the table is missing rather than invented, and
+      # refusing the table would cost a host that lost one drive every mount it still has.
+      it 'answers the drives a volume table names when it names only some of them' do
+        present(:unix => false, :volumes => "C|53687091200\r\nE|21474836480\r\n")
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.path] }).to eq([['C:', 'C:/'], ['E:', 'E:/']])
       end
     end
   end

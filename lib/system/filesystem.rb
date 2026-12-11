@@ -10,6 +10,12 @@ class System
   # states its volume's size in bytes where there is a volume behind the letter. A host whose table cannot be read
   # answers nil, because an empty list would say nothing is mounted, which is not what a failed read means.
   #
+  # A tool that can read the table but not every filesystem in it prints the rows it read all the same, and exits
+  # non-zero with the one it could not read named on the error stream. Those rows are facts about this host, so a table
+  # that is missing a filesystem is answered as the rows it holds: refusing it would answer nothing for a host that has
+  # all but one of its mounts, because one of them is on a server that is gone. The missing filesystem is left out
+  # rather than invented, since no tool stated its device or its size.
+  #
   # @since 1.0.0
   module Filesystem
     class << self
@@ -80,7 +86,9 @@ class System
         adapter.volumes&.lines&.filter_map { |line| mount_of_volume(line) }
       end
 
-      # The mounts a table states, or nil where it states none: a tool that answered writes a line for each filesystem.
+      # The mounts a table states, or nil where it states none: a tool that answered writes a line for each filesystem,
+      # so a table holding no row is a tool that did not answer, and a table holding some rows is answered as those
+      # rows even where the tool could not read every filesystem in it.
       def stated(mounts)
         mounts unless mounts.nil? || mounts.empty?
       end
