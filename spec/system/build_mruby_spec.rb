@@ -18,11 +18,12 @@ RSpec.describe 'the mruby build' do
   end
 
   # The build, run the way a job runs it: a child, given the directory to fetch into and the platform to state, so no
-  # tool is read for a host fact, on a search path this example builds rather than the one the suite inherits.
-  def build(directory, *search)
-    environment = { 'PATH' => search.join(File::PATH_SEPARATOR) }
-    Open3.capture2e(environment, RbConfig.ruby, script, '--dir', File.join(directory, 'mruby'),
-                    '--platform', 'x86_64-linux-gnu')
+  # tool is read for a host fact, on a search path this example builds rather than the one the suite inherits. It runs
+  # in the directory the example made, so what a file writes where it stands lands there and a mistyped command line
+  # cannot fill this checkout instead. Whatever an example adds goes after those, as a command line a person could type.
+  def build(directory, search, *extra)
+    Open3.capture2e({ 'PATH' => search }, RbConfig.ruby, script, '--dir', File.join(directory, 'mruby'),
+                    '--platform', 'x86_64-linux-gnu', *extra, :chdir => directory)
   end
 
   # The search path this host gives its own tools, with every directory holding a `gh` taken out. The interpreter is
@@ -64,7 +65,7 @@ RSpec.describe 'the mruby build' do
       File.write(stub, "#!/bin/sh\necho '#{said}' >&2\nexit 1\n")
       File.chmod(0o755, stub)
 
-      output, status = build(directory, directory, search)
+      output, status = build(directory, [directory, search].join(File::PATH_SEPARATOR))
 
       # The output is the message, so a host that answers another status says why rather than only that it did.
       expect(status.exitstatus).to eq(2), output
@@ -82,6 +83,24 @@ RSpec.describe 'the mruby build' do
 
       expect(status.exitstatus).to eq(2), output
       expect(refusal(output)).to include('could not be fetched').and include('gh is not a command this host runs')
+    end
+  end
+
+  # An option named without a value was the one malformed command line this file accepted, and its two sides are
+  # different faults: `--platform` there names this host rather than the caller's string, and `--dir` names the
+  # directory the caller is standing in, which a build then filled with a cloned tree. So both are asked, in a directory
+  # this example can look at afterwards, on a search path holding no `gh` so that a run which got past the refusal fails
+  # without a network instead of cloning something.
+  it 'refuses an option that names no value, rather than reading the directory it is standing in' do
+    Dir.mktmpdir('build-mruby') do |directory|
+      %w[--dir --platform].each do |option|
+        output, status = build(directory, search, option)
+
+        expect(status.exitstatus).to eq(2), output
+        expect(refusal(output)).to include(option).and include('needs a value')
+      end
+
+      expect(Dir.children(directory)).to be_empty
     end
   end
 end
