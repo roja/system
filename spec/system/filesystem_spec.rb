@@ -160,6 +160,30 @@ RSpec.describe System::Filesystem do
 
         expect(described_class.mounts).to be_nil
       end
+
+      # `df -P` writes its header line and a line for each filesystem, so a table that holds no row comes from a tool
+      # that did not answer, and an empty list is that failed read wearing the answer's clothes.
+      it 'answers nil when df printed nothing' do
+        present(:df => '')
+
+        expect(described_class.mounts).to be_nil
+      end
+
+      # The header a `df` that ran leaves behind is not a row: a table of nothing but the header states no filesystem,
+      # and the header itself is dropped before the rows are counted.
+      it 'answers nil when df printed only its header' do
+        present(:df => "Filesystem 1024-blocks Used Available Capacity Mounted on\n")
+
+        expect(described_class.mounts).to be_nil
+      end
+
+      # The Windows query prints a line for every drive, so a query that printed none is the interpreter failing to
+      # answer rather than a host with nothing mounted, which no Windows host is.
+      it 'answers nil when the Windows volume query printed nothing' do
+        present(:unix => false, :volumes => '')
+
+        expect(described_class.mounts).to be_nil
+      end
     end
   end
 end
