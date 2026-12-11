@@ -2,10 +2,12 @@
 
 require 'spec_helper'
 require 'digest'
+require 'fileutils'
 require 'json'
 require 'open3'
 require 'pathname'
 require 'rbconfig'
+require 'rubygems/package'
 require 'tmpdir'
 
 # Two readings in two nights were caught by a person measuring after the fact rather than by a check: on 8 Dec a
@@ -97,6 +99,25 @@ RSpec.describe 'the draft check' do
     Open3.capture2e({ 'SOURCE_DATE_EPOCH' => '315619200' }, RbConfig.ruby,
                     '-rrubygems/gem_runner', '-e', 'Gem::GemRunner.new.run(ARGV)', '--', 'build', 'one.gemspec',
                     :chdir => root.to_s)
+  end
+
+  # A copy of the built gem carrying another `rubygems_version`, which is what a build under another RubyGems answers.
+  def restamped(fixture, dir, version)
+    into = Pathname.new(dir).join('restamped')
+    into.mkpath
+    FileUtils.mv(restamp(fixture, version).to_s, into.join('one-1.0.0.gem').to_s)
+    into.join('one-1.0.0.gem')
+  end
+
+  # The built gem's own specification, written out with another stamp in it: the packaging check rewrites the stamp to
+  # the running RubyGems, so this one build skips it, which is what a build under that other RubyGems writes.
+  def restamp(fixture, version)
+    spec = Gem::Package.new(fixture[:gem].to_s).spec
+    spec.rubygems_version = version
+    Dir.chdir(fixture[:root].to_s) do
+      Gem::DefaultUserInteraction.use_ui(Gem::SilentUI.new) { Gem::Package.build(spec, true) }
+    end
+    fixture[:root].join('one-1.0.0.gem')
   end
 
   # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
@@ -222,6 +243,25 @@ RSpec.describe 'the draft check' do
     end
   end
 
+  # One commit, one set of shipped files, and a digest per packaging tool: RubyGems writes its own version into the
+  # metadata of every gem it builds, so a maintainer on another Ruby who rebuilds and reports a mismatch is reporting
+  # their tool, and a refusal naming two digests alone reads as a wrong asset. The file the draft carries is named
+  # here, which is how the stamp on that side is read, so the refusal can say which tool answered for which file.
+  it 'names the packaging version that stamped each side, rather than reading another tool as a wrong asset' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      other = restamped(fixture, dir, '3.1.0')
+      assets = [{ 'name' => 'one-1.0.0.gem', 'size' => other.size,
+                  'digest' => "sha256:#{Digest::SHA256.file(other).hexdigest}" }]
+      path = release(dir, fixture, :body => body(fixture), :assets => assets)
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s, '--gem-file', other.to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('RubyGems 3.1.0').and include("RubyGems #{Gem::VERSION}")
+    end
+  end
+
   it 'exits 2 for a draft carrying no asset, rather than passing what it did not read' do
     Dir.mktmpdir('draft-check') do |dir|
       fixture = tree(dir)
@@ -335,7 +375,7 @@ RSpec.describe 'the draft check' do
 
     expect(status.exitstatus).to eq(2), output
     expect(output).to include('draft_check: /nonexistent-arg is not an option ' \
-                              '(--repo, --tag, --sha, --release, --releases, --root)')
+                              '(--repo, --tag, --sha, --release, --releases, --gem-file, --root)')
     expect(output).not_to eq('')
   end
 
