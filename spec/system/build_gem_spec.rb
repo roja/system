@@ -104,6 +104,22 @@ RSpec.describe 'the build a release uses' do
     end
   end
 
+  # A gem carries the version of the RubyGems that built it in its metadata, so that version is the one figure that
+  # says which tool answered the digest beside it: the same commit built under another RubyGems answers another digest,
+  # and a maintainer holding their own build against a release reads the two stamps rather than two numbers. The stamp
+  # is printed beside the digest, so it is read from a build rather than asked of whoever runs the release.
+  it 'states the RubyGems version that packaged the file, beside the digest it prints' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+
+      output, status = build(root, dir.join('out'))
+
+      expect(status.exitstatus).to eq(0), output
+      expect(output).to match(/sha256 \h{64} RubyGems \d+\.\d+\.\d+/)
+    end
+  end
+
   # A tree with no commit in it has no modes to build from, and the copy's own are the ones that move a digest. So the
   # build refuses and says which tree it could not read, rather than answering with a file whose digest depends on the
   # umask of whoever unpacked the tree.

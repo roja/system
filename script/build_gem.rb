@@ -51,13 +51,16 @@ class BuiltGem
     end
   end
 
-  # The three figures a release states about the file a build wrote.
+  # The figures a release states about the file a build wrote, and the packaging tool that stamped it: a gem carries
+  # the version of the RubyGems that built it in its metadata, so this is the one figure that says which tool answered
+  # the digest beside it.
   #
   # @param gem_file [Pathname, String] the file, as this build left it.
-  # @return [Hash] its digest, its byte count and the version it publishes.
+  # @return [Hash] its digest, its byte count, the version it publishes and the RubyGems that built it.
   def self.figures(gem_file)
+    spec = Gem::Package.new(gem_file.to_s).spec
     { 'digest' => Digest::SHA256.file(gem_file).hexdigest, 'size' => File.size(gem_file.to_s),
-      'version' => Gem::Package.new(gem_file.to_s).spec.version.to_s }
+      'version' => spec.version.to_s, 'rubygems' => spec.rubygems_version.to_s }
   end
 
   private
@@ -186,6 +189,6 @@ if $PROGRAM_NAME == __FILE__
   end
 
   figures = BuiltGem.figures(file)
-  puts "built: #{file} #{figures['size']} bytes sha256 #{figures['digest']}"
+  puts "built: #{file} #{figures['size']} bytes sha256 #{figures['digest']} RubyGems #{figures['rubygems']}"
   exit 0
 end
