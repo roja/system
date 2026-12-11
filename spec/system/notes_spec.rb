@@ -35,6 +35,7 @@ RSpec.describe 'the release procedure in NOTES.md' do
     [
       ['script/release_check.rb', 'the release check is not named'],
       ['script/draft_check.rb', 'the draft comparison is not named'],
+      ['script/readme_links.rb', 'the check on what the shipped README can reach is not named'],
       ['gem push', 'the push is not named'],
       ['gh release download', 'the file pushed is not obtained from the draft'],
       [%w[script/published_gem.rb published.yml], 'the served file is not read'],
@@ -194,6 +195,12 @@ RSpec.describe 'the release procedure in NOTES.md' do
 
   it 'refuses a section that hands the push to a maintainer rather than to the owner' do
     expect(refused(notes.gsub(/owner/i, 'maintainer'))).to include('the push is not stated as the owner decision')
+  end
+
+  it 'refuses a section that drops the check on what the shipped README can reach' do
+    edited = notes.gsub(%r{^.*script/readme_links\.rb.*\n}, '')
+
+    expect(refused(edited)).to include('the check on what the shipped README can reach is not named')
   end
 
   it 'refuses a section that names a check this tree does not carry' do
