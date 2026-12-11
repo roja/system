@@ -84,7 +84,11 @@ jobs:
 
       # The build states the platform string, in the form a full interpreter gives it on this host. The job's own
       # `uname` is what it is held against, so a build handed the wrong one fails the cell below rather than passing.
+      # The interpreter's source is fetched by name through `gh`, which reads the token from here: a job that does not
+      # pass it gets a clone it cannot make, which is what this job answered before the line was here.
       - name: Build mruby with the library embedded
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           binary=$(ruby script/build_mruby.rb --platform "$(uname -m)-linux-gnu")
           echo "the build answers with $binary"
