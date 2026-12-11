@@ -1,0 +1,20 @@
+# One row for each value a locale variable may hold, and the language it names. The first column is the value a host
+# states, the second the ISO 639-1 code of the language it names, and `nil` a value that names no language at all.
+#
+# Every answer here comes from the two documents rather than from this library's output: POSIX names a locale
+# `language[_territory][.codeset][@modifier]`, so the leading component is the language and the rest says nothing about
+# it, and ISO 639-1 holds the two-letter codes. The values are the ones the CI locale jobs set on macOS, the ones a
+# default Linux and macOS runner carries, and four that no language is named by.
+de_DE.UTF-8     de
+de_DE           de
+de              de
+pt_BR           pt
+en_US.UTF-8     en
+ja_JP.eucJP     ja
+sr_RS.UTF-8@latin sr
+zh_CN.GB18030   zh
+C               nil
+POSIX           nil
+C.UTF-8         nil
+zz_ZZ           nil
+xx              nil

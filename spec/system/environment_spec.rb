@@ -115,6 +115,82 @@ RSpec.describe System::Environment do
     end
   end
 
+  # The locale is three variables and POSIX reads them in one order, so an example that presents a locale removes all
+  # three first: the runner's own locale beside the one an example sets is a locale neither of them states.
+  describe '.language' do
+    def forget_locale
+      %w[LC_ALL LC_MESSAGES LANG].each { |name| forget(name) }
+    end
+
+    # The table, one example per row, so a row that drifts fails by the value it names:
+    # `spec/fixtures/environment/locales.txt` holds a value a host may state and the language it names, read from
+    # POSIX's locale name and ISO 639-1's codes rather than from this library.
+    rows = Pathname.new(__dir__).join('..', 'fixtures', 'environment', 'locales.txt').read.lines.filter_map do |line|
+      next if line.start_with?('#') || line.strip.empty?
+
+      value, answer = line.split
+      [value, answer == 'nil' ? nil : answer.to_sym]
+    end
+
+    rows.each do |value, answer|
+      it "names #{value} as #{answer.inspect}" do
+        forget_locale
+        ENV['LANG'] = value
+
+        expect(described_class.language).to eq(answer)
+      end
+    end
+
+    # POSIX's own order: `LC_ALL` overrides every category, `LC_MESSAGES` names the messages category and `LANG` is what
+    # is left. Three variables are set at once and two of them to different languages, so an answer that read another
+    # variable first is a different answer rather than the same one by luck.
+    it 'reads LC_ALL before LC_MESSAGES before LANG' do
+      forget_locale
+      ENV['LANG'] = 'de_DE.UTF-8'
+      ENV['LC_MESSAGES'] = 'pt_BR'
+
+      expect(described_class.language).to eq(:pt)
+
+      ENV['LC_ALL'] = 'ja_JP.UTF-8'
+
+      expect(described_class.language).to eq(:ja)
+    end
+
+    # A higher variable that names no language still decides, because the process runs in the locale it names: the two
+    # locales are set and the answer is neither language but the absence of one.
+    it 'lets a locale that names no language win over one that does' do
+      forget_locale
+      ENV['LANG'] = 'de_DE.UTF-8'
+      ENV['LC_ALL'] = 'C'
+
+      expect(described_class.language).to be_nil
+    end
+
+    # POSIX reads an empty `LC_ALL` as unset, and glibc treats the other two the same way, which is what an image that
+    # exports `LANG=` for a child and a shell that clears a variable both leave behind: a variable held empty names no
+    # locale, so the next one decides rather than the answer being nil.
+    it 'reads past a variable held empty, as POSIX reads an empty LC_ALL' do
+      forget_locale
+      ENV['LC_ALL'] = ''
+      ENV['LC_MESSAGES'] = ''
+      ENV['LANG'] = 'de_DE.UTF-8'
+
+      expect(described_class.language).to eq(:de)
+    end
+
+    it 'answers nothing on a host with no locale variable at all' do
+      forget_locale
+
+      expect(described_class.language).to be_nil
+    end
+
+    # The method answers one language and takes no arguments: 0.1.0 documented `OS.language` with `:iso_639` and flags
+    # for the territory and the codeset, and a locale's territory is not a language's fact.
+    it 'takes no arguments' do
+      expect(described_class.method(:language).arity).to eq(0)
+    end
+  end
+
   describe '.executable_exists?' do
     # A file the platform will call executable: the execute bits on a UNIX, and a name Windows' own list of
     # extensions accepts.
@@ -258,7 +334,7 @@ RSpec.describe System::Environment do
   end
 
   # A host with no environment at all is the shape `exist?` guards against, and no interpreter to hand is one: this
-  # presents it by removing the constant in a child and asking the library there. The four answers have to agree with
+  # presents it by removing the constant in a child and asking the library there. The five answers have to agree with
   # each other, because a host holding nothing is the one case where a caller cannot read a difference between "no such
   # variable" and "no environment to ask": asking has to answer nothing, rather than raise where the method documents an
   # answer.
@@ -273,7 +349,7 @@ RSpec.describe System::Environment do
         Object.send(:remove_const, :ENV)
         require 'system'
         puts [System::Environment.exist?, System::Environment.path, System::Environment.path?,
-              System::Environment.executable_exists?('ruby')].inspect
+              System::Environment.executable_exists?('ruby'), System::Environment.language].inspect
       RUBY
 
       output, status = InlineScript.run(script, '-I', lib)
@@ -283,7 +359,7 @@ RSpec.describe System::Environment do
     end
 
     it 'answers nothing from every reader rather than raising, and agrees with exist?' do
-      expect(answers).to eq('[false, nil, false, false]')
+      expect(answers).to eq('[false, nil, false, false, nil]')
     end
   end
 
