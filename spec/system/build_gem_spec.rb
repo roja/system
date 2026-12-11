@@ -239,6 +239,27 @@ RSpec.describe 'the build a release uses' do
     end
   end
 
+  # A release states no sha: the commit it builds is the one the tree is at, so that read is the first a host without
+  # git meets, and it answered a backtrace from the spawner rather than the sentence the rest of the file answers,
+  # because the read called the spawner directly. Entered in process for the reason above, and it answers the class the
+  # command line turns into its second exit.
+  it 'refuses a host where git is not a command, on the commit read a release takes' do
+    Dir.mktmpdir('build-gem') do |dir|
+      dir = Pathname.new(dir)
+      root = repository(dir)
+      allow(Open3).to receive(:capture2e).and_wrap_original do |original, *arguments, **options|
+        raise Errno::ENOENT, 'git' if arguments.first == 'git'
+
+        original.call(*arguments, **options)
+      end
+
+      builder = build_class.new(:root => root)
+
+      expect { builder.build(:into => dir.join('out')) }
+        .to raise_error(BuiltGem::Unreadable, /git is not a command this host runs/)
+    end
+  end
+
   # A build that answers success and leaves no file is the fault the file lookup exists for, and no tree produces it
   # through RubyGems: its runner writes the gem it built or it fails. So this example calls the build itself, with the
   # runner answering as one that succeeded and wrote nothing, which is the shape a host whose gem runner moved between
