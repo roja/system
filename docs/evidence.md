@@ -10,7 +10,7 @@ Measure: percent of the CI matrix cells where every fact equals the platform's o
 
 ### percent of the matrix cells
 
-Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision b940a77fd589401ff3f736beb5596a4c4fa47550, 2026-12-11).
+Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
 
 ## cheap calls
 
@@ -38,4 +38,4 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 98, interval 98 to 98, measure error 0, worst case 98, which is 100,633 bytes (revision 2899f12bd15133f74c181bd84bdb4d29d47a995d, 2026-12-11).
+Typical 98, interval 98 to 98, measure error 0, worst case 98, which is 100,848 bytes (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
