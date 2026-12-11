@@ -9,9 +9,15 @@ is a claim nobody can check. A line without that condition is a wish, and does n
 These were promised by the README this library shipped with in 2010 and are not in 1.0.0. They are named here so the
 next person does not reopen them by accident, and so the reason is on the record rather than in a commit message.
 
-- **`GraphicsAdapter`, `Display` and `GPU`.** A headless runner has no display to read and no GPU to name, so a matrix
-  cell cannot compare an answer with the platform's own tool. They come back if a runner with a display can be part of
-  the matrix, where each answer is compared with what the platform reports.
+- **`GraphicsAdapter`, `Display` and `GPU`.** No runner has a display attached: the Linux and Windows runners answer
+  through a framebuffer a hypervisor attaches (Windows a `Microsoft Hyper-V Video` adapter and a `Generic PnP Monitor`
+  at 1024x768, Linux a `Virtual-1` connector that the next host calls `Unknown-1` and answers at 800x600), and the
+  macOS runner's `system_profiler` answers an empty table with no display in the IORegistry, though CoreGraphics
+  reports a virtual 1024x768 screen to a native call. So each fact the three would publish is either what a hypervisor
+  filled in (a `Generic PnP Monitor` model, a 1 Hz refresh rate, an empty processor name) or what no platform tool
+  states on one of the three classes, and macOS is the class that states least. They come back if a runner with a real
+  display can be part of the matrix, where each answer is compared with what the platform reports; the size alone is
+  the fact two classes can compare with their own tools, and it is one field of one component.
 - **The per-core CPU API.** `System::CPU.cores` shipped in 2.0.0: each core answers its index, on Linux the package and
   physical core the kernel numbers it by and its live speed, and on Windows the speed its processor states through the
   `Processor Information` counter set. One part is still out. No core answers a cache, because a cache is shared
