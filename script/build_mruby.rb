@@ -21,7 +21,7 @@ MRUBY_PROJECT = 'mruby/mruby'
 
 root = Pathname.new(__dir__).join('..').expand_path
 dir = Pathname.new(File.join(Dir.tmpdir, 'mruby-system'))
-platform = "#{`uname -m`.strip}-linux-gnu"
+platform = nil
 
 arguments = ARGV.dup
 until arguments.empty?
@@ -37,14 +37,40 @@ until arguments.empty?
   end
 end
 
+# A caller that names the platform needs no tool to read one, which is what a host without `uname` is left with: the
+# default is this host, asked for only where nothing named it.
+platform ||= "#{`uname -m`.strip}-linux-gnu"
+
 # A directory that already holds a clone is rebuilt rather than fetched again: a second run is a rebuild, and the
 # release it holds is the one the first run put there. The project is fetched by name rather than by address, which is
 # what `gh` is for; it is on every runner and on a maintainer's host, and a name is what this file needs to say.
+#
+# The fetch is read rather than handed to the terminal. A refusal is read by whoever finds the sentence in a log, and a
+# command started with `system` writes its answer somewhere else, so what it said goes in the sentence: the first three
+# lines, which is where a tool puts a fault. A host without the command is the same refusal, since a spawn that cannot
+# find `gh` raises where `system` answered false.
 if dir.join('.git').directory?
   warn "build_mruby: #{dir} already holds a clone, so it is rebuilt rather than fetched again"
-elsif !system('gh', 'repo', 'clone', MRUBY_PROJECT, dir.to_s, '--', '--branch', MRUBY_RELEASE, '--depth', '1')
-  warn "build_mruby: mruby #{MRUBY_RELEASE} could not be fetched into #{dir}"
-  exit 2
+else
+  output, status = begin
+    Open3.capture2e('gh', 'repo', 'clone', MRUBY_PROJECT, dir.to_s, '--', '--branch', MRUBY_RELEASE, '--depth', '1')
+  rescue StandardError => e
+    # A host whose spawner raises rather than answering false, which is what a command it cannot start does on a JVM.
+    # The sentence states the fault in this file's words and carries the platform's own message beside it, since the
+    # exception class and its text are how that platform says a command was not found.
+    ["gh is not a command this host runs (#{e.message})", nil]
+  end
+
+  # What the command said, or what its silence says: a command a host could not start was answered above, so a plain
+  # failure here is one that ran, and it was ended by a status or by a signal that states no status at all.
+  said = output.to_s.lines.map(&:strip).reject(&:empty?).first(3).join(' ')
+  said = "gh exited #{status.exitstatus} and said nothing" if said.empty? && status.exitstatus
+  said = "gh was ended by signal #{status.termsig} and said nothing" if said.empty?
+
+  unless status&.success?
+    warn "build_mruby: mruby #{MRUBY_RELEASE} could not be fetched into #{dir}: #{said}"
+    exit 2
+  end
 end
 
 # The platform string goes into a header rather than onto the compiler's command line: a value with dashes and dots in
