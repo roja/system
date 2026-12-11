@@ -23,11 +23,24 @@ root = Pathname.new(__dir__).join('..').expand_path
 dir = Pathname.new(File.join(Dir.tmpdir, 'mruby-system'))
 platform = nil
 
+# The value that follows an option. One that is absent is refused by name, and an empty one is the same fault, since a
+# shell hands both over as nothing: `--dir` there would name the directory the caller is standing in, which a build
+# would then fill with a cloned tree, so the command line is refused rather than guessed at.
+def value_after(option, arguments)
+  value = arguments.shift.to_s
+  return value unless value.empty?
+
+  warn "build_mruby: #{option} needs a value after it"
+  exit 2
+end
+
 arguments = ARGV.dup
 until arguments.empty?
   case (argument = arguments.shift)
-  when '--dir' then dir = Pathname.new(arguments.shift.to_s).expand_path
-  when '--platform' then platform = arguments.shift
+  when '--dir'
+    value = value_after(argument, arguments)
+    dir = Pathname.new(value).expand_path
+  when '--platform' then platform = value_after(argument, arguments)
   when '--help', '-h'
     puts 'usage: ruby script/build_mruby.rb [--dir DIR] [--platform STRING]'
     exit 0
