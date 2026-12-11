@@ -3,6 +3,7 @@
 require 'system'
 require 'system/cpu/adapter'
 require 'system/cpu/core'
+require 'system/cpu/counters'
 
 class System
   # Information about the current CPU(s) running on the current system.
@@ -13,6 +14,12 @@ class System
     #
     # @since 1.0.0
     class UnknownCount < StandardError; end
+
+    # Raised when the Windows counter set names a number of processors this host's count does not, rather than placing
+    # a reading on a core it does not belong to or dropping a processor the set names.
+    #
+    # @since 2.0.0
+    class MismatchedCores < StandardError; end
 
     # The paths the count consults, in the order it consults them, named as a caller would recognise them.
     #
@@ -74,14 +81,19 @@ class System
       # The cores this host states, one entry per core.
       #
       # Linux lists every core in `/proc/cpuinfo`, so each entry answers the kernel's index, the physical core it
-      # belongs to and its live speed. macOS and Windows state counts and per-socket facts and no list, so an entry
-      # there answers its position and nothing else. The list is built from the text {count} has already read, once,
-      # because that file is generated per read rather than served from the page cache and a caller who asks for a
-      # count and a list should pay for one read. Nothing in `require`, {count} or {usable} builds it, so a caller who
-      # wants one number does not pay for a list.
+      # belongs to and its live speed. Windows states no list and no topology, but names each processor in its
+      # `Processor Information` counter set, so an entry there answers its position in that order and the reading that
+      # processor states. macOS states counts and per-socket facts and no per-core figure, so an entry there answers
+      # its position and nothing else.
+      #
+      # The list is built once, from the readings it needs and no more: the text of `/proc/cpuinfo` that {count} has
+      # already read on Linux, where that file is generated per read rather than served from the page cache, and one
+      # pass of the counter set on Windows. Nothing in `require`, {count} or {usable} builds it, so a caller who wants
+      # one number does not pay for a list.
       #
       # @return [Array<CPU::Core>]
       # @raise [UnknownCount] when no path on this host can answer a count.
+      # @raise [MismatchedCores] when the counter set names a number of processors {count} does not.
       # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 2.0.0
       def cores
@@ -119,12 +131,14 @@ class System
       end
 
       # One core per block the kernel lists. A host that states no list answers one entry per CPU it counts, which is
-      # a position rather than a guess at a topology it does not have.
+      # a position rather than a guess at a topology it does not have, and the speed of each where the platform states
+      # one per processor through a counter set.
       def build_cores
         blocks = core_blocks
         return blocks.each_with_index.map { |block, position| core_from(block, position) } unless blocks.empty?
 
-        Array.new(count) { |position| Core.new(:index => position) }
+        speeds = Counters.new(adapter, count).speeds
+        Array.new(count) { |position| Core.new(:index => position, :mhz => speeds[position]) }
       end
 
       # `/proc/cpuinfo` separates one processor's facts from the next with a blank line.

@@ -1,0 +1,4 @@
+"(PDH-CSV 4.0) (GMT Standard Time)(0)","\\RUNNER\Processor Information(0,1)\Processor Frequency","\\RUNNER\Processor Information(1,0)\Processor Frequency","\\RUNNER\Processor Information(_Total)\Processor Frequency","\\RUNNER\Processor Information(0,0)\Processor Frequency","\\RUNNER\Processor Information(1,1)\Processor Frequency"
+"12/10/2026 21:04:11.512","2893.000000","2494.000000","2693.000000","2793.000000","2295.000000"
+Exiting, please wait...
+The command completed successfully.

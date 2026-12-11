@@ -17,6 +17,10 @@ class System
       # Where a Linux host lists which of them it has, as a set of numbers and ranges (`0-3,8-11`).
       PRESENT_CPUS = '/sys/devices/system/cpu/present'
 
+      # The Windows counter whose reading is a processor's present speed in MHz, named with every instance of its set
+      # so one pass names each processor the host has.
+      PROCESSOR_FREQUENCY = '\\Processor Information(*)\\Processor Frequency'
+
       # The number of CPUs the C library reports, which is a syscall with no child process.
       #
       # @return [Integer, nil] nil on an interpreter without a usable `Etc`.
@@ -69,6 +73,20 @@ class System
       # @return [String, nil]
       def number_of_processors
         ENV.fetch('NUMBER_OF_PROCESSORS', nil)
+      end
+
+      # One pass of the `Processor Information` counter set, as `typeperf` prints it under the C locale: a header
+      # naming each processor's counter, then the reading of each.
+      #
+      # Windows states a processor's present speed through this set rather than through a `Win32_Processor` property,
+      # which rates the package. The set's counter names are the platform's own words, so a Windows that names them in
+      # another language has no counter by this name and prints no reading: this answers that text, and a parse of it
+      # finds no processor rather than a figure.
+      #
+      # @return [String, nil] nil where the tool cannot be started, or where this host cannot read what a child writes.
+      # @raise [Helpers::Child::TimedOut] when the tool outlives the deadline it was given.
+      def processor_frequency
+        Helpers::Child.run('typeperf', PROCESSOR_FREQUENCY, '-sc', '1')
       end
 
       # Whether this host has `sysctl`, which Windows does not.

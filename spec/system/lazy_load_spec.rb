@@ -9,7 +9,7 @@ require 'spec_helper'
 RSpec.describe 'loading the library' do
   # The files a require must not read: every component, and the adapter `CPU` reads when it is named.
   def components
-    %w[adapter.rb child.rb cpu.rb dimensions.rb environment.rb filesystem.rb has_attributes.rb
+    %w[adapter.rb child.rb counters.rb core.rb cpu.rb dimensions.rb environment.rb filesystem.rb has_attributes.rb
        load_average.rb memory.rb os.rb powershell.rb ruby.rb uptime.rb]
   end
 
