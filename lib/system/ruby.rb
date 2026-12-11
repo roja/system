@@ -192,14 +192,17 @@ class System
 
       # Get the current Ruby interpreter's name.
       #
+      # The name is fixed when the interpreter is built, so it is read once per process and answered from memory after
+      # that: a caller in a loop pays for it once.
+      #
       # @return [nil, Symbol] A symbol from the {INTERPRETERS} list or nil if unknown.
       # @example
       #   System::Ruby.name # => :mri
       # @since 0.1.3
       def name
-        return nil unless engine?
+        return @name if defined?(@name)
 
-        ENGINE_NAMES.fetch(engine.to_sym, engine.to_sym)
+        @name = engine? ? ENGINE_NAMES.fetch(engine.to_sym, engine.to_sym) : nil
       end
 
       LANGUAGES = {
@@ -211,6 +214,9 @@ class System
 
       # Get the language the current Ruby interpreter was built in.
       #
+      # The language follows the name, which cannot change between two calls in one process, so the answer is read once
+      # and kept with it.
+      #
       # @return [nil, Symbol] A symbol from the {LANGUAGES} hash's keys or nil if unknown.
       # @example MRI
       #   System::Ruby.language # => :c
@@ -218,9 +224,11 @@ class System
       #   System::Ruby.language # => :java
       # @since 0.1.3
       def language
-        result = LANGUAGES.find { |_, interpreters| interpreters.include?(name) }
+        return @language if defined?(@language)
 
-        result.nil? ? nil : result[0]
+        found = LANGUAGES.find { |_, interpreters| interpreters.include?(name) }
+
+        @language = found.nil? ? nil : found[0]
       end
 
       # Get if the current Ruby interpreter is built on Java.
