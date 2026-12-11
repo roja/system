@@ -160,6 +160,17 @@ RSpec.describe System::CPU do
         expect(adapter.asked).to eq([:proc_cpuinfo])
       end
 
+      # The memo is `count`'s own, and it is the only one on a host that states no `/proc` file: there the answer comes
+      # from a tool, and nothing below the count keeps what the tool said, so this is the example that notices the memo
+      # going rather than the read a level down answering twice.
+      it 'answers from the memo where the host states no /proc file' do
+        adapter = present(:sysctl => '12')
+
+        2.times { expect(described_class.count).to eq(12) }
+
+        expect(adapter.asked.count(:sysctl)).to eq(1)
+      end
+
       # A different adapter means a different host, which is what the fixture examples above rely on.
       it 'answers afresh once another adapter is presented' do
         present(:sysctl => '18')
