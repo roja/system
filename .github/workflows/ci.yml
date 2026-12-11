@@ -66,6 +66,37 @@ jobs:
       - name: Rubocop, with the packaging, performance and rspec rules
         run: bundle exec rubocop --format github
 
+  # mruby has no loader, so the library reaches it only by being embedded, and the platform string an embedded build
+  # states is the one thing nothing inside that interpreter can check. This builds it and compares what it answers with
+  # the runner's own tools, which is the only place the string is proven. One class builds it, so it is required rather
+  # than allowed to fail: a cell that may fail silently proves nothing about the string.
+  mruby:
+    name: MRuby
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      # The build states the platform string, in the form a full interpreter gives it on this host. The job's own
+      # `uname` is what it is held against, so a build handed the wrong one fails the cell below rather than passing.
+      # The interpreter's source is fetched by name through `gh`, which reads the token from here: a job that does not
+      # pass it gets a clone it cannot make, which is what this job answered before the line was here.
+      - name: Build mruby with the library embedded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          binary=$(ruby script/build_mruby.rb --platform "$(uname -m)-linux-gnu")
+          echo "the build answers with $binary"
+          echo "MRUBY_SYSTEM_MRUBY=$binary" >> "$GITHUB_ENV"
+
+      - name: Compare what it answers with the runner's own tools
+        run: bundle exec rspec spec/system/mruby_answers_spec.rb
+
   locale:
     name: A comma-decimal locale, and a bare C one
     runs-on: macos-latest
