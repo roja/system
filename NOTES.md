@@ -55,8 +55,10 @@ $ ruby script/build_gem.rb
 built: pkg/system-2.0.0.gem 32256 bytes sha256 7ca4b5eb…
 ```
 
-The figure above is what the build of the commit being released answers, and `spec/system/notes_spec.rb` holds it
-there, so it moves with the bytes rather than ageing beside them.
+The bytes above are what any build of the commit being released answers, and `spec/system/notes_spec.rb` holds them
+there, so they move with the shipped files rather than ageing beside them. The digest is that one build's own, because
+a gem carries the packaging tool's stamp as well as its content: the same commit built under another RubyGems answers
+another digest, which is why the release states the digest its own build printed and the draft comparison reads that.
 
 Its file modes come from the commit. A gem carries the mode of every file it holds, and the modes a working copy
 carries are the umask of whoever made it. So the same commit built in a clone whose files only their owner can read

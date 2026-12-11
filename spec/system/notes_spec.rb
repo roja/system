@@ -123,9 +123,12 @@ RSpec.describe 'the release procedure in NOTES.md' do
     stated_complaints(stated) + naming.filter_map { |pattern| named_version_complaint(section, pattern) }
   end
 
-  # One complaint for each figure the transcript states that this tree does not answer.
+  # One complaint for each figure the transcript states that a build of this tree does not answer. The digest is not
+  # among them: a gem carries the packaging tool's stamp beside its content, so the same commit built under another
+  # RubyGems answers another digest, and this matrix builds it under eight of them. The release's own draft comparison
+  # holds the digest, on the one host that pushes.
   def stated_complaints(stated)
-    figures = [['version', System::VERSION], ['bytes', built['bytes']], ['digest', built['digest']]]
+    figures = [['version', System::VERSION], ['bytes', built['bytes']]]
     figures.filter_map do |figure, answer|
       next if stated[figure] == answer
 
@@ -160,7 +163,6 @@ RSpec.describe 'the release procedure in NOTES.md' do
     complaints = figure_complaints(procedure(edited))
 
     expect(complaints).to include(a_string_matching(/29184 for its bytes/))
-    expect(complaints).to include(a_string_matching(/deedab for its digest/))
     expect(complaints).to include(a_string_matching(/1\.0\.0 for its version/))
   end
 
