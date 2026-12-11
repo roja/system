@@ -36,6 +36,69 @@ class System
     end
     module_function :path
 
+    # Get the language this process's locale names, as an ISO 639-1 code.
+    #
+    # A locale name is `language[_territory][.codeset][@modifier]`, so the leading component is the language and the
+    # territory, the codeset and the modifier say nothing about it: `de_DE.UTF-8` answers `:de` and `pt_BR` answers
+    # `:pt`. The variables are read in the order POSIX gives them, `LC_ALL`, then `LC_MESSAGES`, then `LANG`, and one
+    # held empty is read past, which is how POSIX reads an empty `LC_ALL` and what an image that exports `LANG=` for a
+    # child leaves behind.
+    #
+    # `C` and `POSIX` name a locale and no language, so they answer nothing, and so does a component {LANGUAGES} does
+    # not hold: the nearest code this table carries would be a guess about a language the standard does not name.
+    #
+    # @example A German locale
+    #   System::Environment.language # => :de
+    # @example The C locale, which names no language
+    #   System::Environment.language # => nil
+    # @return [nil, Symbol] the language's ISO 639-1 code, or nil where the locale names no language.
+    # @since 2.0.0
+    def language
+      value = locale
+      return if value.nil?
+
+      code = value.split(/[_.@]/, 2).first.to_sym
+
+      code if LANGUAGES.include?(code)
+    end
+    module_function :language
+
+    # The two-letter codes ISO 639-1 assigns, which is the set a locale's language component is answered from: a
+    # component outside it names no language the standard holds, where the nearest code in it would be this library's
+    # guess rather than the locale's fact.
+    #
+    # @since 2.0.0
+    LANGUAGES = %i[
+      aa ab ae af ak am an ar as av ay az ba be bg
+      bh bi bm bn bo br bs ca ce ch co cr cs cu cv
+      cy da de dv dz ee el en eo es et eu fa ff fi
+      fj fo fr fy ga gd gl gn gu gv ha he hi ho hr
+      ht hu hy hz ia id ie ig ii ik io is it iu ja
+      jv ka kg ki kj kk kl km kn ko kr ks ku kv kw
+      ky la lb lg li ln lo lt lu lv mg mh mi mk ml
+      mn mr ms mt my na nb nd ne ng nl nn no nr nv
+      ny oc oj om or os pa pi pl ps pt qu rm rn ro
+      ru rw sa sc sd se sg si sk sl sm sn so sq sr
+      ss st su sv sw ta te tg th ti tk tl tn to tr
+      ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi
+      yo za zh zu
+    ].freeze
+
+    # Get the locale variable that decides the language, in the order POSIX gives them.
+    #
+    # @return [nil, String] nil where the process holds no locale variable, or holds each of them empty.
+    # @since 2.0.0
+    def locale
+      %w[LC_ALL LC_MESSAGES LANG].each do |name|
+        value = variable(name)
+        return value unless value.nil? || value.empty?
+      end
+
+      nil
+    end
+    module_function :locale
+    private_class_method :locale
+
     # Get what the process holds for a variable, whatever case the host keeps its name in.
     #
     # Windows holds a variable's name in either case and sets the search path as `Path`, and an interpreter that does

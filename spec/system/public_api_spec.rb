@@ -30,8 +30,8 @@ RSpec.describe 'the public API' do
       System::Ruby => %i[copyright copyright? description description? engine engine? engine_version engine_version?
                          java? jruby? language name patchlevel patchlevel? platform platform? release_date
                          release_date? revision revision? ruby? version version?],
-      System::Environment => %i[executable_exists? exist? path path?],
-      System::Env => %i[executable_exists? exist? path path?]
+      System::Environment => %i[executable_exists? exist? language path path?],
+      System::Env => %i[executable_exists? exist? language path path?]
     }
   end
 

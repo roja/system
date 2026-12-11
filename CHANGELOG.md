@@ -20,6 +20,14 @@ environment at all: that reader answers `nil` there, which is the answer it docu
   package figure divided by the cores. No core answers a cache: all three platforms keep one per sharing group or per
   socket, so it would be an answer about a group of cores. The list is built from the text `System::CPU.count` already
   read, so a caller who asks for both pays for one read, and `count` and `usable` still build no list.
+- **`System::Environment.language`** answers the language the process's locale names, as an ISO 639-1 code. A POSIX
+  locale name is `language[_territory][.codeset][@modifier]`, so the leading component is the language and the rest
+  says nothing about it: `de_DE.UTF-8` answers `:de` and `pt_BR` answers `:pt`. The variables are read in the order
+  POSIX gives them, `LC_ALL` then `LC_MESSAGES` then `LANG`, and one held empty is read past. `C` and `POSIX` name a
+  locale and no language, and so does a component outside the standard's two-letter set, so each answers `nil` rather
+  than the nearest code the library carries. A process with no environment at all answers `nil`, as every other reader
+  in this module does. The method takes no arguments: 0.1.0 documented `OS.language` with `:iso_639` and flags for the
+  territory and the codeset, and a territory is not the language's fact.
 
 ### Removed
 

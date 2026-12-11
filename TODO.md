@@ -17,10 +17,11 @@ next person does not reopen them by accident, and so the reason is on the record
   which states a per-core speed only through a performance counter rather than a property. And no core answers a
   cache, because all three platforms keep one per sharing group or per socket, so it belongs on a package object
   instead. `CPU[0].speed` and `CPU[0].cache` as 0.1.0 wrote them do not come back.
-- **`OS.language` with `:iso_639` and its flags.** A language is a property of the environment a process was started
-  in, not of the host, so the answer changes with a variable rather than with the machine. It comes back when a table of
-  locales to languages can be asserted against fixtures and the environment is set by the test, which the locale runs
-  already show is possible.
+- **`OS.language` with `:iso_639` and its flags.** `System::Environment.language` shipped in 2.0.0, under the name of
+  the thing the answer depends on: a language is a property of the environment a process was started in, not of the
+  host, so the answer changes with a variable rather than with the machine. The table it needs is asserted one row per
+  example, and the flags 0.1.0 wrote for the territory and the codeset do not come back, because those describe a
+  locale rather than a language.
 - **MRuby.** A default build has `ENV`, `File` and `IO.popen`, and no `RUBY_PLATFORM`, `RbConfig`, `Etc` or
   `Kernel#system`, `require` or `load`. So the obstacle is the loader rather than a C extension: nothing can be
   required into an mruby process, and the build would have to embed these files the way it embeds its own gems, with

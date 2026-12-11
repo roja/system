@@ -25,7 +25,8 @@ EXAMPLE_CLAIMS = {
   'System::Environment.exist?("HOME")' => [-> { System::Environment.exist?('HOME') }, [true, false]],
   'System::Environment.path' => [-> { System::Environment.path }, [String, nil]],
   'System::Environment.executable_exists?("ruby")' => [-> { System::Environment.executable_exists?('ruby') },
-                                                       [true, false]]
+                                                       [true, false]],
+  'System::Environment.language' => [-> { System::Environment.language }, [Symbol, nil]]
 }.freeze
 
 RSpec.describe 'the README example' do
