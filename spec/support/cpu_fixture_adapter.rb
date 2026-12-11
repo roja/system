@@ -11,7 +11,8 @@ class CpuFixtureAdapter
     :proc_cpuinfo => nil,
     :present_cpus => nil,
     :sysctl => nil,
-    :number_of_processors => nil
+    :number_of_processors => nil,
+    :processor_frequency => nil
   }.freeze
 
   def initialize(answers = {})
@@ -53,6 +54,10 @@ class CpuFixtureAdapter
     ask(:number_of_processors)
   end
 
+  def processor_frequency
+    ask(:processor_frequency)
+  end
+
   private
 
   def ask(source)
@@ -69,6 +74,17 @@ class SingleReadAdapter < CpuFixtureAdapter
   def proc_cpuinfo
     @reads = (@reads || 0) + 1
     raise 'proc_cpuinfo was read twice' if @reads > 1
+
+    super
+  end
+end
+
+# The same question for Windows, where the list and every speed in it come from one `typeperf` pass. A second pass is a
+# child process run for a figure already in hand, so this adapter raises on it.
+class SingleCounterAdapter < CpuFixtureAdapter
+  def processor_frequency
+    @passes = (@passes || 0) + 1
+    raise 'the counter set was read twice' if @passes > 1
 
     super
   end

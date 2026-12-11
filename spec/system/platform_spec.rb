@@ -168,6 +168,21 @@ RSpec.describe 'the platform the suite runs on' do
          "(Get-CimInstance Win32_OperatingSystem).#{property}")
   end
 
+  # What the Windows counter set states for each processor, read through `Get-Counter` rather than through `typeperf`:
+  # the same counters through another interface, so a parse this library got wrong cannot agree with itself here. The
+  # instance arrives as `0,0` where the counter path spells it `(0,0)`, which is the same pair, and the set's `_total`
+  # sample names no processor.
+  def windows_processor_frequencies
+    query = '(Get-Counter "\Processor Information(*)\Processor Frequency").CounterSamples | ' \
+            'ForEach-Object { "$($_.InstanceName) $($_.CookedValue)" }'
+
+    lines('powershell', '-NoProfile', '-NonInteractive', '-Command', query).filter_map do |line|
+      pair, mhz = line.split
+
+      [pair.scan(/\d+/).map(&:to_i), mhz.to_f] if pair.to_s.match?(/\A\d+,\d+\z/)
+    end.sort
+  end
+
   # The boot moment the kernel gives this process, which `uptime -s` states on Linux and the boot time elsewhere. A
   # host whose uptime is masked to a container reports the container's start here, and so does the library, because
   # that is the figure the kernel gives the process.
@@ -268,6 +283,26 @@ RSpec.describe 'the platform the suite runs on' do
     stated.each do |index|
       expect(cores.fetch(Integer(index)).mhz).to be_a(Float).and be > 0
     end
+  end
+
+  # Windows states a processor's speed as a counter reading rather than a property, so it is a live figure and the
+  # comparison is a bound rather than an equality: the platform is read on both sides of this library's answer, and
+  # each processor's reading has to lie between the two. Sorting the pair on both sides is what pairs them, since a
+  # core's position in the list is its place in that order. The slack is the counter's own resolution, one MHz. A host
+  # whose counter set will not open states nothing for the library to answer, so that host is skipped rather than
+  # passed, which the fixture examples cover where this one cannot.
+  it 'reports the speed Windows states for each processor, within the readings that bound it' do
+    skip 'only Windows names a processor through a counter set' unless System::OS.windows?
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    announced = -> { windows_processor_frequencies.map(&:last) }
+
+    skip 'this host will not open the counter set' if announced.call.empty?
+
+    bounds = between_platform_readings(announced, 1.0) { System::CPU.cores.map(&:mhz) }
+
+    expect(bounds.length).to eq(System::CPU.cores.length)
+    bounds.each { |ours, low, high| expect(ours).to be_between(low, high) }
   end
 
   it 'reports the operating system the platform reports' do
