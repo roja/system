@@ -12,10 +12,17 @@ on:
   # The same job set on demand, for a reader who wants the answer now rather than on the day the schedule comes round.
   workflow_dispatch:
 
+# Every job carries a deadline, because a job with none inherits six hours, and a wedged job is not a slow one: the run
+# never reaches a conclusion, so the badge spins, a required job holds the merge, and `hidden.yml` cannot read the run
+# at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded over the twelve runs
+# to `badcd60`, rounded up to five minutes and never below ten, so a wedge ends inside two runs of a healthy one. The
+# four jobs beside this file carry the same ten, and the two bounds that predate that record keep their own figures:
+# `mruby`'s fifteen, and `jruby-windows`' thirty, which is below twice its record and says in its own comment why.
 jobs:
   test:
     name: Ruby ${{ matrix.ruby }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +60,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -116,6 +124,7 @@ jobs:
   locale:
     name: A comma-decimal locale, and a bare C one
     runs-on: macos-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -139,6 +148,7 @@ jobs:
   container:
     name: A container with a memory limit
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -163,6 +173,7 @@ jobs:
   alpine:
     name: Alpine, where the shell tools are BusyBox
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -178,6 +189,7 @@ jobs:
     # The interpreter being built is not a release, so a failure there is news for the maintainers rather than a block on
     # a pull request.
     continue-on-error: true
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -193,6 +205,7 @@ jobs:
   jruby:
     name: JRuby
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -230,6 +243,7 @@ jobs:
   jruby-macos:
     name: JRuby on macOS
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -329,6 +343,7 @@ jobs:
   freebsd:
     name: FreeBSD
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -353,6 +368,7 @@ jobs:
   dependents:
     name: The three gems that depend on this one
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
