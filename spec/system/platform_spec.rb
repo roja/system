@@ -179,9 +179,25 @@ RSpec.describe 'the platform the suite runs on' do
   def platform_available_memory
     if System::OS.linux?
       [tool('free', '-b')[/^Mem:.*?\s(\d+)\s*$/, 1].to_i, cgroup_left(free_total)].compact.min
+    elsif System::OS.osx?
+      macos_available_memory
     elsif System::OS.windows?
       windows_memory('FreePhysicalMemory').to_i * 1024
     end
+  end
+
+  # macOS states no available figure of its own, so this is the same four counters read through `vm_stat` again, in the
+  # page size the kernel's own `hw.pagesize` states rather than the one `vm_stat`'s header states: a library that
+  # assumed a page size would agree with a header of its own printing and disagree with a host that counts pages at the
+  # other size, which is what an Intel Mac is.
+  def macos_available_memory
+    counters = tool('vm_stat')
+    return if counters.empty?
+
+    pages = ['Pages free', 'Pages inactive', 'Pages speculative', 'Pages purgeable']
+            .sum { |label| counters[/^#{label}:\s+(\d+)/, 1].to_i }
+
+    pages * Integer(tool('sysctl', '-n', 'hw.pagesize'))
   end
 
   def windows_memory(property)
@@ -463,18 +479,17 @@ RSpec.describe 'the platform the suite runs on' do
   # What is available moves as the host hands out pages, so the platform's tool is read on both sides of this library's
   # answer and the answer has to lie between the two readings. The slack is what the two figures were measured to
   # disagree by when each read the same source: on a Linux host the widest disagreement over twenty pairs on a busy
-  # 48 GiB machine was 0.75 MiB, and this allows 8 MiB, ten times that. Windows is the other case: each reading starts
-  # its own PowerShell about a second apart, and memory moves across the whole runner in between: the audit saw 18 MiB
-  # of a 16 GB host move between a pair of readings, and a busy runner 90 MiB, so one per cent of the installed total
-  # covers both. Either way it stays two orders of magnitude below the mistake this example exists to catch: a
-  # container's 256 MiB answering as its host's 40 GiB.
+  # 48 GiB machine was 0.75 MiB, and this allows 8 MiB, ten times that. Windows and macOS are the other case: each
+  # reading starts its own child, about a second apart, and memory moves across the whole runner in between, so one per
+  # cent of the installed total covers both there. Either way it stays two orders of magnitude below the mistake this
+  # example exists to catch: a container's 256 MiB answering as its host's 40 GiB.
   it 'reports the available memory the platform reports, within the two readings that bound it' do
     skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     announced = -> { platform_available_memory }
 
-    skip 'macOS states no available figure' if announced.call.nil?
+    skip 'this host states no available figure' if announced.call.nil?
 
-    allowance = System::OS.windows? ? System::Memory.total_bytes / 100 : 8 * 1024 * 1024
+    allowance = System::OS.linux? ? 8 * 1024 * 1024 : System::Memory.total_bytes / 100
     (ours, low, high), = between_platform_readings(announced, allowance) { System::Memory.available_bytes }
 
     expect(ours).not_to be_nil

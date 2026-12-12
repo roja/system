@@ -22,6 +22,13 @@ class System
     # @since 1.0.0
     SOURCES = '/proc/meminfo, sysctl -n hw.memsize, hw.physmem or hw.physmem64, and Win32_OperatingSystem'
 
+    # The counters `vm_stat` prints that name memory a process can still be given on macOS: the pages nothing holds,
+    # the two classes the kernel reclaims, and the pages it may discard. Wired, active and compressed pages are left
+    # out, since a caller cannot be given them.
+    #
+    # @since 2.0.0
+    PAGES_AVAILABLE = ['Pages free', 'Pages inactive', 'Pages speculative', 'Pages purgeable'].freeze
+
     class << self
       # The object that answers each platform fact these methods consult. Replace it to present another host, which is
       # how every path is exercised on every runner.
@@ -56,13 +63,14 @@ class System
         limit || installed
       end
 
-      # The memory a process can still be given without the host swapping, which is what `MemAvailable` states.
+      # The memory a process can still be given without the host swapping: what `MemAvailable` states on Linux, and what
+      # the counters `vm_stat` prints state on macOS.
       #
       # @return [Integer, nil] Bytes, or nil on a host that cannot state one.
       # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
       # @since 1.0.0
       def available_bytes
-        [from_proc_available || from_windows_available, cgroup_available].compact.min
+        [from_proc_available || from_vm_stat || from_windows_available, cgroup_available].compact.min
       end
 
       private
@@ -116,6 +124,24 @@ class System
       # understate what a process can be given, so a kernel without MemAvailable answers nil here.
       def from_proc_available
         meminfo_field(/^MemAvailable:\s+(\d+)/)
+      end
+
+      # macOS states no `MemAvailable`. `vm_stat` prints the kernel's memory counters as whole pages, under a header
+      # that states the size of one, and four of them are memory a process can still be given: free pages are
+      # untouched, inactive and speculative pages are reclaimable, and purgeable pages the kernel may discard without
+      # writing them anywhere. Wired, active and compressed pages are not, so a sum over every line would answer the
+      # installed total. The page size is read from the same output rather than from a second tool, so the count and
+      # the unit it is counted in cannot come from two different answers.
+      def from_vm_stat
+        return unless adapter.unix?
+
+        text = adapter.vm_stat.to_s
+        page_size = text[/page size of (\d+) bytes/, 1]
+        return unless page_size
+
+        pages = PAGES_AVAILABLE.sum { |label| text[/^#{label}:\s+(\d+)/, 1].to_i }
+
+        pages * Integer(page_size) if pages.positive?
       end
 
       # macOS states the installed memory in hw.memsize; FreeBSD states it in hw.physmem, and OpenBSD and NetBSD in
@@ -175,6 +201,14 @@ class System
       # @return [String, nil]
       def sysctl_memsize
         Helpers::Child.run('sysctl', '-n', 'hw.memsize')
+      end
+
+      # The memory counters macOS prints, as `vm_stat` prints them: one whole-page count per line, under a header
+      # stating the size of a page this host counts in.
+      #
+      # @return [String, nil]
+      def vm_stat
+        Helpers::Child.run('vm_stat')
       end
 
       # The installed memory in bytes, as `sysctl -n hw.physmem` prints it on FreeBSD.

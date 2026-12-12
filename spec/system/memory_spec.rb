@@ -277,7 +277,7 @@ RSpec.describe System::Memory do
     # on the host whose memory source carries only the installed total.
     it 'reports the memory still available as a positive Integer of bytes' do
       skip 'this host cannot read what a child writes' unless ChildOutput.reads?
-      if System::OS.linux? || System::OS.windows?
+      if System::OS.linux? || System::OS.windows? || System::OS.osx?
         expect(described_class.available_bytes).to be_a(Integer).and be > 0
       else
         expect(described_class.available_bytes).to be_nil
@@ -305,9 +305,29 @@ RSpec.describe System::Memory do
         expect(described_class.available_bytes).to be_nil
       end
 
-      # `hw.memsize` is the installed total and says nothing about what is available, which macOS answers only by
-      # reading its page statistics; until that has a parser, nil and a named reason beat a made-up figure.
-      it 'answers nil on macOS, whose memory source carries only the total' do
+      # macOS answers what is available only through its page statistics, and the four counters a process can still be
+      # given are the free pages, the two classes the kernel reclaims, and the pages it may discard. Wired, active and
+      # compressed pages sit in the same table and are not available, so a sum over every line answers many times this
+      # figure: the active count alone here is five times the four together.
+      it 'reads the four counters macOS states as available, in the page size its header states' do
+        present(:sysctl_memsize => fixture('sysctl_hw_memsize.txt'), :vm_stat => fixture('vm_stat_macos.txt'))
+
+        expect(described_class.available_bytes).to eq(151_109 * 16_384)
+      end
+
+      # The pages are counted in whatever size the header names, which is 16 KiB on Apple silicon and 4 KiB on an
+      # Intel Mac: a page size assumed rather than read is a factor of four out, in either direction.
+      it 'answers the page size the header states, not one this library assumes' do
+        counters = fixture('vm_stat_macos.txt')
+        present(:sysctl_memsize => fixture('sysctl_hw_memsize.txt'),
+                :vm_stat => counters.sub('page size of 16384 bytes', 'page size of 4096 bytes'))
+
+        expect(described_class.available_bytes).to eq(151_109 * 4_096)
+      end
+
+      # A host whose page statistics cannot be read states nothing, and a figure it did not state is not a figure: the
+      # installed total is in the same adapter and must not be offered in its place.
+      it 'answers nil where the page statistics cannot be read' do
         present(:sysctl_memsize => fixture('sysctl_hw_memsize.txt'))
 
         expect(described_class.available_bytes).to be_nil
