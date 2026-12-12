@@ -153,3 +153,11 @@ Style/ReturnNilInPredicateMethodDefinition:
 Lint/IncompatibleIoSelectWithFiberScheduler:
   Exclude:
     - 'lib/system/helpers/child.rb'
+
+# The environment module is a platform surface rather than one behaviour: a short reader per fact, each with the note
+# that says which platform states it, and the route an embedded build takes, which is a shell program handed to a child
+# rather than a method with lines of its own. The count is raised for this file rather than the readers moved apart,
+# because a caller reads them as one surface and opens it looking for one of them.
+Metrics/ModuleLength:
+  Exclude:
+    - 'lib/system/environment.rb'

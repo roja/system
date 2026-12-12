@@ -350,18 +350,20 @@ RSpec.describe System::Environment do
       expect(System::Helpers::Child).not_to have_received(:run)
     end
 
-    # An embedded build carries no `File.executable?`, so nothing there can test a file, and the shell is the one
-    # thing on that host that knows what a search path holds: `command -v` is a shell's own test for it. The name
-    # arrives as an argument rather than as part of the command, so a name holding a shell's punctuation is read as
-    # the one word it is.
+    # An embedded build carries no `File.executable?`, so nothing there can test a file, and the shell is the one thing
+    # on that host that knows what a search path holds. What the child runs is the walk this module makes itself rather
+    # than the shell's own search, which answers a builtin's own name and, on bash, the path of a file that is only
+    # readable. The name arrives as an argument rather than as part of the command, so a name holding a shell's
+    # punctuation is read as the one word it is.
     context 'on an interpreter that cannot test a file' do
       before { allow(File).to receive(:executable?).and_raise(NoMethodError) }
 
-      it "asks the shell's own search, one child, with the name as an argument" do
+      it 'walks the path inside the shell, one child, with the name as an argument' do
         allow(System::Helpers::Child).to receive(:run).and_return("/usr/bin/ls\n")
 
         expect(described_class.executable_exists?('ls')).to be(true)
-        expect(System::Helpers::Child).to have_received(:run).with('sh', '-c', 'command -v "$1"', 'sh', 'ls').once
+        expect(System::Helpers::Child).to have_received(:run)
+          .with('sh', '-c', a_string_including('for d in $PATH'), 'sh', 'ls').once
       end
 
       # The known fault, asked of a real shell rather than a stand-in: a command this host has answers true, and one
@@ -372,6 +374,44 @@ RSpec.describe System::Environment do
 
         expect(described_class.executable_exists?('ls')).to be(true)
         expect(described_class.executable_exists?('a-command-no-host-has')).to be(false)
+      end
+
+      # A shell runs some names itself, and its own search answers its own name for them: `command -v cd` prints `cd`
+      # and `command -v echo` prints `echo`. What a caller may run is the file, and the two names split here: `cd` is a
+      # builtin with no file on Linux and a file at `/usr/bin/cd` on the BSDs, and `echo` is a builtin beside a
+      # coreutils file on every host, so the expected answer is what this host holds rather than a fixed one. Read from
+      # the mode bits, because this context stubs `File.executable?` to raise.
+      it 'answers what the host holds for the names a shell runs itself' do
+        skip 'only a POSIX host has the shell this route runs' unless System::OS.unix?
+        skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+        def host_holds?(name)
+          ENV.fetch('PATH', '').split(File::PATH_SEPARATOR, -1).any? do |directory|
+            path = File.join(directory.empty? ? '.' : directory, name)
+
+            File.file?(path) && File.stat(path).mode.anybits?(0o111)
+          end
+        end
+
+        expect(described_class.executable_exists?('cd')).to be(host_holds?('cd'))
+        expect(described_class.executable_exists?('echo')).to be(host_holds?('echo'))
+        expect(host_holds?('echo')).to be(true)
+      end
+
+      # A file the shell may read and not execute is the other name a shell's own search can call runnable: bash
+      # prints its path for `command -v` outside POSIX mode, and answers nothing through the `sh` this route runs. The
+      # walk decides it by the execute bits rather than by which shell answered, so the answer is the one a full
+      # interpreter gives on every host rather than on some of them.
+      it 'answers false for a file on the search path that is only readable' do
+        skip 'only a POSIX host decides this by the execute bits' if System::OS.windows?
+        skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+        path = File.join(@directory, 'only-readable-probe')
+        File.write(path, '')
+        File.chmod(0o644, path)
+        ENV['PATH'] = [@directory, ENV.fetch('PATH', nil)].join(File::PATH_SEPARATOR)
+
+        expect(described_class.executable_exists?('only-readable-probe')).to be(false)
       end
 
       # A name holding a separator is the file the caller named rather than a word to look up, so it keeps the route
