@@ -209,5 +209,54 @@ RSpec.describe System::Filesystem do
         expect(described_class.mounts.map { |mount| [mount.device, mount.path] }).to eq([['C:', 'C:/'], ['E:', 'E:/']])
       end
     end
+
+    # The other start an interpreter offers, fed a run rather than a string: an embedded build has no `Process.spawn`,
+    # so a shell runs the tool and folds its error stream into the one stream that start can read. Each fault the
+    # fixtures above feed the parse is fed the start here, because a known-fault test of a parse says nothing about the
+    # start that fills it.
+    context 'when the table arrives through the start an embedded build has' do
+      after { described_class.adapter = described_class::Adapter.new }
+
+      # The bytes a shell's child wrote, read the way that interpreter reads them.
+      def shell_table(script)
+        System::Helpers::Child.send(:popen_capture, {}, ['sh', '-c', script], 10)
+      end
+
+      def present_with(table)
+        described_class.adapter = HostFixtureAdapter.new(:df => table)
+      end
+
+      # A tool that printed nothing is a read that failed, and an empty list would say the host has nothing mounted.
+      it 'answers nil when the tool printed nothing' do
+        present_with(shell_table(':'))
+
+        expect(described_class.mounts).to be_nil
+      end
+
+      # `df -kP` exits non-zero when it could not read one filesystem, printing the rows it could read and naming the
+      # one it could not on the error stream. This start folds that stream in, and the line is dropped where the rows
+      # are not: no row states that device or that mount point.
+      it 'answers the rows it could read beside the line naming the filesystem it could not' do
+        header = 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+        row = '/dev/sda1 31457280 1225088 30232192 4% /'
+        unreadable = "printf 'df: /mnt/old: Stale file handle\\n' >&2; exit 1"
+        answer = shell_table(%(printf '%s\\n' "#{header}" "#{row}"; #{unreadable}))
+
+        # The line naming the filesystem it could not read is in the answer this start reads, which is what folding the
+        # error stream means: this route has one stream, and a row is what the parse finds in it.
+        expect(answer).to include('Stale file handle')
+        present_with(answer)
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.path] }).to eq([['/dev/sda1', '/']])
+      end
+
+      # The reason a start like this answers nil is in the module: a tool this host does not have is a fact the host did
+      # not state, so the table holds no row and the answer is nil rather than a guessed list.
+      it 'answers nil when the tool cannot be started at all, rather than a list it never read' do
+        present_with(shell_table('exec /nonexistent/df -kP'))
+
+        expect(described_class.mounts).to be_nil
+      end
+    end
   end
 end
