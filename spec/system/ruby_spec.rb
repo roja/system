@@ -219,4 +219,54 @@ RSpec.describe System::Ruby do
       expect(described_class.ruby?).to be(true)
     end
   end
+
+  # The eight accessors above are held by a stub of the constant each reads, which proves an accessor answers a constant
+  # of that name, and only for the one string it is handed. A transformation that is the identity on `'Foobar'` mangles
+  # a real answer and stays green, and the documented class is never stated: `patchlevel` answering
+  # `RUBY_PATCHLEVEL.to_s` reads `'Foobar'` for the stub and a String on a host. The interpreter states all eight
+  # itself, so a child that loads none of this library is asked for them, and what each accessor promises is the value
+  # that interpreter reports, of the class it reports.
+  describe 'the eight constants the interpreter fixes when it is built' do
+    # What the child reports, by the name this module gives each one: the value, and the name of the class it has. An
+    # interpreter that does not define a constant states nil, which is the answer the accessor documents for it.
+    def stated
+      script = <<~RUBY
+        require 'json'
+
+        puts JSON.generate(
+          %w[RUBY_PLATFORM RUBY_VERSION RUBY_DESCRIPTION RUBY_REVISION RUBY_ENGINE RUBY_RELEASE_DATE RUBY_COPYRIGHT
+             RUBY_PATCHLEVEL].to_h do |constant|
+            value = Object.const_defined?(constant) ? Object.const_get(constant) : nil
+
+            [constant.delete_prefix('RUBY_').downcase, [value, value.class.name]]
+          end
+        )
+      RUBY
+
+      output, status = InlineScript.run(script)
+      raise "the interpreter could not state its own constants: #{output}" unless status.success?
+
+      JSON.parse(output)
+    end
+
+    # An answer as the child states one: the value, and the name of the class it has, so a class a method does not
+    # document is a disagreement rather than a difference the comparison folds away.
+    def answered(name)
+      value = described_class.public_send(name)
+
+      [value, value.class.name]
+    end
+
+    it 'answers each one as the interpreter states it, with the class it states' do
+      skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+      disagreed = stated.filter_map do |name, expected|
+        mine = answered(name)
+
+        [name, mine, expected] unless mine == expected && described_class.public_send("#{name}?") == !mine.first.nil?
+      end
+
+      expect(disagreed).to eq([])
+    end
+  end
 end
