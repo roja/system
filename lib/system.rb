@@ -25,6 +25,8 @@ class System
     autoload :Child, 'system/helpers/child'
     autoload :Powershell, 'system/helpers/powershell'
     autoload :HasAttributes, 'system/helpers/has_attributes'
+    autoload :Numbers, 'system/helpers/numbers'
+    autoload :Text, 'system/helpers/text'
   end
 
   autoload :Ruby, 'system/ruby'

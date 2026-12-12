@@ -79,7 +79,7 @@ class System
       # The last boot as an epoch second, from the FILETIME the Windows operating system class reports: 100-nanosecond
       # intervals counted from 1601.
       def boot_epoch
-        ticks = Integer(adapter.windows_boot_time.to_s.strip, :exception => false)
+        ticks = Helpers::Numbers.integer(adapter.windows_boot_time)
         return unless ticks
 
         (ticks / FILETIME_INTERVALS) - FILETIME_EPOCH

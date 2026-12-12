@@ -155,7 +155,7 @@ class System
 
       # `hw.memsize` states bytes already, and nothing multiplies them again.
       def bytes(value)
-        value && Integer(value.strip, :exception => false)
+        Helpers::Numbers.integer(value)
       end
     end
 
@@ -304,7 +304,7 @@ class System
       end
 
       def integer(value)
-        Integer(value.to_s.strip, :exception => false)
+        Helpers::Numbers.integer(value)
       end
     end
   end
