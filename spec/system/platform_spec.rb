@@ -444,6 +444,20 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::OS.bsd?).to eq(platform_name.include?(:bsd))
   end
 
+  # `unix?` is asserted through a shape, a hand-written table over every type and presented hosts, and all three are
+  # written from the documentation the answer is read from, so the kernel of the host actually running was never asked.
+  # The four families `platform_name` names from `uname -s` are the ones this predicate answers for, and a Windows host
+  # carries no `uname` at all; a Cygwin host is the one shape whose kernel string is a Windows one and whose answer is
+  # still true, which the predicate documents, so its own prefix is read here rather than left out.
+  it 'answers whether the kernel names a UNIX' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    kernel = uname.to_s
+    named = %i[linux osx bsd solaris].any? { |family| platform_name(kernel).include?(family) }
+
+    expect(System::OS.unix?).to eq(named || kernel.start_with?('CYGWIN'))
+  end
+
   # The flavour was asserted the same way, so a host answering `:openbsd` where its kernel says `FreeBSD` stayed green
   # on the only host that could have shown it. The kernel is read here instead, and only a BSD states one of the three.
   it 'names the flavour the kernel names' do
