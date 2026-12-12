@@ -60,9 +60,11 @@ class System
         # The Symbol {OS.name} answers for a host of this type, which is the family name where 0.1.3 folded a
         # flavour into one: a FreeBSD host answers `:bsd` and a Cygwin host `:windows`.
         #
+        # A host's name cannot change under a process, so the table is read once and every call after it is a read.
+        #
         # @return [Symbol]
         def os_name
-          NAMES.fetch(self) { to_sym }
+          @os_name ||= NAMES.fetch(self) { to_sym }
         end
 
         # A type stands for the host whose Symbol equals its flavour.

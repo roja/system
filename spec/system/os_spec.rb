@@ -31,6 +31,19 @@ RSpec.describe System::OS do
 
       expect(described_class.current).to be(first)
     end
+
+    # `.current` keeps its answer the same way one level up, and the name table is proved the same way: it is made to
+    # fail and the answer still comes back. A host's name cannot change under a process either, so what every call
+    # after the first costs is a read rather than a lookup in the table.
+    it 'answers the name from memory after the first call, so the table is not read again' do
+      type = described_class.current.class
+      type.remove_instance_variable(:@os_name) if type.instance_variable_defined?(:@os_name)
+      first = described_class.name
+
+      stub_const('System::OS::Types::NAMES', Class.new(Hash) { def fetch(*) = raise 'the table was read again' }.new)
+
+      expect(described_class.name).to eq(first)
+    end
   end
 
   describe '.unix?' do
