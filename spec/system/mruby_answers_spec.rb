@@ -30,14 +30,25 @@ RSpec.describe 'the answers an embedded build gives' do
   end
 
   # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
-  # processors, the name the platform gives itself, its total memory, and whether it holds an environment at all.
+  # processors, the name the platform gives itself, its total memory, whether it holds an environment at all, and the
+  # mount table the same `df -kP` prints here.
   def runner_answers
-    total = File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024
-
     { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
       'os' => `uname -s`.strip.downcase,
-      'memory_total' => total.to_s,
-      'env_exist' => (!ENV.empty?).to_s }
+      'memory_total' => runner_memory.to_s,
+      'env_exist' => (!ENV.empty?).to_s,
+      'mounts' => runner_mounts.to_s }
+  end
+
+  # The total memory the kernel states, in bytes, which is the unit `Memory.total_bytes` answers in.
+  def runner_memory
+    File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024
+  end
+
+  # The rows the runner's own `df -kP` prints, counted as the library counts a table: the header states no filesystem,
+  # and a blank line states nothing at all.
+  def runner_mounts
+    `df -kP`.lines.count { |line| !line.strip.empty? } - 1
   end
 
   it 'reports a build whose platform contradicts the runner, naming both answers' do
@@ -80,6 +91,7 @@ RSpec.describe 'the answers an embedded build gives' do
               'puts "memory_available=" + System::Memory.available_bytes.to_s; ' \
               'puts "load_one=" + System::LoadAverage.one_minute.to_s; ' \
               'puts "env_exist=" + System::Environment.exist?.to_s; ' \
+              'puts "mounts=" + (System::Filesystem.mounts || []).length.to_s; ' \
               "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').inspect"
     output, status = Open3.capture2e(binary, '-e', program)
 
@@ -92,9 +104,8 @@ RSpec.describe 'the answers an embedded build gives' do
     expect(build['memory_available'].to_i).to be_positive
     expect(build['load_one'].to_f).not_to be_negative
 
-    # An embedded build carries neither `File.file?` nor `File.executable?`, so it cannot tell a program from a file
-    # that is only readable: the answer is nil rather than the false that said `ls` was missing from a path it is on.
-    # The child route that can answer is #170, and this line becomes the runner's own answer when that lands.
+    # An embedded build carries no `File.executable?`, so it cannot tell a program from a file that is only readable:
+    # the answer is nil rather than the false that said `ls` was missing from a path it is on.
     expect(build['exec_ls']).to eq('nil')
 
     # The cell that guards this build is shown to be live before it is believed: handed a platform the runner does not
