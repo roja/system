@@ -176,12 +176,12 @@ RSpec.describe 'the answers an embedded build gives' do
     build = answers(output)
 
     # The available memory and the load average move while the two are read, so they are held to the shape a reading
-    # has rather than to a figure: a reader that answered nothing is the fault these lines would catch.
-    # The available figure is also one macOS states through nothing the library reads, and it answers nil there, which
-    # is what the documentation says. So the shape is a positive count on the hosts that state one and the documented
-    # silence on the host that does not, and a build that inverted the two is caught either way.
+    # has rather than to a figure: a reader that answered nothing is the fault these lines would catch. Available memory
+    # is also a figure macOS states through nothing the library reads, and the answer documented there is nil, which a
+    # build prints as an empty value: so the shape is a positive count on the hosts that state one and that empty value
+    # on the host whose documentation says none, and a build answering the other one is caught either way.
     if System::OS.osx?
-      expect(build).not_to have_key('memory_available')
+      expect(build['memory_available']).to eq('')
     else
       expect(build['memory_available'].to_i).to be_positive
     end
