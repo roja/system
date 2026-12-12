@@ -30,15 +30,24 @@ RSpec.describe 'the answers an embedded build gives' do
   end
 
   # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
-  # processors, the name the platform gives itself, its total memory, whether it holds an environment at all, and the
-  # mount table the same `df -kP` prints here.
+  # processors, the name the platform gives itself, the platform string the build was asked for, its total memory,
+  # whether it holds an environment at all, and the mount table the same `df -kP` prints here.
   def runner_answers
     { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
       'os' => `uname -s`.strip.downcase,
+      'platform' => runner_platform,
       'memory_total' => runner_memory.to_s,
       'env_exist' => (!ENV.empty?).to_s,
       'mounts' => runner_mounts.to_s,
       'exec_ls' => runner_exec_ls?.to_s }
+  end
+
+  # The platform string this runner asked the build for, which nothing inside the interpreter can check: the job passes
+  # `--platform` to the build and the same value here, and a cell run by hand falls back to the form the build script
+  # itself states, which is this machine's own `uname -m` in it. A build that writes another string, or ignores the
+  # argument and writes one of its own, disagrees with this line and is reported.
+  def runner_platform
+    ENV.fetch('MRUBY_SYSTEM_PLATFORM') { "#{`uname -m`.strip}-linux-gnu" }
   end
 
   # The total memory the kernel states, in bytes, which is the unit `Memory.total_bytes` answers in.
@@ -50,6 +59,26 @@ RSpec.describe 'the answers an embedded build gives' do
   # and a blank line states nothing at all.
   def runner_mounts
     `df -kP`.lines.count { |line| !line.strip.empty? } - 1
+  end
+
+  # The facts this cell holds to a shape rather than to a runner figure, because the reading moves while it is taken:
+  # an available memory and a load average read twice do not answer the same number.
+  def shape_facts
+    %w[memory_available load_one]
+  end
+
+  # The facts this cell holds to the runner's own answer: every fact the program prints that is not held to a shape.
+  # Stated rather than taken from the runner's readings, because an example runs on every job and a host with no `/proc`
+  # states none of those answers. Where a build exists, the example below holds this list and the runner's readings to
+  # the same facts, so a reader dropped from either side is named by the other.
+  def runner_facts
+    %w[count os platform memory_total env_exist mounts exec_ls]
+  end
+
+  # The facts the program prints, read from the program rather than listed a second time by hand: a fact added to it
+  # and held by nothing is the fault this cell was written against.
+  def printed_facts
+    build_program.scan(/puts "([a-z_]+)=/).flatten
   end
 
   # Whether the runner's own shell finds `ls` on the search path, which is the same question the library puts to a
@@ -97,27 +126,38 @@ RSpec.describe 'the answers an embedded build gives' do
       .to eq(['exec_ls: the build answered "", the runner says "true"'])
   end
 
+  # The program the build is asked to run, one `fact=answer` line per fact this cell holds. Written for mruby rather
+  # than for this interpreter, so the facts are joined rather than interpolated here: an interpolation in this string
+  # would be answered by the suite's Ruby before mruby ever saw it.
+  def build_program
+    'puts "count=" + System::CPU.count.to_s; puts "os=" + System::OS.name.to_s; ' \
+      'puts "platform=" + System::Ruby.platform.to_s; ' \
+      'puts "memory_total=" + System::Memory.total_bytes.to_s; ' \
+      'puts "memory_available=" + System::Memory.available_bytes.to_s; ' \
+      'puts "load_one=" + System::LoadAverage.one_minute.to_s; ' \
+      'puts "env_exist=" + System::Environment.exist?.to_s; ' \
+      'puts "mounts=" + (System::Filesystem.mounts || []).length.to_s; ' \
+      "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').to_s"
+  end
+
+  # Every fact the program prints is held by this cell, to the runner's own answer or to a shape: a reading the build
+  # prints and the comparison drops is a fact nobody checked, which is what the platform string was while the job
+  # beside this file said the runner's `uname` decided it. This runs on every job, so it reads the list of facts rather
+  # than the runner's answers, which only a host with a `/proc` states.
+  it 'holds every fact the build prints to the runner or to a shape, so none is read and dropped' do
+    expect(printed_facts - shape_facts - runner_facts).to eq([])
+  end
+
   # The build itself, on the one class that builds it. Everything above works without an interpreter; this is the part
   # that only the job can prove, so it is skipped rather than passed when no build was named.
   it 'agrees with the runner it was built on, fact by fact' do
     binary = ENV.fetch('MRUBY_SYSTEM_MRUBY', nil)
     skip 'no embedded build was named, so there is nothing to compare with the runner' if binary.nil?
 
-    # Written for mruby rather than for this interpreter, so the facts are joined rather than interpolated here: an
-    # interpolation in this string would be answered by the suite's Ruby before mruby ever saw it.
-    program = 'puts "count=" + System::CPU.count.to_s; puts "os=" + System::OS.name.to_s; ' \
-              'puts "platform=" + System::Ruby.platform.to_s; ' \
-              'puts "memory_total=" + System::Memory.total_bytes.to_s; ' \
-              'puts "memory_available=" + System::Memory.available_bytes.to_s; ' \
-              'puts "load_one=" + System::LoadAverage.one_minute.to_s; ' \
-              'puts "env_exist=" + System::Environment.exist?.to_s; ' \
-              'puts "mounts=" + (System::Filesystem.mounts || []).length.to_s; ' \
-              "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').to_s"
-    output, status = Open3.capture2e(binary, '-e', program)
+    output, status = Open3.capture2e(binary, '-e', build_program)
 
     expect(status.exitstatus).to eq(0), output
     build = answers(output)
-    expect(build['platform']).not_to be_empty
 
     # The available memory and the load average move while the two are read, so they are held to the shape a reading
     # has rather than to a figure: a reader that answered nothing is the fault these lines would catch.
@@ -129,9 +169,15 @@ RSpec.describe 'the answers an embedded build gives' do
     # by the comparison below, and the cell is fed that answer above.
     expect(build['exec_ls']).to eq(runner_exec_ls?.to_s)
 
+    # The facts this cell holds to the runner and the facts it reads the runner for are the same list: a reader
+    # dropped from one side leaves a fact compared on the other alone, which is the fault that started this.
+    expect(runner_answers.keys).to match_array(runner_facts)
+
     # The cell that guards this build is shown to be live before it is believed: handed a platform the runner does not
-    # have, it has to report one disagreement. Without this the example would pass on a build it never looked at.
-    expect(disagreements(:build => build.merge('os' => 'nowhere'), :runner => runner_answers).length).to eq(1)
+    # have, it has to report one disagreement. Without this the example would pass on a build it never looked at. The
+    # comparison comes first, so a build that disagrees with the runner is reported as the disagreement it is rather
+    # than as a self-check that counted one too many.
     expect(disagreements(:build => build, :runner => runner_answers)).to eq([])
+    expect(disagreements(:build => build.merge('os' => 'nowhere'), :runner => runner_answers).length).to eq(1)
   end
 end
