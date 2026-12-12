@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'shellwords'
 
 # Every child whose output states numbers runs under `LC_ALL=C`, because a tool that localises its output writes
 # `{ 2,97 2,36 2,10 }` for a host under a comma-decimal locale, and the parsers read a decimal point. A child whose
@@ -122,6 +123,36 @@ RSpec.describe System::Helpers::Child do
     it 'refuses a tool that overruns, saying it was left to end on its own' do
       expect { described_class.send(:popen_capture, {}, ['sh', '-c', 'sleep 5'], 0.2) }
         .to raise_error(System::Helpers::Child::TimedOut, /left to end on its own/)
+    end
+  end
+
+  # The route quotes every argument because a shell is what splits them, and the examples above read that through one
+  # host's shell. What the shell reads back is checked here without a shell to run it in, so the rule is held on every
+  # host: `Shellwords` splits a command line the way a POSIX shell does, and an argument that lost its quoting comes
+  # back as two words, or as one word with a quote in it that was never there.
+  describe 'the quoting the shell route applies' do
+    it 'hands the shell back every argument it was given, one word each' do
+      arguments = ['one two', "it's", '', 'plain', 'a "quoted" pair', '$HOME']
+
+      expect(Shellwords.split(described_class.send(:quoted, arguments))).to eq(arguments)
+    end
+
+    # The shell a host starts a command through is not always a POSIX one: `cmd` reads a single quote as a character,
+    # so the first quoted argument reaches it as `''C:'` and nothing it names is run. That is what the Windows runners
+    # show, and the route answers nothing there rather than the error line the shell writes, which a parser would read
+    # as a tool that printed something.
+    it 'answers nothing where the shell is cmd, rather than a command it mangles' do
+      skip 'only a Windows host starts its children through cmd' unless System::OS.windows?
+
+      expect(described_class.send(:popen_capture, {}, [RbConfig.ruby, '-e', 'print 42'], 30)).to be_nil
+    end
+
+    # The same refusal on a host that is not Windows, since the host this states runs the suite once a pull request and
+    # the others would wait for one to be that host.
+    it 'answers nothing for a Windows host, whatever host this is' do
+      allow(System::OS).to receive(:windows?).and_return(true)
+
+      expect(described_class.send(:popen_capture, {}, ['printf', '%s', 'one two'], 10)).to be_nil
     end
   end
 end
