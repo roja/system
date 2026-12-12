@@ -66,6 +66,47 @@ RSpec.describe PlatformReadings do
       .to raise_error(PlatformReadings::NotComparable, /library answers 1/)
   end
 
+  # A table is the other shape a platform's answer takes: two columns, of which one names the row and the other is the
+  # fact compared. It is fed here the two faults a mount table can carry, a name in the wrong column and a figure in
+  # the wrong unit, because both pass a comparison that only checks the key.
+  it 'reports a table whose compared column holds the row that names it' do
+    ours = { '/' => '/dev/sda1', '/boot' => '/dev/sda2' }
+    theirs = { '/' => '/', '/boot' => '/dev/sda2' }
+
+    expect(reader.agreed_table(ours, theirs, 'device')).to eq([['/', '/dev/sda1', '/']])
+  end
+
+  it 'reports a figure the platform states in a different unit' do
+    ours = { '/' => 1024, '/boot' => 1_048_576 }
+    theirs = { '/' => 1_048_576, '/boot' => 1_048_576 }
+
+    expect(reader.agreed_table(ours, theirs, 'size')).to eq([['/', 1024, 1_048_576]])
+  end
+
+  # A table that states a whole number of blocks rounds the figure it cannot state exactly, so the slack is the one
+  # block that printing rounds away and no more: a figure inside it passes, a factor of the unit away does not.
+  it 'allows the block a table rounds away, and no more' do
+    ours = { '/boot/efi' => 109_395_968 }
+    theirs = { '/boot/efi' => 109_395_456 }
+
+    expect(reader.agreed_table(ours, theirs, 'size', :slack => 1024)).to eq([])
+    expect(reader.agreed_table({ '/' => 106_832 }, { '/' => 109_395_456 }, 'size', :slack => 1024))
+      .to eq([['/', 106_832, 109_395_456]])
+  end
+
+  # The platform lists filesystems this library leaves out, and one it lists is compared while one it does not is not:
+  # a row only one side names says nothing about the other side's answer.
+  it 'compares only the rows both tables name' do
+    expect(reader.agreed_table({ '/' => 'a' }, { '/' => 'a', '/proc' => 'proc' }, 'device')).to eq([])
+  end
+
+  # A table compared against a table it shares no row with has compared nothing, and reporting that as a pass is the
+  # fault this comparison exists to refuse: two runs on different hosts, or a parse that lost its first column.
+  it 'refuses two tables that name no row in common' do
+    expect { reader.agreed_table({ '/' => 'a' }, { '/proc' => 'proc' }, 'device') }
+      .to raise_error(PlatformReadings::NotComparable, /name no row in common/)
+  end
+
   it 'reads the platform on both sides of this library, in that order' do
     asked = []
     platform = lambda do
