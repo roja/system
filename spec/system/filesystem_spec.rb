@@ -228,6 +228,8 @@ RSpec.describe System::Filesystem do
 
       # A tool that printed nothing is a read that failed, and an empty list would say the host has nothing mounted.
       it 'answers nil when the tool printed nothing' do
+        skip 'only a POSIX host has the shell these examples run' unless System::OS.unix?
+
         present_with(shell_table(':'))
 
         expect(described_class.mounts).to be_nil
@@ -237,6 +239,8 @@ RSpec.describe System::Filesystem do
       # one it could not on the error stream. This start folds that stream in, and the line is dropped where the rows
       # are not: no row states that device or that mount point.
       it 'answers the rows it could read beside the line naming the filesystem it could not' do
+        skip 'only a POSIX host has the shell these examples run' unless System::OS.unix?
+
         header = 'Filesystem 1024-blocks Used Available Capacity Mounted on'
         row = '/dev/sda1 31457280 1225088 30232192 4% /'
         unreadable = "printf 'df: /mnt/old: Stale file handle\\n' >&2; exit 1"
@@ -253,6 +257,8 @@ RSpec.describe System::Filesystem do
       # The reason a start like this answers nil is in the module: a tool this host does not have is a fact the host did
       # not state, so the table holds no row and the answer is nil rather than a guessed list.
       it 'answers nil when the tool cannot be started at all, rather than a list it never read' do
+        skip 'only a POSIX host has the shell these examples run' unless System::OS.unix?
+
         present_with(shell_table('exec /nonexistent/df -kP'))
 
         expect(described_class.mounts).to be_nil

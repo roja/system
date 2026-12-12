@@ -100,6 +100,10 @@ RSpec.describe System::Helpers::Child do
   end
 
   describe 'the route an interpreter without `Process.spawn` takes' do
+    # The shell route runs a tool through `sh`, which is a POSIX host's, so a host without one states that gap rather
+    # than asserting a read it cannot make.
+    before { skip 'only a POSIX host has the shell this route runs' unless System::OS.unix? }
+
     it 'reads what a tool run through the shell wrote' do
       output = described_class.send(:popen_capture, { 'LC_ALL' => 'C' }, ['df', '-P'], 10)
 
