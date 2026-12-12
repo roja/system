@@ -12,6 +12,13 @@ RSpec.describe System::Helpers::Powershell do
     ENV['SystemRoot'], ENV['windir'] = before
   end
 
+  # What a tool prints, or nil where this host cannot start it.
+  def tool(*command)
+    IO.popen({ 'LC_ALL' => 'C' }, command, :err => File::NULL, &:read).to_s.strip
+  rescue SystemCallError
+    nil
+  end
+
   it 'names the interpreter where Windows installs it' do
     ENV['SystemRoot'] = 'C:/Windows'
 
@@ -43,6 +50,24 @@ RSpec.describe System::Helpers::Powershell do
     ENV.delete('windir')
 
     expect(described_class.path).to eq('powershell')
+  end
+
+  # The file is where Windows keeps it, and only a Windows host can say so: every example above composes the string
+  # from a directory it presented, so a module naming a file that is not there agrees with all of them. A host with
+  # PowerShell 7 alone, an image whose interpreter was removed, or an interpreter whose `System32` is redirected then
+  # answers no Windows figure at all, and the module exists so that a `powershell.bat` earlier on the path cannot
+  # answer instead.
+  it 'names a file this host has, and the one Windows reports for the command' do
+    skip 'only Windows installs the interpreter there' unless System::OS.windows?
+
+    expect(File.file?(described_class.path)).to be(true)
+
+    reported = tool('powershell', '-NoProfile', '-NonInteractive', '-Command', '(Get-Command powershell).Source')
+    skip 'this host cannot start the interpreter to ask where it is' if reported.to_s.empty?
+
+    # Windows compares a path without case and without caring which separator was written, and the two sides spell
+    # this one differently: `File.join` builds `C:\Windows/System32/...` and the host answers it in its own form.
+    expect(File.expand_path(described_class.path).casecmp?(File.expand_path(reported))).to be(true)
   end
 
   # The three adapters that ask Windows a question all go through the path above, so none of them names the interpreter
