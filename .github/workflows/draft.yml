@@ -27,6 +27,7 @@ jobs:
   draft:
     name: Hold the draft against the gem this tree builds
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
