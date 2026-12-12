@@ -63,6 +63,12 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
+  # The flavour the kernel names, which is the half of the answer the family folds away. A kernel that names none of the
+  # three answers nothing rather than the nearest guess: a guess would agree with a library that guessed the same way.
+  def platform_flavour(kernel = uname)
+    { 'FreeBSD' => :freebsd, 'OpenBSD' => :openbsd, 'NetBSD' => :netbsd }[kernel]
+  end
+
   # The one tool every UNIX has, and the reason a Windows host has no answer here.
   def uname
     tool('uname', '-s')
@@ -318,6 +324,34 @@ RSpec.describe 'the platform the suite runs on' do
   it 'refuses :darwin as the name of a Darwin host' do
     expect(platform_name('Darwin')).to eq([:osx])
     expect(platform_name('Darwin')).not_to include(:darwin)
+  end
+
+  # `:bsd` was asserted only through strings the suite injects, so the one host that runs on a BSD could answer `false`
+  # and stay green: the memory example above reads this predicate only to choose which comparison to make, and a false
+  # answer chose the Windows branch rather than failing. Every host states the answer in its kernel, so a Linux host
+  # answering `true` is held here as firmly as a FreeBSD host answering `false`.
+  it 'answers whether the kernel is a BSD' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    expect(System::OS.bsd?).to eq(platform_name.include?(:bsd))
+  end
+
+  # The flavour was asserted the same way, so a host answering `:openbsd` where its kernel says `FreeBSD` stayed green
+  # on the only host that could have shown it. The kernel is read here instead, and only a BSD states one of the three.
+  it 'names the flavour the kernel names' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    theirs = platform_flavour
+    skip "this host's kernel names no BSD" if theirs.nil?
+
+    expect(System::OS.flavour).to eq(theirs)
+  end
+
+  # An oracle that took any of the three flavours for any kernel would find none of them wrong, which is how the fault
+  # survived: this one names exactly one, and names none for a kernel that is not a BSD rather than the nearest.
+  it 'names one flavour for a kernel a BSD states, and none for any other' do
+    expect(%w[FreeBSD OpenBSD NetBSD].map { |kernel| platform_flavour(kernel) }).to eq(%i[freebsd openbsd netbsd])
+    expect(platform_flavour('Linux')).to be_nil
   end
 
   # The installed total is fixed at boot, so the two readings have to agree rather than nearly. A BSD host states it
