@@ -20,7 +20,7 @@ class System
     # @return [true, false]
     # @since 1.0.0
     def exist?(name = nil)
-      return false unless Kernel.const_defined?(:ENV)
+      return false unless defined?(ENV)
       return !ENV.empty? if name.nil?
 
       !variable(name).nil?
@@ -114,7 +114,7 @@ class System
 
       # A process with no environment at all holds no variable, and reading one there raises rather than answering: the
       # three answers built on this one hold up their end of what `exist?` states by answering nothing.
-      return unless Kernel.const_defined?(:ENV)
+      return unless defined?(ENV)
       return ENV[wanted] if ENV.key?(wanted)
       return unless System::OS.windows?
 
@@ -138,10 +138,16 @@ class System
     # Windows finds an executable by its extension, so there the command is also tried with each extension the
     # platform lists in `PATHEXT`.
     #
+    # An interpreter that carries no `File.executable?` cannot tell a program from a file that is only readable, and
+    # an embedded build is that interpreter: answering false there would say the command is missing from a search path
+    # it may well be on, so the answer is nil and a caller knows the host did not state it.
+    #
     # @param [#to_s] command
-    # @return [true, false]
+    # @return [true, false, nil] nil where the interpreter cannot tell a program from a file.
     # @since 1.0.0
     def executable_exists?(command)
+      return unless executable_check?
+
       name = command.to_s
 
       # A shell searches the path only for a name with no separator in it, and a name with one is the file the caller
@@ -190,6 +196,23 @@ class System
     end
     module_function :separator?
     private_class_method :separator?
+
+    # Whether this interpreter can tell a program from a file that is only readable.
+    #
+    # An embedded build carries no `File.executable?`, so asking it raises. `defined?` is no test for that there: the
+    # same interpreter answers nil for `File.file?`, which it does have, so a guard built on `defined?` reports an
+    # absence that is not one.
+    #
+    # @return [true, false]
+    # @since 2.0.0
+    def executable_check?
+      File.executable?('/')
+      true
+    rescue NoMethodError
+      false
+    end
+    module_function :executable_check?
+    private_class_method :executable_check?
 
     # Whether one named file is a program this process may run.
     #
