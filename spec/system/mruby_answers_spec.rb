@@ -177,7 +177,14 @@ RSpec.describe 'the answers an embedded build gives' do
 
     # The available memory and the load average move while the two are read, so they are held to the shape a reading
     # has rather than to a figure: a reader that answered nothing is the fault these lines would catch.
-    expect(build['memory_available'].to_i).to be_positive
+    # The available figure is also one macOS states through nothing the library reads, and it answers nil there, which
+    # is what the documentation says. So the shape is a positive count on the hosts that state one and the documented
+    # silence on the host that does not, and a build that inverted the two is caught either way.
+    if System::OS.osx?
+      expect(build).not_to have_key('memory_available')
+    else
+      expect(build['memory_available'].to_i).to be_positive
+    end
     expect(build['load_one'].to_f).not_to be_negative
 
     # An embedded build carries no `File.executable?`, so the search is the shell's own, one child run, and the answer
