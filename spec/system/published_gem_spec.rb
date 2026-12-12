@@ -86,6 +86,27 @@ RSpec.describe 'the published gem check' do
     into.join("system-#{version}.gem")
   end
 
+  # A library that states the version its file carries, answers the count this host has, and names a system no host
+  # reports: the name is then the only figure the check can refuse on, which is how the name comparison is shown to be
+  # one rather than a line that answers `ok` beside any answer at all.
+  def another_name(stated)
+    <<~SOURCE
+      module System
+        VERSION = '#{stated}'
+        module CPU
+          def self.count
+            #{System::CPU.count}
+          end
+        end
+        module OS
+          def self.name
+            :nowhere
+          end
+        end
+      end
+    SOURCE
+  end
+
   # A library that states the version its file carries and answers a count no host reports.
   def another_count(stated)
     <<~SOURCE
@@ -183,6 +204,20 @@ RSpec.describe 'the published gem check' do
 
       expect(status).not_to be_success
       expect(output).to include('refused: it answers the CPU count the host reports')
+    end
+  end
+
+  # The name was a figure this check made one comparison of and had no example for, so a served file answering another
+  # system passed it: the count beside it was right here, which leaves the name as the only figure that can be refused.
+  it 'refuses a file that installs and answers a system the host does not' do
+    Dir.mktmpdir('system-published') do |temporary|
+      artefact = build_fixture(Pathname.new(temporary), :version => version, :source => another_name(version))
+      output, status = check('--version', version, '--digest', digest_of(artefact),
+                             '--bytes', artefact.size.to_s, '--gem-file', artefact.to_s)
+
+      expect(status).not_to be_success
+      expect(output).to include('refused: it answers the system the host reports')
+      expect(output).to include("nowhere where the platform is #{System::OS.name}")
     end
   end
 
