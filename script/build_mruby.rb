@@ -51,8 +51,13 @@ until arguments.empty?
 end
 
 # A caller that names the platform needs no tool to read one, which is what a host without `uname` is left with: the
-# default is this host, asked for only where nothing named it.
-platform ||= "#{`uname -m`.strip}-linux-gnu"
+# default is this host, asked for only where nothing named it. The form is the machine, the platform, and the C library
+# where the platform names one, so Linux names its C library and macOS names nothing, and neither carries the kernel
+# version a Mac's own interpreter adds to the same string.
+platform ||= begin
+  suffix = `uname -s`.strip.casecmp?('darwin') ? 'darwin' : 'linux-gnu'
+  "#{`uname -m`.strip}-#{suffix}"
+end
 
 # A directory that already holds a clone is rebuilt rather than fetched again: a second run is a rebuild, and the
 # release it holds is the one the first run put there. The project is fetched by name rather than by address, which is
