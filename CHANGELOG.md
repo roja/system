@@ -33,6 +33,16 @@ environment at all: that reader answers `nil` there, which is the answer it docu
   in this module does. The method takes no arguments: 0.1.0 documented `OS.language` with `:iso_639` and flags for the
   territory and the codeset, and a territory is not the language's fact.
 
+### Fixed
+
+- **The readers that raised on an embedded build.** `System::Memory.total_bytes`, `System::Memory.available_bytes` and
+  the three `System::LoadAverage` averages answered `TypeError` and `ArgumentError` there, because `Integer()` and
+  `Float()` take one argument in that interpreter and this library passed them two. Each answers a figure or nil where
+  the host states nothing, which is what it documents. `System::Environment.exist?` answered `false` on a build whose
+  own `ENV` held a search path, and `path`, `path?`, `variable` and `executable_exists?` answered nothing behind it:
+  `exist?` tells the truth there now, and `executable_exists?` answers `nil` with its reason where the interpreter
+  cannot tell a program from a file, rather than naming a command missing from a path it is on.
+
 ### Removed
 
 The 0.1.0 calls, removed as 1.0.0 said they would be. Each is one line to replace.
