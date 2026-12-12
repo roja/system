@@ -557,22 +557,29 @@ RSpec.describe 'the platform the suite runs on' do
     expect(agreed_table(ours, platform_mount_devices, 'device')).to be_empty
   end
 
-  # A size is fixed at the moment a filesystem is mounted, so the two readings have to be the same figure. `df` states
-  # a whole number of 1024-byte blocks and rounds the count up, which the kernel's own figure need not be a multiple of:
-  # one runner's `/boot/efi` states 109,395,456 bytes, which `df` answered as 106,832 blocks, 109,395,968. So the
-  # comparison allows the one block that printing rounds away, and a figure in KiB rather than bytes, or a block count
-  # taken for bytes, is a factor of 1024 out of the bound. It is read through `findmnt`, which states
+  # A filesystem's size is fixed at the moment it is mounted, unless the mount is a dataset of a pool: `statvfs(3)`'s
+  # `f_blocks` is then that dataset's own used space plus what the pool has free, so a write anywhere in the pool moves
+  # it. One such box states the figure `findmnt` prints as exactly `blocks * bsize` for each of the pool's datasets, and
+  # moved both by the same six 128 KiB blocks when the pool's free moved, so a mount whose own figure differs between
+  # two readings is not the fact this example tests: the table is read on either side of this library's answer and only
+  # the mounts that state the same figure in both readings are compared.
+  #
+  # `df` states a whole number of 1024-byte blocks and rounds the count up, which the kernel's own figure need not be a
+  # multiple of: one runner's `/boot/efi` states 109,395,456 bytes, which `df` answered as 106,832 blocks, 109,395,968.
+  # So the comparison allows the one block that printing rounds away, and a figure in KiB rather than bytes, or a block
+  # count taken for bytes, is a factor of 1024 out of the bound. It is read through `findmnt`, which states
   # `/proc/self/mountinfo` rather than the `df` table this library parses.
   it 'reports the size the kernel states for each mount, in bytes' do
     skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     skip 'only Linux states a mount size outside df' unless System::OS.linux?
 
-    theirs = platform_mount_sizes
-    skip 'this host has no findmnt' if theirs.empty?
+    before = platform_mount_sizes
+    skip 'this host has no findmnt' if before.empty?
 
     ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.size_bytes] }
+    after = platform_mount_sizes
 
-    expect(agreed_table(ours, theirs, 'size', :slack => 1024)).to be_empty
+    expect(agreed_table_between_readings(ours, before, after, 'size', :slack => 1024)).to be_empty
   end
 
   # A Mac states the same figure in 512-byte blocks, which is the multiply a parse can get wrong: the library asks `df`

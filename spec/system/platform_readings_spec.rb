@@ -107,6 +107,42 @@ RSpec.describe PlatformReadings do
       .to raise_error(PlatformReadings::NotComparable, /name no row in common/)
   end
 
+  # A figure the platform states once and again, where the second statement is a different figure, is not a figure
+  # fixed at the moment it describes: a dataset of a pool states its size as its own used plus the pool's free, so a
+  # write anywhere in the pool moves it. Holding this library to one of the two statements compares two moments, and
+  # the row that moved has to be left out rather than either moment made the answer.
+  it 'leaves out a point whose figure moved between the two readings, and holds the ones at rest' do
+    ours = { '/' => 4_096, '/boot' => 1_048_576, '/pool' => 144_669_933_568 }
+    before = { '/' => 4_096, '/boot' => 1_048_576, '/pool' => 144_669_933_568 }
+    after = { '/' => 4_096, '/boot' => 1_048_576, '/pool' => 144_663_047_680 }
+
+    expect(reader.agreed_table_between_readings(ours, before, after, 'size', :slack => 1024)).to eq([])
+  end
+
+  # The teeth of comparing a size are the unit: a count of blocks taken for bytes is a factor of 1024 out, and a bound
+  # widened to cover a figure that moves is the way a flaky example is usually made to pass. So the bound stays the one
+  # block printing rounds away, and a figure half a megabyte out, which a bound widened by the 768 KiB this box moved
+  # by would swallow, is still reported.
+  it 'still reports a point at rest that is a factor of 1024 out, and one half a megabyte out' do
+    theirs = { '/' => 109_395_456, '/boot/efi' => 109_395_456 }
+    ours = { '/' => 106_832, '/boot/efi' => 108_871_168 }
+
+    expect(reader.agreed_table_between_readings(ours, theirs, theirs.dup, 'size', :slack => 1024))
+      .to eq([['/', 106_832, 109_395_456], ['/boot/efi', 108_871_168, 109_395_456]])
+  end
+
+  # A host whose figures move for every point it states has nothing this comparison can speak about, and one that
+  # moves for half of them is on its way there: an answer reported as a pass because the points that would have
+  # disagreed were left out is the fault this instrument exists to refuse, so the points at rest have to outnumber the
+  # ones that moved.
+  it 'refuses a table that moved for as many points as it held at rest' do
+    before = { '/' => 100, '/pool' => 200 }
+    after = { '/' => 110, '/pool' => 200 }
+
+    expect { reader.agreed_table_between_readings({ '/' => 100, '/pool' => 200 }, before, after, 'size') }
+      .to raise_error(PlatformReadings::NotComparable, /moved/)
+  end
+
   it 'reads the platform on both sides of this library, in that order' do
     asked = []
     platform = lambda do
