@@ -191,11 +191,13 @@ class PublishedGem
       end
     end
 
-    # The names this kernel answers to, listed as the library names them.
+    # The names this kernel answers to, listed as the library names them. A Mac answers one rather than a pair: 0.1.3
+    # read `Mac OS X` on a JVM and named it `:osx`, and the only Darwin host a release is checked on is macOS, so
+    # `:darwin` there is the bare kernel this host is not, and a file that answers it is refused rather than passed.
     def platform_names
       case tool('uname', '-s')
       when 'Linux' then ['linux']
-      when 'Darwin' then %w[osx darwin]
+      when 'Darwin' then ['osx']
       when /\A(Free|Open|Net)BSD\z/ then ['bsd']
       when 'SunOS' then ['solaris']
       else [ENV['OS'] == 'Windows_NT' ? 'windows' : 'unknown']

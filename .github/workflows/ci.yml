@@ -237,8 +237,10 @@ jobs:
         run: |
           ruby -Ilib -rsystem -e 'print "build_vendor=", RbConfig::CONFIG["build_vendor"].inspect, " host_os=", RbConfig::CONFIG["host_os"].inspect, " platform=", RUBY_PLATFORM.inspect, " name=", System::OS.name.inspect, "\n"'
 
-      # The suite accepts :osx or :darwin for this host, so it passes whichever way the read above lands and cannot tell
-      # a right answer from a wrong one.
+      # The suite holds this host's name to `:osx`, which is what 0.1.3 read here and what the table answers for a JVM
+      # on a Mac, so a build configuration that loses it for the bare kernel fails below rather than passing. The print
+      # above stays because it is the record of what this JVM states, and the table's rows are drawn from it: a job on
+      # Linux cannot see the difference, because its host is not darwin at all.
       - name: Test
         run: rspec spec
 

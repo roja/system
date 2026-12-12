@@ -53,6 +53,16 @@ HOSTS = [
     'host_os' => 'darwin' },
   { 'platform' => 'java', :type => System::OS::Types::OSX, :name => :osx, :flavour => :osx, :unix => true,
     'host_os' => 'darwin', 'build_vendor' => 'apple' },
+  # A vendor stated as empty names no vendor, and a JVM that states one is a Mac the same as it is with none: the row
+  # above, written the other way round. 0.1.3 asked a JVM for `System.getProperty('os.name')`, read `Mac OS X` and
+  # answered `:osx`, so a build configuration that spells its vendor as `""` and leaves the Mac a bare kernel loses that
+  # answer while looking exactly like one that states nothing.
+  { 'platform' => 'java', :type => System::OS::Types::OSX, :name => :osx, :flavour => :osx, :unix => true,
+    'host_os' => 'darwin', 'build_vendor' => '' },
+  # The same empty vendor off a JVM is the bare kernel, which is what the rows above state for a full interpreter: the
+  # blank rule belongs to the interpreter the host is the machine it runs on, not to the vendor string by itself.
+  { 'platform' => 'arm64-darwin25', :type => System::OS::Types::Darwin, :name => :darwin, :flavour => :darwin,
+    :unix => true, 'host_os' => 'darwin25', 'build_vendor' => '' },
   { 'platform' => 'x86_64-unknown', :type => System::OS::Types::Solaris, :name => :solaris, :flavour => :solaris, :unix => true, 'host_os' => 'sunos5.11' }
 ].freeze
 

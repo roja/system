@@ -409,13 +409,15 @@ class System
       end
 
       # Whether a `darwin` host is Apple's macOS. The build configuration says so where it names a vendor, and a JVM
-      # names none at all, which leaves the platform string as the only answer there.
+      # names none at all: nil where its configuration holds no entry, and the empty string where the entry is there and
+      # states nothing. Both spellings name no vendor, so both are read as one, rather than leaving a Mac on the second
+      # of them a bare kernel.
       #
       # @param build_vendor [String, nil]
       # @param jvm [true, false]
       # @return [true, false]
       def mac?(build_vendor, jvm)
-        build_vendor == 'apple' || (jvm && build_vendor.nil?)
+        build_vendor == 'apple' || (jvm && build_vendor.to_s.empty?)
       end
     end
   end

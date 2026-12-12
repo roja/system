@@ -49,10 +49,14 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
-  def platform_name
-    case uname
+  # The name the platform reports, from the kernel it states. A Mac answers one name rather than a pair: 0.1.3 read
+  # `Mac OS X` there, and the only Darwin host this suite runs on is macOS, so an answer of `:darwin` is the bare kernel
+  # this host is not. The kernel is handed in rather than read, so an example can feed the pair that used to be
+  # accepted and see it refused.
+  def platform_name(kernel = uname)
+    case kernel
     when 'Linux' then [:linux]
-    when 'Darwin' then %i[osx darwin]
+    when 'Darwin' then [:osx]
     when /\A(Free|Open|Net)BSD\z/ then [:bsd]
     when 'SunOS' then [:solaris]
     else [ENV['OS'] == 'Windows_NT' ? :windows : :unknown]
@@ -307,6 +311,13 @@ RSpec.describe 'the platform the suite runs on' do
 
   it 'reports the operating system the platform reports' do
     expect(platform_name).to include(System::OS.name)
+  end
+
+  # The pair this answer used to accept is the fault it hid: `:osx` and `:darwin` both passed on a Mac, so an
+  # interpreter that lost the first for the second stayed green. Handed the kernel a Mac states, the oracle names one.
+  it 'refuses :darwin as the name of a Darwin host' do
+    expect(platform_name('Darwin')).to eq([:osx])
+    expect(platform_name('Darwin')).not_to include(:darwin)
   end
 
   # The installed total is fixed at boot, so the two readings have to agree rather than nearly. A BSD host states it
