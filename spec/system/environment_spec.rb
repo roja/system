@@ -331,6 +331,54 @@ RSpec.describe System::Environment do
 
       expect(described_class.executable_exists?('ruby')).to be(false)
     end
+
+    # A full interpreter can test a file itself, so the search path is walked here and no child is started for it: the
+    # call a caller makes a thousand times stays a walk over a list it already holds.
+    it 'asks no child where the interpreter can test a file itself' do
+      name = System::OS.windows? ? 'direct-probe.exe' : 'direct-probe'
+      write_executable(@directory, name)
+      ENV['PATH'] = [@directory, ENV.fetch('PATH', nil)].join(File::PATH_SEPARATOR)
+
+      allow(System::Helpers::Child).to receive(:run)
+
+      expect(described_class.executable_exists?(name.delete_suffix('.exe'))).to be(true)
+      expect(System::Helpers::Child).not_to have_received(:run)
+    end
+
+    # An embedded build carries no `File.executable?`, so nothing there can test a file, and the shell is the one
+    # thing on that host that knows what a search path holds: `command -v` is a shell's own test for it. The name
+    # arrives as an argument rather than as part of the command, so a name holding a shell's punctuation is read as
+    # the one word it is.
+    context 'on an interpreter that cannot test a file' do
+      before { allow(File).to receive(:executable?).and_raise(NoMethodError) }
+
+      it "asks the shell's own search, one child, with the name as an argument" do
+        allow(System::Helpers::Child).to receive(:run).and_return("/usr/bin/ls\n")
+
+        expect(described_class.executable_exists?('ls')).to be(true)
+        expect(System::Helpers::Child).to have_received(:run).with('sh', '-c', 'command -v "$1"', 'sh', 'ls').once
+      end
+
+      # The known fault, asked of a real shell rather than a stand-in: a command this host has answers true, and one
+      # no host has answers false, rather than the nil that would say nothing and the true that would say everything.
+      it 'answers true for a command the host has and false for one it does not' do
+        skip 'only a POSIX host has the shell this route runs' unless System::OS.unix?
+        skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+        expect(described_class.executable_exists?('ls')).to be(true)
+        expect(described_class.executable_exists?('a-command-no-host-has')).to be(false)
+      end
+
+      # A name holding a separator is the file the caller named rather than a word to look up, so it keeps the route
+      # it has: the file is tested where the interpreter can test it, and the answer is nil where it cannot, rather
+      # than one child started per directory of a search path the name was never on.
+      it 'answers nil rather than a child run for a name that holds a separator' do
+        allow(System::Helpers::Child).to receive(:run)
+
+        expect(described_class.executable_exists?(File.join('somewhere', 'probe'))).to be_nil
+        expect(System::Helpers::Child).not_to have_received(:run)
+      end
+    end
   end
 
   # A host with no environment at all is the shape `exist?` guards against, and no interpreter to hand is one: this

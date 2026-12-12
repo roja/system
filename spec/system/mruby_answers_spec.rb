@@ -37,7 +37,8 @@ RSpec.describe 'the answers an embedded build gives' do
       'os' => `uname -s`.strip.downcase,
       'memory_total' => runner_memory.to_s,
       'env_exist' => (!ENV.empty?).to_s,
-      'mounts' => runner_mounts.to_s }
+      'mounts' => runner_mounts.to_s,
+      'exec_ls' => runner_exec_ls?.to_s }
   end
 
   # The total memory the kernel states, in bytes, which is the unit `Memory.total_bytes` answers in.
@@ -49,6 +50,17 @@ RSpec.describe 'the answers an embedded build gives' do
   # and a blank line states nothing at all.
   def runner_mounts
     `df -kP`.lines.count { |line| !line.strip.empty? } - 1
+  end
+
+  # Whether the runner's own shell finds `ls` on the search path, which is the same question the library puts to a
+  # shell on a host that cannot test a file itself. The shell is started with no shell of this one's between it and the
+  # command, so the answer is the shell's own rather than a reading of this interpreter's word splitting.
+  def runner_exec_ls?
+    output = IO.popen(['sh', '-c', 'command -v ls'], :err => File::NULL, &:read).to_s
+
+    !output.strip.empty?
+  rescue SystemCallError
+    skip 'this host has no shell to ask the search path of'
   end
 
   it 'reports a build whose platform contradicts the runner, naming both answers' do
@@ -77,6 +89,14 @@ RSpec.describe 'the answers an embedded build gives' do
       .to eq([])
   end
 
+  # The search path is the last reader an embedded build could not answer: its interpreter has no `File.executable?`,
+  # so `executable_exists?` said nothing at all there while the shell it starts every child through was there to make
+  # the search. A build handing back nothing for a command the runner's own shell finds has to be reported.
+  it 'reports a build that states nothing about a command the runner finds' do
+    expect(disagreements(:build => { 'exec_ls' => '' }, :runner => { 'exec_ls' => 'true' }))
+      .to eq(['exec_ls: the build answered "", the runner says "true"'])
+  end
+
   # The build itself, on the one class that builds it. Everything above works without an interpreter; this is the part
   # that only the job can prove, so it is skipped rather than passed when no build was named.
   it 'agrees with the runner it was built on, fact by fact' do
@@ -92,7 +112,7 @@ RSpec.describe 'the answers an embedded build gives' do
               'puts "load_one=" + System::LoadAverage.one_minute.to_s; ' \
               'puts "env_exist=" + System::Environment.exist?.to_s; ' \
               'puts "mounts=" + (System::Filesystem.mounts || []).length.to_s; ' \
-              "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').inspect"
+              "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').to_s"
     output, status = Open3.capture2e(binary, '-e', program)
 
     expect(status.exitstatus).to eq(0), output
@@ -104,9 +124,10 @@ RSpec.describe 'the answers an embedded build gives' do
     expect(build['memory_available'].to_i).to be_positive
     expect(build['load_one'].to_f).not_to be_negative
 
-    # An embedded build carries no `File.executable?`, so it cannot tell a program from a file that is only readable:
-    # the answer is nil rather than the false that said `ls` was missing from a path it is on.
-    expect(build['exec_ls']).to eq('nil')
+    # An embedded build carries no `File.executable?`, so the search is the shell's own, one child run, and the answer
+    # is the one the runner's shell gives for the same name. A reader that went back to answering nothing is reported
+    # by the comparison below, and the cell is fed that answer above.
+    expect(build['exec_ls']).to eq(runner_exec_ls?.to_s)
 
     # The cell that guards this build is shown to be live before it is believed: handed a platform the runner does not
     # have, it has to report one disagreement. Without this the example would pass on a build it never looked at.

@@ -40,8 +40,15 @@ environment at all: that reader answers `nil` there, which is the answer it docu
   `Float()` take one argument in that interpreter and this library passed them two. Each answers a figure or nil where
   the host states nothing, which is what it documents. `System::Environment.exist?` answered `false` on a build whose
   own `ENV` held a search path, and `path`, `path?`, `variable` and `executable_exists?` answered nothing behind it:
-  `exist?` tells the truth there now, and `executable_exists?` answers `nil` with its reason where the interpreter
-  cannot tell a program from a file, rather than naming a command missing from a path it is on.
+  `exist?` tells the truth there now, and `executable_exists?` stops naming a command missing from a path it is on.
+- **The search path on an embedded build.** `System::Environment.executable_exists?` answered `nil` for every name
+  there, because that interpreter carries no `File.executable?` and nothing in the library could tell a program from a
+  file that is only readable. The shell such a host starts its children through can make that test itself, so a name
+  with no separator now answers true or false through one child, `command -v`, which is the search a shell makes. A
+  name holding a separator is the file the caller named rather than a name to search for: it is still the file this
+  interpreter tests, and the answer is `nil` where it cannot test one, rather than one child started for every
+  directory of a search path the name was never on. On a full interpreter the answer is unchanged, and no child is
+  started for it.
 - **The mount table on an embedded build.** `System::Filesystem.mounts` raised `NoMethodError` there, because the
   child it reads a table through was started with `Process.spawn`, and that interpreter has `IO.popen` instead. The two
   starts answer the same output: where one runs the program itself, the other runs it through the shell, with every

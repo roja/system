@@ -138,26 +138,34 @@ class System
     # Windows finds an executable by its extension, so there the command is also tried with each extension the
     # platform lists in `PATHEXT`.
     #
-    # An interpreter that carries no `File.executable?` cannot tell a program from a file that is only readable, and
-    # an embedded build is that interpreter: answering false there would say the command is missing from a search path
-    # it may well be on, so the answer is nil and a caller knows the host did not state it.
+    # An interpreter that carries no `File.executable?` cannot tell a program from a file that is only readable, and an
+    # embedded build is that interpreter. The shell it starts its children through can make the search itself, so such
+    # a host answers through one child, `command -v`, which is the search path's own test: a name the shell would run
+    # answers true and one it would not answers false. A name holding a separator is the file the caller named rather
+    # than a name to search for, so it is not worth a child: the answer there is nil, saying the host did not state it.
     #
     # @param [#to_s] command
-    # @return [true, false, nil] nil where the interpreter cannot tell a program from a file.
+    # @return [true, false, nil] nil where the interpreter cannot tell a program from a file, and the command names a
+    #   file rather than a name the search path holds.
     # @since 1.0.0
     def executable_exists?(command)
-      return unless executable_check?
-
       name = command.to_s
+      tests_files = executable_check?
 
       # A shell searches the path only for a name with no separator in it, and a name with one is the file the caller
       # means: an absolute path never lived on the search path, so joining it onto every directory found nothing.
       # Windows writes that separator as a backslash, which is `File::ALT_SEPARATOR` there rather than
       # `File::SEPARATOR`, so a name such as `C:\tools\ruby.exe` is the same file to check and not a name to search.
-      return executable_file?(name) if separator?(name)
+      # The file is tested instead, and where the interpreter cannot test a file the answer is nil: a child run for
+      # every directory would be a search the caller did not ask for, over a path the name was never on.
+      return tests_files ? executable_file?(name) : nil if separator?(name)
 
       search_path = path
       return false if search_path.nil?
+
+      # A name with no separator is the search path's own question, and the one interpreter that cannot answer it of
+      # itself asks the shell that does that search for a living.
+      return shell_finds?(name) unless tests_files
 
       names = executable_names(name)
 
@@ -201,18 +209,38 @@ class System
     #
     # An embedded build carries no `File.executable?`, so asking it raises. `defined?` is no test for that there: the
     # same interpreter answers nil for `File.file?`, which it does have, so a guard built on `defined?` reports an
-    # absence that is not one.
+    # absence that is not one. The question is only whether the call answers at all, so either answer is this one, and
+    # the directory it is asked about is one every host has.
     #
     # @return [true, false]
     # @since 2.0.0
     def executable_check?
-      File.executable?('/')
-      true
+      File.executable?('/') || true
     rescue NoMethodError
       false
     end
     module_function :executable_check?
     private_class_method :executable_check?
+
+    # Whether the shell this host starts children through would run a program of that name, which is the same search
+    # over the path this module makes itself, asked of the one thing that can make it on a host with no
+    # `File.executable?`.
+    #
+    # The name is handed to the child as an argument rather than written into the command, so a name holding the
+    # shell's own punctuation is read back as the one word it is. `command -v` answers nothing for a name the shell
+    # would not run, which is what a file that is only readable is, and nothing for a name no directory on the path
+    # holds.
+    #
+    # @param [String] command
+    # @return [true, false, nil] nil where no child could be read at all, so the host stated nothing either way.
+    # @since 2.0.0
+    def shell_finds?(command)
+      found = Helpers::Child.run('sh', '-c', 'command -v "$1"', 'sh', command)
+
+      found && !found.strip.empty?
+    end
+    module_function :shell_finds?
+    private_class_method :shell_finds?
 
     # Whether one named file is a program this process may run.
     #
