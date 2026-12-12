@@ -31,13 +31,18 @@ RSpec.describe System::Environment do
     nil
   end
 
-  # The variables the platform's own tool reports, which is the same list `ENV` holds.
+  # The variables the platform's own tool reports, as the name each is held under and the value beside it, which is
+  # the same list `ENV` holds. A value may hold an `=`, and the search path of a Windows runner does, so a line is
+  # split on the first one rather than on all of them. `cmd /c set` prints a drive's current directory as
+  # `=C:=C:\somewhere`, whose name is empty, so a line with no name is not a variable.
   def platform_variables
-    if System::OS.windows?
-      tool('cmd', '/c', 'set').to_s.lines.map { |line| line[/\A[^=]+/].to_s.strip }
-    else
-      tool('env').to_s.lines.map { |line| line[/\A[^=]+/].to_s.strip }
-    end
+    command = System::OS.windows? ? ['cmd', '/c', 'set'] : ['env']
+
+    tool(*command).to_s.lines.filter_map do |line|
+      name, value = line.chomp.split('=', 2)
+
+      [name.strip, value] if value && !name.to_s.strip.empty?
+    end.to_h
   end
 
   describe '.exist?' do
@@ -418,8 +423,22 @@ RSpec.describe System::Environment do
 
     skip 'no platform tool answered' if reported.empty?
 
-    expect(reported).not_to be_empty
-    reported.first(3).each { |name| expect(described_class.exist?(name)).to be(true) }
+    reported.keys.first(3).each { |name| expect(described_class.exist?(name)).to be(true) }
     expect(described_class.exist?(absent)).to be(false)
+  end
+
+  # The value, not only the name. The four examples above present the host, so a reader answering a string the process
+  # was never given agrees with every one of them; the platform's own tool prints the value the process was handed, and
+  # that is what a caller is promised. Windows holds the search path under the name it chose and names its variables in
+  # either case, so the name is matched without case there and exactly everywhere else.
+  it "answers the search path's value the platform's own tool prints" do
+    reported = platform_variables
+
+    skip 'no platform tool answered' if reported.empty?
+
+    name = reported.keys.find { |key| System::OS.windows? ? key.casecmp?('PATH') : key == 'PATH' }
+    skip 'the platform states no search path' if name.nil?
+
+    expect(described_class.path).to eq(reported[name])
   end
 end
