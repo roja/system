@@ -146,3 +146,10 @@ Naming/PredicateMethod:
 Style/ReturnNilInPredicateMethodDefinition:
   Exclude:
     - 'lib/system/environment.rb'
+
+# The wait this suggests is `IO#wait_readable`, which an embedded build does not carry: the child route there waits on
+# `IO.select`, which that interpreter does have. The advice about a scheduler describes a library that never runs under
+# one, and following it would take the one wait the embedded route has.
+Lint/IncompatibleIoSelectWithFiberScheduler:
+  Exclude:
+    - 'lib/system/helpers/child.rb'

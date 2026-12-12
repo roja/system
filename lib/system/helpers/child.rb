@@ -82,15 +82,31 @@ class System
         # @raise [TimedOut] when the program outlives its deadline.
         # @since 1.0.0
         def run_bytes(*command, deadline: DEADLINE)
-          capture(PATHS, command, deadline)&.force_encoding(Encoding::BINARY)
+          output = capture(PATHS, command, deadline)
+          output && Helpers::Text.binary(output)
         end
 
         private
 
         # Start the child with its output on a pipe of our own, so the wait for it can end.
+        #
+        # Every interpreter offers one of two starts. A full one runs the program itself and keeps its pid. An embedded
+        # build has no `Process.spawn`, no `Kernel#system` and no `Process.kill`, and it does have `IO.popen`, which
+        # takes one string and runs it through the shell. `Process.respond_to?` is what tells the two apart: it answers
+        # for the method itself, where `defined?` answers nil for methods the same interpreter does have.
         def capture(environment, command, deadline)
           return nil unless reads_output?
 
+          if Process.respond_to?(:spawn)
+            spawn_capture(environment, command, deadline)
+          else
+            popen_capture(environment, command, deadline)
+          end
+        end
+
+        # The start a full interpreter has: the program runs without a shell, under the environment the tool's output
+        # needs, and the pipe the parent holds is the one its output arrives on.
+        def spawn_capture(environment, command, deadline)
           reader, writer = IO.pipe
 
           begin
@@ -104,6 +120,34 @@ class System
           reader&.close unless reader.nil? || reader.closed?
 
           nil
+        end
+
+        # The start an embedded build has: one string, run by the shell, with the environment the tool needs set in
+        # front of it and the error stream folded into the answer. Every argument is quoted, since the shell is what
+        # splits them.
+        #
+        # That interpreter keeps no `Process.kill`, so a tool that overruns is not killed here: closing the pipe is the
+        # only end this start can give it, and a caller still learns the tool overran from the {TimedOut}.
+        def popen_capture(environment, command, deadline)
+          io = IO.popen("#{environment_words(environment)}#{quoted(command)} 2>&1")
+
+          collect_popen(io, command, deadline)
+        rescue SystemCallError
+          nil
+        end
+
+        # The environment a tool's output needs, as the shell reads it: a name and a value, one pair at a time.
+        def environment_words(environment)
+          environment.map { |name, value| "#{name}=#{quote(value.to_s)} " }.join
+        end
+
+        # An argument as one word the shell reads back unchanged, quotes inside it included.
+        def quoted(command)
+          command.map { |argument| quote(argument.to_s) }.join(' ')
+        end
+
+        def quote(word)
+          "'#{word.gsub("'") { "'\\''" }}'"
         end
 
         # Whether a child's output can be read on this host at all.
@@ -140,6 +184,29 @@ class System
           finish(pid)
         end
 
+        # Read a shell's child until it closes its output or overruns.
+        #
+        # `IO.select` is the wait here, because an embedded build has neither `IO#wait_readable` nor
+        # `IO#read_nonblock`; `sysread` on a pipe the select has called readable answers what is there, and raises
+        # `EOFError` at the end of it.
+        def collect_popen(io, command, deadline)
+          output = +''
+          expiry = Process.clock_gettime(Process::CLOCK_MONOTONIC) + deadline
+
+          loop do
+            remaining = expiry - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            ready = remaining.positive? && IO.select([io], nil, nil, remaining)
+
+            raise TimedOut, popen_timeout_message(command, deadline) unless ready
+
+            output << io.sysread(BYTES)
+          end
+        rescue EOFError
+          output
+        ensure
+          io.close unless io.closed?
+        end
+
         # Kill the child if it is still running, and reap whatever it left behind, so no process outlives its call.
         def finish(pid)
           return if Process.waitpid(pid, Process::WNOHANG)
@@ -148,6 +215,12 @@ class System
           Process.wait(pid)
         rescue Errno::ESRCH, Errno::ECHILD
           nil
+        end
+
+        # The same refusal, said for a host that keeps no way to end a child it started: the wait ends, and the tool is
+        # left to finish on its own.
+        def popen_timeout_message(command, deadline)
+          "#{command.first} did not answer within #{deadline} seconds, and is left to end on its own"
         end
 
         def timeout_message(command, deadline)

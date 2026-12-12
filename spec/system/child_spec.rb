@@ -98,4 +98,30 @@ RSpec.describe System::Helpers::Child do
         .to raise_error(System::Helpers::Child::TimedOut)
     end
   end
+
+  describe 'the route an interpreter without `Process.spawn` takes' do
+    # The shell route runs a tool through `sh`, which is a POSIX host's, so a host without one states that gap rather
+    # than asserting a read it cannot make.
+    before { skip 'only a POSIX host has the shell this route runs' unless System::OS.unix? }
+
+    it 'reads what a tool run through the shell wrote' do
+      output = described_class.send(:popen_capture, { 'LC_ALL' => 'C' }, ['df', '-P'], 10)
+
+      expect(output.lines.first).to include('Filesystem')
+      expect(output.lines.length).to be > 2
+    end
+
+    # An argument the shell would split, read back as one word: the quoting is the route's own, since nothing but the
+    # shell splits these.
+    it 'passes an argument holding a space through as one word' do
+      output = described_class.send(:popen_capture, {}, ['printf', '%s', 'one two'], 10)
+
+      expect(output).to eq('one two')
+    end
+
+    it 'refuses a tool that overruns, saying it was left to end on its own' do
+      expect { described_class.send(:popen_capture, {}, ['sh', '-c', 'sleep 5'], 0.2) }
+        .to raise_error(System::Helpers::Child::TimedOut, /left to end on its own/)
+    end
+  end
 end
