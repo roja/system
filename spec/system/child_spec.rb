@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'shellwords'
 
 # Every child whose output states numbers runs under `LC_ALL=C`, because a tool that localises its output writes
 # `{ 2,97 2,36 2,10 }` for a host under a comma-decimal locale, and the parsers read a decimal point. A child whose
@@ -122,6 +123,29 @@ RSpec.describe System::Helpers::Child do
     it 'refuses a tool that overruns, saying it was left to end on its own' do
       expect { described_class.send(:popen_capture, {}, ['sh', '-c', 'sleep 5'], 0.2) }
         .to raise_error(System::Helpers::Child::TimedOut, /left to end on its own/)
+    end
+  end
+
+  # The route quotes every argument because a shell is what splits them, and the examples above read that through one
+  # host's shell. What the shell reads back is checked here without a shell to run it in, so the rule is held on every
+  # host: `Shellwords` splits a command line the way a POSIX shell does, and an argument that lost its quoting comes
+  # back as two words, or as one word with a quote in it that was never there.
+  describe 'the quoting the shell route applies' do
+    it 'hands the shell back every argument it was given, one word each' do
+      arguments = ['one two', "it's", '', 'plain', 'a "quoted" pair', '$HOME']
+
+      expect(Shellwords.split(described_class.send(:quoted, arguments))).to eq(arguments)
+    end
+
+    # The shell a host starts a command through is not always a POSIX one: `IO.popen` with a string runs through
+    # `cmd.exe` on Windows, where a single quote is a character rather than a quote. No cell runs an embedded build
+    # there, so this is the only place that host is asked, and it asks a tool whose answer is the argument back.
+    it 'passes each argument through as one word where the shell is cmd' do
+      skip 'only a Windows host starts its children through cmd' unless System::OS.windows?
+
+      output = described_class.send(:popen_capture, {}, [RbConfig.ruby, '-e', 'print "one two"'], 30)
+
+      expect(output).to eq('one two')
     end
   end
 end
