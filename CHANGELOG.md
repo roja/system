@@ -42,6 +42,12 @@ environment at all: that reader answers `nil` there, which is the answer it docu
   own `ENV` held a search path, and `path`, `path?`, `variable` and `executable_exists?` answered nothing behind it:
   `exist?` tells the truth there now, and `executable_exists?` answers `nil` with its reason where the interpreter
   cannot tell a program from a file, rather than naming a command missing from a path it is on.
+- **The mount table on an embedded build.** `System::Filesystem.mounts` raised `NoMethodError` there, because the
+  child it reads a table through was started with `Process.spawn`, and that interpreter has `IO.popen` instead. The two
+  starts answer the same output: where one runs the program itself, the other runs it through the shell, with every
+  argument quoted and the error stream folded into the one stream it can read. A tool that overruns its deadline is
+  refused there too, and the refusal says the tool is left to end on its own, since that interpreter keeps no
+  `Process.kill`.
 
 ### Removed
 
