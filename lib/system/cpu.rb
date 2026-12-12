@@ -202,7 +202,7 @@ class System
 
       def from_environment
         answer = adapter.number_of_processors
-        answer && positive(Integer(answer, :exception => false))
+        answer && positive(Helpers::Numbers.integer(answer))
       end
 
       def positive(value)

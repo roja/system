@@ -85,7 +85,7 @@ class System
       # and a token that is not a number at all means the reading is not one either. Answering three floats from two
       # numbers would put a wrong figure in front of a caller.
       def floats(tokens)
-        values = tokens.map { |token| Float(token.to_s.tr(',', '.'), :exception => false) }
+        values = tokens.map { |token| Helpers::Numbers.float(token.to_s.tr(',', '.')) }
 
         values if values.length == 3 && values.none? { |value| value.nil? || value.negative? }
       end

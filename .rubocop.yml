@@ -138,3 +138,11 @@ Naming/PredicateMethod:
       - Exclude
   Exclude:
     - 'mrblib/**/*.rb'
+
+# A reader that cannot tell a program from a file answers nil, which is what this library promises for a fact the host
+# will not state rather than a figure it guessed. The embedded build carries neither `File.file?` nor
+# `File.executable?`, so `executable_exists?` states nil there; a false would say a command is missing from a search path
+# it may well be on.
+Style/ReturnNilInPredicateMethodDefinition:
+  Exclude:
+    - 'lib/system/environment.rb'

@@ -30,10 +30,14 @@ RSpec.describe 'the answers an embedded build gives' do
   end
 
   # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
-  # processors, and the name the platform gives itself.
+  # processors, the name the platform gives itself, its total memory, and whether it holds an environment at all.
   def runner_answers
+    total = File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024
+
     { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
-      'os' => `uname -s`.strip.downcase }
+      'os' => `uname -s`.strip.downcase,
+      'memory_total' => total.to_s,
+      'env_exist' => (!ENV.empty?).to_s }
   end
 
   it 'reports a build whose platform contradicts the runner, naming both answers' do
@@ -50,6 +54,13 @@ RSpec.describe 'the answers an embedded build gives' do
       .to eq(['count: the build answered "4", the runner says "8"'])
   end
 
+  # The environment is the fault that read like a fact: an embedded build answered `false` while its own `ENV` held a
+  # search path, so a caller was told the process had none. A build handed that answer has to be reported.
+  it 'reports a build that states no environment where the runner holds one' do
+    expect(disagreements(:build => { 'env_exist' => 'false' }, :runner => { 'env_exist' => 'true' }))
+      .to eq(['env_exist: the build answered "false", the runner says "true"'])
+  end
+
   it 'reports nothing when the build agrees with every fact the runner states' do
     expect(disagreements(:build => { 'os' => 'linux', 'count' => '8' }, :runner => { 'os' => 'linux', 'count' => '8' }))
       .to eq([])
@@ -64,12 +75,27 @@ RSpec.describe 'the answers an embedded build gives' do
     # Written for mruby rather than for this interpreter, so the facts are joined rather than interpolated here: an
     # interpolation in this string would be answered by the suite's Ruby before mruby ever saw it.
     program = 'puts "count=" + System::CPU.count.to_s; puts "os=" + System::OS.name.to_s; ' \
-              'puts "platform=" + System::Ruby.platform.to_s'
+              'puts "platform=" + System::Ruby.platform.to_s; ' \
+              'puts "memory_total=" + System::Memory.total_bytes.to_s; ' \
+              'puts "memory_available=" + System::Memory.available_bytes.to_s; ' \
+              'puts "load_one=" + System::LoadAverage.one_minute.to_s; ' \
+              'puts "env_exist=" + System::Environment.exist?.to_s; ' \
+              "puts \"exec_ls=\" + System::Environment.executable_exists?('ls').inspect"
     output, status = Open3.capture2e(binary, '-e', program)
 
     expect(status.exitstatus).to eq(0), output
     build = answers(output)
     expect(build['platform']).not_to be_empty
+
+    # The available memory and the load average move while the two are read, so they are held to the shape a reading
+    # has rather than to a figure: a reader that answered nothing is the fault these lines would catch.
+    expect(build['memory_available'].to_i).to be_positive
+    expect(build['load_one'].to_f).not_to be_negative
+
+    # An embedded build carries neither `File.file?` nor `File.executable?`, so it cannot tell a program from a file
+    # that is only readable: the answer is nil rather than the false that said `ls` was missing from a path it is on.
+    # The child route that can answer is #170, and this line becomes the runner's own answer when that lands.
+    expect(build['exec_ls']).to eq('nil')
 
     # The cell that guards this build is shown to be live before it is believed: handed a platform the runner does not
     # have, it has to report one disagreement. Without this the example would pass on a build it never looked at.

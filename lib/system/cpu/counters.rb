@@ -45,7 +45,7 @@ class System
         header, readings = row_under(lines)
         return [] unless header
 
-        pairs_in(header).sort.map { |_, column| Float(readings[column].to_s, :exception => false) }
+        pairs_in(header).sort.map { |_, column| Helpers::Numbers.float(readings[column]) }
       end
 
       # The counter header, and the row of readings under it, where the pass printed a row as wide as its header.
