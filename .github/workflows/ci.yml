@@ -103,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           platform="$(uname -m)-${{ matrix.suffix }}"
-          binary=$(ruby script/build_mruby.rb --platform "$(uname -m)-linux-gnu")
+          binary=$(ruby script/build_mruby.rb --platform "$platform")
           echo "the build answers with $binary, asked for $platform"
           echo "MRUBY_SYSTEM_MRUBY=$binary" >> "$GITHUB_ENV"
           echo "MRUBY_SYSTEM_PLATFORM=$platform" >> "$GITHUB_ENV"
