@@ -10,10 +10,9 @@ class System
   # states its volume's size in bytes where there is a volume behind the letter. A host whose table cannot be read
   # answers nil, because an empty list would say nothing is mounted, which is not what a failed read means.
   #
-  # A filesystem the kernel gives no blocks is not in that table, and so is not answered here: a `proc`, `sysfs`,
-  # `devpts`, `mqueue` or `cgroup` mount is mounted and states no size, and `df` lists neither it nor any other
-  # filesystem whose size it cannot give. A caller who needs every mount the kernel holds reads the kernel's own table,
-  # `/proc/self/mounts` on Linux and `mount` elsewhere, and gets no size from it for those.
+  # A filesystem the kernel gives no blocks is not in that table and is not answered here: a `proc`, `sysfs`,
+  # `devpts`, `mqueue` or `cgroup` mount states no size. A caller who needs every mount the kernel holds reads
+  # `/proc/self/mounts` on Linux or `mount` elsewhere, and gets no size there for those.
   #
   # A tool that can read the table but not every filesystem in it prints the rows it read all the same, and exits
   # non-zero with the one it could not read named on the error stream. Those rows are facts about this host, so a table
