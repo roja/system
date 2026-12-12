@@ -17,6 +17,22 @@ RSpec.describe 'System::CPU.cores' do
     System::CPU.adapter = CpuFixtureAdapter.new(answers)
   end
 
+  # The topology the captured file states, read out of that text rather than from this library: one entry per
+  # processor block, keyed by the processor the kernel names, holding the physical core it belongs to and the package
+  # it sits in. The capture stays the platform's own table, so an expectation here is not this library's answer
+  # written down.
+  def captured_topology(name)
+    fixture(name).split(/\n\s*\n/).to_h do |block|
+      fields = block.lines.filter_map do |line|
+        field, value = line.split(':', 2)
+
+        [field.strip, value.strip] if value
+      end.to_h
+
+      [Integer(fields.fetch('processor')), [Integer(fields.fetch('core id')), Integer(fields.fetch('physical id'))]]
+    end
+  end
+
   # A `typeperf` pass whose readings row stops before the header's last column, which is the shape a read that did not
   # finish gives. Not a captured host: the point is the shape rather than the figures.
   def short_pass
@@ -47,14 +63,19 @@ RSpec.describe 'System::CPU.cores' do
   end
 
   # The identifiers are the kernel's, so a caller sizing work by physical core gets the topology rather than a
-  # position. On the captured host every block states both.
-  it 'answers the physical core and package the kernel states' do
-    present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
+  # position, and every block of the capture is held: a list that read the first block's two identifiers once and
+  # repeated them, or that numbered the cores by position, answers the kernel's figure for one core and its own for
+  # the rest. Both captures are read because the kernel's numbering is not the index in either: the first host numbers
+  # its four logical cores 0, 1, 2 and 4, and the second states 4 and 28 within one package.
+  it 'answers the physical core and package the kernel states for every block it lists' do
+    { 'proc_cpuinfo_linux.txt' => 4, 'proc_cpuinfo_second_package.txt' => 2 }.each do |name, blocks|
+      present(:proc_cpuinfo => fixture(name))
 
-    core = System::CPU.cores.first
+      ours = System::CPU.cores.to_h { |core| [core.index, [core.core_id, core.physical_id]] }
 
-    expect(core.physical_id).to eq(0)
-    expect(core.core_id).to eq(0)
+      expect(ours).to eq(captured_topology(name))
+      expect(ours.length).to eq(blocks)
+    end
   end
 
   # A speed is a live figure, so it is read as the kernel states it and not as a fixed rating.
