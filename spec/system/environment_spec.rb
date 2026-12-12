@@ -376,14 +376,26 @@ RSpec.describe System::Environment do
         expect(described_class.executable_exists?('a-command-no-host-has')).to be(false)
       end
 
-      # A shell runs some names with no file anywhere on the search path, and its own search answers its own name for
-      # them: `command -v cd` prints `cd`. A caller asking whether it may run `cd` is asking a question the route was
-      # answering true for on every host, where the walk a full interpreter makes finds no file and answers false.
-      it 'answers false for a name the shell runs as a builtin, as a full interpreter does' do
+      # A shell runs some names itself, and its own search answers its own name for them: `command -v cd` prints `cd`
+      # and `command -v echo` prints `echo`. What a caller may run is the file, and the two names split here: `cd` is a
+      # builtin with no file on Linux and a file at `/usr/bin/cd` on the BSDs, and `echo` is a builtin beside a
+      # coreutils file on every host, so the expected answer is what this host holds rather than a fixed one. Read from
+      # the mode bits, because this context stubs `File.executable?` to raise.
+      it 'answers what the host holds for the names a shell runs itself' do
         skip 'only a POSIX host has the shell this route runs' unless System::OS.unix?
         skip 'this host cannot read what a child writes' unless ChildOutput.reads?
 
-        expect(described_class.executable_exists?('cd')).to be(false)
+        def host_holds?(name)
+          ENV.fetch('PATH', '').split(File::PATH_SEPARATOR, -1).any? do |directory|
+            path = File.join(directory.empty? ? '.' : directory, name)
+
+            File.file?(path) && File.stat(path).mode.anybits?(0o111)
+          end
+        end
+
+        expect(described_class.executable_exists?('cd')).to be(host_holds?('cd'))
+        expect(described_class.executable_exists?('echo')).to be(host_holds?('echo'))
+        expect(host_holds?('echo')).to be(true)
       end
 
       # A file the shell may read and not execute is the other name a shell's own search can call runnable: bash
