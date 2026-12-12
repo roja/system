@@ -68,11 +68,21 @@ jobs:
 
   # mruby has no loader, so the library reaches it only by being embedded, and the platform string an embedded build
   # states is the one thing nothing inside that interpreter can check. This builds it and compares what it answers with
-  # the runner's own tools, which is the only place the string is proven. One class builds it, so it is required rather
-  # than allowed to fail: a cell that may fail silently proves nothing about the string.
+  # the runner's own tools, which is the only place the string is proven. Both hosts build it: a string held on Linux
+  # alone says nothing about the form a Mac's build states, and the build takes 59 seconds there, which is the cheapest
+  # evidence of the two this cell collects. It is required rather than allowed to fail: a cell that may fail silently
+  # proves nothing about the string.
   mruby:
-    name: MRuby
-    runs-on: ubuntu-latest
+    name: MRuby on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The suffix the platform string ends in on this host, which is the form a full interpreter states there: Linux
+          # names its C library after the platform, and macOS names nothing.
+          - { os: ubuntu-latest, suffix: linux-gnu }
+          - { os: macos-latest, suffix: darwin }
     steps:
       - uses: actions/checkout@v5
 
@@ -92,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          platform="$(uname -m)-linux-gnu"
+          platform="$(uname -m)-${{ matrix.suffix }}"
           binary=$(ruby script/build_mruby.rb --platform "$platform")
           echo "the build answers with $binary, asked for $platform"
           echo "MRUBY_SYSTEM_MRUBY=$binary" >> "$GITHUB_ENV"

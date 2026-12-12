@@ -29,11 +29,11 @@ RSpec.describe 'the answers an embedded build gives' do
     end
   end
 
-  # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
-  # processors, the name the platform gives itself, the platform string the build was asked for, its total memory,
-  # whether it holds an environment at all, and the mount table the same `df -kP` prints here.
+  # The runner's own answers, from tools it states for itself rather than from this library: the processors it states,
+  # the name the platform gives itself, the platform string the build was asked for, its total memory, whether it holds
+  # an environment at all, and the mount table the same `df -kP` prints here.
   def runner_answers
-    { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
+    { 'count' => runner_count.to_s,
       'os' => `uname -s`.strip.downcase,
       'platform' => runner_platform,
       'memory_total' => runner_memory.to_s,
@@ -46,13 +46,29 @@ RSpec.describe 'the answers an embedded build gives' do
   # `--platform` to the build and the same value here, and a cell run by hand falls back to the form the build script
   # itself states, which is this machine's own `uname -m` in it. A build that writes another string, or ignores the
   # argument and writes one of its own, disagrees with this line and is reported.
+  #
+  # The interpreter's own `RUBY_PLATFORM` is not the figure to hold it against: on macOS it carries the kernel version
+  # after the platform, `arm64-darwin24` on a host this form names `arm64-darwin`, so a comparison against it would
+  # report a disagreement on every Mac that is not a fault.
   def runner_platform
     ENV.fetch('MRUBY_SYSTEM_PLATFORM') { "#{`uname -m`.strip}-linux-gnu" }
   end
 
-  # The total memory the kernel states, in bytes, which is the unit `Memory.total_bytes` answers in.
+  # The processors the host states, from the list the kernel keeps one entry in on Linux and from the figure macOS
+  # states for the host: the two routes `CPU.count` takes, each read from the file or the tool the platform itself
+  # provides rather than from anything this library answers.
+  def runner_count
+    return File.read('/proc/cpuinfo').scan(/^processor\s*:/).length if File.exist?('/proc/cpuinfo')
+
+    `sysctl -n hw.ncpu`.strip
+  end
+
+  # The total memory the host states, in bytes, which is the unit `Memory.total_bytes` answers in: the kernel's own sum
+  # on Linux, and `hw.memsize` on macOS, which states bytes already and is not multiplied again.
   def runner_memory
-    File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024
+    return File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024 if File.exist?('/proc/meminfo')
+
+    `sysctl -n hw.memsize`.strip.to_i
   end
 
   # The rows the runner's own `df -kP` prints, counted as the library counts a table: the header states no filesystem,
