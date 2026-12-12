@@ -298,6 +298,24 @@ RSpec.describe 'the platform the suite runs on' do
     {}
   end
 
+  # The size a Mac states for each mount, in bytes, from `df -P`: without `-k` a Mac prints a whole number of 512-byte
+  # blocks, and the header states the unit the host chose, so it is read from there rather than assumed. The mount
+  # point is the last column and may hold a space, and the capacity before it is the only column that carries a `%`, so
+  # the row is anchored on that rather than split.
+  def mac_mount_sizes
+    rows = lines('df', '-P')
+    unit = rows.first.to_s[/\A\S+\s+(\d+)-blocks/, 1]
+    return {} if unit.nil?
+
+    rows.filter_map do |line|
+      match = line.match(/\A.+?\s+(?<blocks>\d+)\s+\d+\s+\d+\s+\d+%\s+(?<point>.+)\z/)
+
+      [named(strip_root(match[:point])), Integer(match[:blocks]) * Integer(unit)] if match
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
   def strip_root(point)
     point.sub(%r{/+\z}, '')
   end
@@ -544,15 +562,28 @@ RSpec.describe 'the platform the suite runs on' do
   # one runner's `/boot/efi` states 109,395,456 bytes, which `df` answered as 106,832 blocks, 109,395,968. So the
   # comparison allows the one block that printing rounds away, and a figure in KiB rather than bytes, or a block count
   # taken for bytes, is a factor of 1024 out of the bound. It is read through `findmnt`, which states
-  # `/proc/self/mountinfo` rather than the `df` table this library parses. A Mac's size is compared with nothing here:
-  # the only second table it keeps is `diskutil`'s volume info, which no example reads, so it is named as unheld rather
-  # than skipped silently.
+  # `/proc/self/mountinfo` rather than the `df` table this library parses.
   it 'reports the size the kernel states for each mount, in bytes' do
     skip 'this host cannot read what a child writes' unless ChildOutput.reads?
     skip 'only Linux states a mount size outside df' unless System::OS.linux?
 
     theirs = platform_mount_sizes
     skip 'this host has no findmnt' if theirs.empty?
+
+    ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.size_bytes] }
+
+    expect(agreed_table(ours, theirs, 'size', :slack => 1024)).to be_empty
+  end
+
+  # A Mac states the same figure in 512-byte blocks, which is the multiply a parse can get wrong: the library asks `df`
+  # for 1024-byte blocks, and a reader that took the count for bytes, or multiplied by the wrong one of the two, is a
+  # factor out of the bound. Each side rounds up to its own unit, so the two figures are at most the larger unit apart
+  # and the comparison allows exactly that, as the Linux one allows its block.
+  it 'reports the size macOS states for each mount, in bytes' do
+    skip 'only a Mac states its table in 512-byte blocks' unless System::OS.osx?
+
+    theirs = mac_mount_sizes
+    skip 'this host states no mount size' if theirs.empty?
 
     ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.size_bytes] }
 
