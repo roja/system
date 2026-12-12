@@ -83,6 +83,17 @@ RSpec.describe PlatformReadings do
     expect(reader.agreed_table(ours, theirs, 'size')).to eq([['/', 1024, 1_048_576]])
   end
 
+  # A table that states a whole number of blocks rounds the figure it cannot state exactly, so the slack is the one
+  # block that printing rounds away and no more: a figure inside it passes, a factor of the unit away does not.
+  it 'allows the block a table rounds away, and no more' do
+    ours = { '/boot/efi' => 109_395_968 }
+    theirs = { '/boot/efi' => 109_395_456 }
+
+    expect(reader.agreed_table(ours, theirs, 'size', :slack => 1024)).to eq([])
+    expect(reader.agreed_table({ '/' => 106_832 }, { '/' => 109_395_456 }, 'size', :slack => 1024))
+      .to eq([['/', 106_832, 109_395_456]])
+  end
+
   # The platform lists filesystems this library leaves out, and one it lists is compared while one it does not is not:
   # a row only one side names says nothing about the other side's answer.
   it 'compares only the rows both tables name' do

@@ -36,16 +36,26 @@ module PlatformReadings
   # @param ours [Hash] this library's answer, keyed by the column both tables name
   # @param theirs [Hash] the platform's answer, keyed the same way
   # @param column [String] what the compared column holds, for the words of a refusal
+  # @param slack [Numeric] what the platform's own printing rounds away, for a figure it states in whole blocks
   # @return [Array<Array(Object, Object, Object)>] one `[key, ours, theirs]` triple per row the two disagree on
   # @raise [NotComparable] where the two tables name no row in common
-  def agreed_table(ours, theirs, column)
+  def agreed_table(ours, theirs, column, slack: 0)
     named = ours.keys & theirs.keys
     raise NotComparable, "the two tables name no row in common, so no #{column} was compared" if named.empty?
 
-    named.reject { |key| ours[key] == theirs[key] }.map { |key| [key, ours[key], theirs[key]] }
+    named.reject { |key| agreed?(ours[key], theirs[key], slack) }.map { |key| [key, ours[key], theirs[key]] }
   end
 
   private
+
+  # Two figures agree when they are the same one, or when they are numbers one printing unit apart rather than a
+  # different figure: a table that states a whole number of blocks rounds what it cannot state exactly, and the slack
+  # is that block. A figure in another unit is a factor of the unit away, so it stays outside the slack.
+  def agreed?(mine, theirs, slack)
+    return mine == theirs if slack.zero?
+
+    mine.is_a?(Numeric) && theirs.is_a?(Numeric) && (mine - theirs).abs <= slack
+  end
 
   # One reading of the platform, refused where the tool stated nothing: a question it did not answer is not an answer.
   def stated(platform, side)
