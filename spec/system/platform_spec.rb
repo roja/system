@@ -97,6 +97,17 @@ RSpec.describe 'the platform the suite runs on' do
     nil
   end
 
+  # The topology the kernel states for one CPU, in the directory the kernel keeps for it, or nil where this host
+  # states none: a container without `/sys` mounted, or a kernel that names no topology for that CPU.
+  def sysfs_topology(index)
+    directory = "/sys/devices/system/cpu/cpu#{index}/topology"
+
+    [Integer(File.read(File.join(directory, 'core_id'))),
+     Integer(File.read(File.join(directory, 'physical_package_id')))]
+  rescue SystemCallError, ArgumentError
+    nil
+  end
+
   # A tool whose output names paths runs under the UTF-8 locale the library uses, because a path is whatever bytes
   # the host keeps for it and it is the locale that decides whether those bytes can be written at all: under `LANG=C`
   # these tools print `/Volumes/Donne?es` for a volume named `Données`, and the comparison would then hide a library
@@ -312,22 +323,28 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::CPU.cores.length).to eq(Integer(platform_count[/\d+/]))
   end
 
-  # Linux is the only platform that states a per-core topology, so it is the only one that can be held against a tool
-  # that prints it. BusyBox carries no lscpu and the Alpine and container jobs run there, so a host without it says so
-  # rather than failing a right answer for the host it happens to be.
-  it 'reports the physical core and package lscpu reports, where the host has lscpu' do
+  # Linux is the only platform that states a per-core topology, and the kernel states it through two interfaces: the
+  # `/proc/cpuinfo` block this library parses, and each CPU's own sysfs directory. They are the same two fields
+  # through different files, so a parse that slipped a block boundary, read another key or answered the first block's
+  # pair on every core disagrees here.
+  #
+  # `lscpu` is not the oracle for this: its `CORE` column renumbers the cores contiguously rather than stating the
+  # kernel's own id, which this host shows, where CPU 3's `core id` is 4 and `lscpu` prints 3 for the same CPU. The
+  # example this replaced read `rows.first`, where the two numberings coincide at 0.
+  it 'reports the physical core and package the kernel states for each CPU, in its own directory' do
     skip 'not a Linux host' unless System::OS.linux?
-    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
 
-    rows = lscpu_rows
-    skip 'this host has no lscpu, or it printed no per-CPU rows' if rows.nil? || rows.empty?
+    cores = System::CPU.cores
+    theirs = cores.filter_map do |core|
+      topology = sysfs_topology(core.index)
 
-    index, core_id, physical_id = rows.first.first(3).map { |field| Integer(field) }
-    core = System::CPU.cores.fetch(index)
+      [core.index, topology] if topology
+    end.to_h
+    skip 'this host states no per-CPU topology' if theirs.empty?
 
-    expect(core.index).to eq(index)
-    expect(core.core_id).to eq(core_id)
-    expect(core.physical_id).to eq(physical_id)
+    ours = cores.to_h { |core| [core.index, [core.core_id, core.physical_id]] }
+
+    expect(agreed_table(ours, theirs, 'physical core and package')).to be_empty
   end
 
   # A speed is live, so it is not compared as an equality with a reading taken beside it: this host read 1653.952 MHz
