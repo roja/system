@@ -46,6 +46,36 @@ module PlatformReadings
     named.reject { |key| agreed?(ours[key], theirs[key], slack) }.map { |key| [key, ours[key], theirs[key]] }
   end
 
+  # A comparison for a table whose figures the platform states twice, once on either side of this library's own read.
+  # A point that states the same figure both times is holding still, and is compared against the figure the answer
+  # between those two readings states. A point that states two figures is one whose size is not fixed at the moment it
+  # describes, so it is not the fact these examples test: it is left out rather than held to either statement.
+  #
+  # The points at rest have to outnumber the ones that moved, because a table whose figures all move has nothing left
+  # to compare and would report a pass by comparing nothing, which is the fault `agreed_table` refuses for two tables
+  # that share no row.
+  #
+  # @param ours [Hash] this library's answer, keyed by the column both tables name
+  # @param before [Hash] the platform's table, read before this library was asked
+  # @param after [Hash] the platform's table, read after this library was asked
+  # @param column [String] what the compared column holds, for the words of a refusal
+  # @param slack [Numeric] what the platform's own printing rounds away, for a figure it states in whole blocks
+  # @return [Array<Array(Object, Object, Object)>] one `[key, ours, theirs]` triple per row the two disagree on
+  # @raise [NotComparable] where the platform held still for no more points than it moved, or where the points at rest
+  #   name no row in common with this library's answer
+  def agreed_table_between_readings(ours, before, after, column, slack: 0)
+    named = before.keys & after.keys
+    at_rest, moved = named.partition { |key| agreed?(before[key], after[key], slack) }
+
+    if at_rest.size <= moved.size
+      raise NotComparable, "the platform's two readings moved #{moved.size} of the #{named.length} #{column}s it " \
+                           "states and held still for #{at_rest.size}, so the #{column}s at rest do not outnumber " \
+                           'the ones that moved'
+    end
+
+    agreed_table(ours, after.slice(*at_rest), column, :slack => slack)
+  end
+
   private
 
   # Two figures agree when they are the same one, or when they are numbers one printing unit apart rather than a
