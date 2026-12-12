@@ -57,7 +57,7 @@ class System
         # The table is read as bytes: a path is whatever bytes the host keeps for it, and the process's encoding need
         # not be the one they are in. Under `LANG=C` a mount point a user named in their own alphabet arrives as
         # US-ASCII-tagged bytes, and matching that raises ArgumentError before any row is read.
-        table.dup.force_encoding(Encoding::BINARY).lines.filter_map { |line| mount_of_df(line.chomp) }
+        Helpers::Text.binary(table).lines.filter_map { |line| mount_of_df(line.chomp) }
       end
 
       def mount_of_df(line)
@@ -76,6 +76,8 @@ class System
       # The bytes of a name as a String a caller can use: UTF-8 where they are UTF-8, and with the undecodable bytes
       # replaced where they are not, so a name is never handed out in an encoding that raises when it is printed.
       def name(bytes)
+        return bytes.dup unless defined?(Encoding)
+
         name = bytes.dup.force_encoding(Encoding::UTF_8)
 
         name.valid_encoding? ? name : name.scrub
