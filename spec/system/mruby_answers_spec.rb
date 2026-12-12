@@ -53,9 +53,14 @@ RSpec.describe 'the answers an embedded build gives' do
   end
 
   # Whether the runner's own shell finds `ls` on the search path, which is the same question the library puts to a
-  # shell on a host that cannot test a file itself.
+  # shell on a host that cannot test a file itself. The shell is started with no shell of this one's between it and the
+  # command, so the answer is the shell's own rather than a reading of this interpreter's word splitting.
   def runner_exec_ls?
-    !`command -v ls`.strip.empty?
+    output = IO.popen(['sh', '-c', 'command -v ls'], :err => File::NULL, &:read).to_s
+
+    !output.strip.empty?
+  rescue SystemCallError
+    skip 'this host has no shell to ask the search path of'
   end
 
   it 'reports a build whose platform contradicts the runner, naming both answers' do
