@@ -28,6 +28,23 @@ module PlatformReadings
     paired(before, ours, after).map { |low, mine, high| [mine, [low, high].min - slack, [low, high].max + slack] }
   end
 
+  # A comparison for a table: two answers keyed by the same column, where the column beside the key has to be the same
+  # figure on both sides. A key only one side names is not compared, because a platform's table lists filesystems this
+  # library leaves out and the difference is a fact about the two tables rather than a fault; a table that shares no
+  # key with the other is refused, because comparing no row is not a small pass.
+  #
+  # @param ours [Hash] this library's answer, keyed by the column both tables name
+  # @param theirs [Hash] the platform's answer, keyed the same way
+  # @param column [String] what the compared column holds, for the words of a refusal
+  # @return [Array<Array(Object, Object, Object)>] one `[key, ours, theirs]` triple per row the two disagree on
+  # @raise [NotComparable] where the two tables name no row in common
+  def agreed_table(ours, theirs, column)
+    named = ours.keys & theirs.keys
+    raise NotComparable, "the two tables name no row in common, so no #{column} was compared" if named.empty?
+
+    named.reject { |key| ours[key] == theirs[key] }.map { |key| [key, ours[key], theirs[key]] }
+  end
+
   private
 
   # One reading of the platform, refused where the tool stated nothing: a question it did not answer is not an answer.

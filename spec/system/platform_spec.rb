@@ -230,6 +230,47 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
+  # The device `mount` names for each point its table lists. A row of its output is the device, `on`, and the point,
+  # so the column the mount-point comparison discards is read here. A device is one name and not a path, so a name
+  # holding a space (`map auto_home` on a Mac) is compared as the host wrote it.
+  def platform_mount_devices
+    return {} unless System::OS.unix?
+
+    localised_lines('mount').filter_map do |line|
+      match = line.match(/\A(?<device>.+?) on (?<point>.+?)(?: type \S+)? \(/)
+
+      [named(strip_root(match[:point])), named(match[:device])] if match
+    end.to_h
+  end
+
+  # The size the kernel states for each mount, in bytes, from `findmnt`, which reads `/proc/self/mountinfo` rather than
+  # the table this library reads. `-l` lists one mount on each line rather than as a tree, and `-b` states bytes, so a
+  # parse that took the used figure for the size, or a block count for bytes, disagrees here.
+  def platform_mount_sizes
+    lines('findmnt', '-b', '-l', '-o', 'TARGET,SIZE').filter_map do |line|
+      point, size = line.split
+
+      [named(strip_root(point)), Integer(size)] if size.to_s.match?(/\A\d+\z/)
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
+  # The size Windows states for each drive's volume, from the class the drive list is read from. A drive substituted
+  # for a directory or mapped to a share has no volume behind its letter and states no size here either, so it is left
+  # out rather than compared against nothing.
+  def platform_drive_sizes
+    query = '(Get-CimInstance Win32_LogicalDisk) | ForEach-Object { "$($_.DeviceID)|$($_.Size)" }'
+
+    lines('powershell', '-NoProfile', '-NonInteractive', '-Command', query).filter_map do |line|
+      device, size = line.split('|')
+
+      [device, Integer(size)] if size.to_s.match?(/\A\d+\z/)
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
   def strip_root(point)
     point.sub(%r{/+\z}, '')
   end
@@ -451,6 +492,49 @@ RSpec.describe 'the platform the suite runs on' do
 
     expect(ours).to include('') if System::OS.unix?
     expect(ours - theirs).to be_empty
+  end
+
+  # The device is the first column of every row of the table this library reads, and only the mount point was held: a
+  # row whose device was its own mount point passed every runner. `mount` states the pair on one line, so the column
+  # its parse discards is the one compared here, and `df`'s device is compared with it on the points both name.
+  it 'reports the device mount names for each mount point it lists' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+    skip 'Windows keeps no mount table' if System::OS.windows?
+
+    ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), named(mount.device)] }
+
+    expect(agreed_table(ours, platform_mount_devices, 'device')).to be_empty
+  end
+
+  # A size is fixed at the moment a filesystem is mounted, so the kernel's own figure has to agree exactly rather than
+  # within a bound. It is read through `findmnt`, which states `/proc/self/mountinfo` rather than the `df` table this
+  # library parses. A Mac's size is compared with nothing here: the only second table it keeps is `diskutil`'s volume
+  # info, which no example reads, so it is named as unheld rather than skipped silently.
+  it 'reports the size the kernel states for each mount, in bytes' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+    skip 'only Linux states a mount size outside df' unless System::OS.linux?
+
+    theirs = platform_mount_sizes
+    skip 'this host has no findmnt' if theirs.empty?
+
+    ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.size_bytes] }
+
+    expect(agreed_table(ours, theirs, 'size')).to be_empty
+  end
+
+  # Windows states a volume's size in the class its drive list comes from, and the reader answers the size the volume
+  # behind the letter states, so the two are the same figure through two interfaces. A drive with no volume states no
+  # size on either side and is compared nowhere, which is what the drive example above already holds.
+  it 'reports the size Windows states for each drive that holds a volume' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+    skip 'only Windows names a volume by drive letter' unless System::OS.windows?
+
+    theirs = platform_drive_sizes
+    skip 'this host states no volume size' if theirs.empty?
+
+    ours = System::Filesystem.mounts.to_h { |mount| [named(mount.device), mount.size_bytes] }
+
+    expect(agreed_table(ours, theirs, 'size')).to be_empty
   end
 
   # A volume whose name is in the user's own alphabet is where the locale shows: under `LANG=C` macOS `df` printed
