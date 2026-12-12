@@ -384,6 +384,41 @@ RSpec.describe System::Environment do
         expect(System::Helpers::Child).not_to have_received(:run)
       end
     end
+
+    # Every example above walks a search path it wrote itself, so the route a full interpreter takes is held against no
+    # host's own search: a walk agreeing only with its own probes would stay green while this library and the shell
+    # disagreed about what a path holds. The host's search is asked here, over the path this process was given.
+    context 'against the search the host makes itself' do
+      before { skip 'this host cannot read what a child writes' unless ChildOutput.reads? }
+
+      # The search this host makes of the path it was given: `command -v`, which POSIX's `command` specifies as the
+      # test of what a shell would run, through the shell a UNIX host starts children through, and `where`, which is
+      # the search Windows makes of `PATH` and `PATHEXT`.
+      def host_finds?(name)
+        found = if System::OS.windows?
+                  System::Helpers::Child.run('where', name)
+                else
+                  System::Helpers::Child.run('sh', '-c', 'command -v "$1"', 'sh', name)
+                end
+
+        !found.to_s.strip.empty?
+      end
+
+      # A name every host of its class carries, the same name in another case, and one no host has. The case is where
+      # a library that folded a name would answer true for one the host has nothing to run, and the answer asserted is
+      # the host's rather than a boolean written here, so a volume that ignores case and one that does not both hold.
+      it "agrees with the host's own search of the path this process was given" do
+        wanted = System::OS.windows? ? 'cmd' : 'ls'
+        skip 'this host states no search of its own' unless host_finds?(wanted)
+
+        [wanted, wanted.upcase, 'a-command-no-host-has'].each do |name|
+          stated = host_finds?(name)
+          ours = described_class.executable_exists?(name)
+
+          expect(ours).to eq(stated), "#{name}: the host's own search says #{stated}"
+        end
+      end
+    end
   end
 
   # A host with no environment at all is the shape `exist?` guards against, and no interpreter to hand is one: this
