@@ -137,15 +137,22 @@ RSpec.describe System::Helpers::Child do
       expect(Shellwords.split(described_class.send(:quoted, arguments))).to eq(arguments)
     end
 
-    # The shell a host starts a command through is not always a POSIX one: `IO.popen` with a string runs through
-    # `cmd.exe` on Windows, where a single quote is a character rather than a quote. No cell runs an embedded build
-    # there, so this is the only place that host is asked, and it asks a tool whose answer is the argument back.
-    it 'passes each argument through as one word where the shell is cmd' do
+    # The shell a host starts a command through is not always a POSIX one: `cmd` reads a single quote as a character,
+    # so the first quoted argument reaches it as `''C:'` and nothing it names is run. That is what the Windows runners
+    # show, and the route answers nothing there rather than the error line the shell writes, which a parser would read
+    # as a tool that printed something.
+    it 'answers nothing where the shell is cmd, rather than a command it mangles' do
       skip 'only a Windows host starts its children through cmd' unless System::OS.windows?
 
-      output = described_class.send(:popen_capture, {}, [RbConfig.ruby, '-e', 'print "one two"'], 30)
+      expect(described_class.send(:popen_capture, {}, [RbConfig.ruby, '-e', 'print 42'], 30)).to be_nil
+    end
 
-      expect(output).to eq('one two')
+    # The same refusal on a host that is not Windows, since the host this states runs the suite once a pull request and
+    # the others would wait for one to be that host.
+    it 'answers nothing for a Windows host, whatever host this is' do
+      allow(System::OS).to receive(:windows?).and_return(true)
+
+      expect(described_class.send(:popen_capture, {}, ['printf', '%s', 'one two'], 10)).to be_nil
     end
   end
 end

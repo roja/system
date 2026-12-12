@@ -128,7 +128,14 @@ class System
         #
         # That interpreter keeps no `Process.kill`, so a tool that overruns is not killed here: closing the pipe is the
         # only end this start can give it, and a caller still learns the tool overran from the {TimedOut}.
+        #
+        # The quoting above is a POSIX shell's, and a host whose shell is `cmd` reads it differently: `cmd` treats a
+        # single quote as a character, so the first quoted argument arrives as `''C:'` and the command is not one it can
+        # run. This start therefore answers nothing on Windows rather than handing the shell a line it mangles, and a
+        # caller answers nil, which is what it answers for a host that states nothing.
         def popen_capture(environment, command, deadline)
+          return nil if System::OS.windows?
+
           io = IO.popen("#{environment_words(environment)}#{quoted(command)} 2>&1")
 
           collect_popen(io, command, deadline)
