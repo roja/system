@@ -229,4 +229,26 @@ RSpec.describe 'System::CPU.cores' do
 
     expect(System::CPU.cores.length).to eq(System::CPU.count)
   end
+
+  # The one speed a Mac states belongs to the package, and only a presented host held that: the example above hands the
+  # adapter the answers it expects, so a library that attached the platform's clock to every core stayed green while
+  # telling a caller a per-core figure macOS does not state. `sysctl -n hw.cpufrequency` is the clock macOS does state,
+  # in Hz, once for the whole package on an Intel Mac, and on Apple silicon the key does not exist at all. Either way
+  # there is no figure for a core to answer, which is what the method documents, and a figure the platform states once
+  # for the package is the rating that comment refuses as a substitute for a live speed.
+  describe 'the clock a Mac states' do
+    # What the host's own tool states, read without a shell and under the C locale, as this suite reads a tool.
+    def stated(*command)
+      IO.popen({ 'LC_ALL' => 'C' }, command, :err => File::NULL, &:read).to_s.strip
+    end
+
+    it 'answers no speed for a core, on a host that states its clock once for the package' do
+      skip 'this host is not a Darwin one' unless System::OS.osx?
+
+      clock = stated('sysctl', '-n', 'hw.cpufrequency')
+
+      expect(System::CPU.cores.map(&:mhz)).to all(be_nil)
+      expect(clock.split.length).to be <= 1
+    end
+  end
 end
