@@ -43,12 +43,15 @@ environment at all: that reader answers `nil` there, which is the answer it docu
   `exist?` tells the truth there now, and `executable_exists?` stops naming a command missing from a path it is on.
 - **The search path on an embedded build.** `System::Environment.executable_exists?` answered `nil` for every name
   there, because that interpreter carries no `File.executable?` and nothing in the library could tell a program from a
-  file that is only readable. The shell such a host starts its children through can make that test itself, so a name
-  with no separator now answers true or false through one child, `command -v`, which is the search a shell makes. A
-  name holding a separator is the file the caller named rather than a name to search for: it is still the file this
-  interpreter tests, and the answer is `nil` where it cannot test one, rather than one child started for every
-  directory of a search path the name was never on. On a full interpreter the answer is unchanged, and no child is
-  started for it.
+  file that is only readable. The shell such a host starts its children through is the one thing there that knows what a
+  search path holds, so a name with no separator now answers true or false through one child, which walks the path
+  inside that shell and answers the first entry holding a file this process may run. The shell's own search is not
+  asked for it: `command -v` names a builtin, which a shell runs with no file on the path at all, so `cd` answered true
+  where a full interpreter answers false, and `echo` and `test` answered the builtin's name where the walk finds the
+  file beside them. A name holding a separator is the file the caller named rather than a name to search for: it is
+  still the file this interpreter tests, and the answer is `nil` where it cannot test one, rather than one child started
+  for every directory of a search path the name was never on. On a full interpreter the answer is unchanged, and no
+  child is started for it.
 - **The mount table on an embedded build.** `System::Filesystem.mounts` raised `NoMethodError` there, because the
   child it reads a table through was started with `Process.spawn`, and that interpreter has `IO.popen` instead. The two
   starts answer the same output: where one runs the program itself, the other runs it through the shell, with every

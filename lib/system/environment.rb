@@ -227,15 +227,19 @@ class System
     # `File.executable?`.
     #
     # The name is handed to the child as an argument rather than written into the command, so a name holding the
-    # shell's own punctuation is read back as the one word it is. `command -v` answers nothing for a name the shell
-    # would not run, which is what a file that is only readable is, and nothing for a name no directory on the path
-    # holds.
+    # shell's own punctuation is read back as the one word it is. The shell's own search is not asked, because the name
+    # a shell runs is not always a file a caller may run: a builtin answers its own name with no file on the path at
+    # all, and `echo` and `test` answer theirs where coreutils files of both names sit beside them. The walk below is
+    # the one a full interpreter makes, run by the child instead.
     #
     # @param [String] command
     # @return [true, false, nil] nil where no child could be read at all, so the host stated nothing either way.
     # @since 2.0.0
     def shell_finds?(command)
-      found = Helpers::Child.run('sh', '-c', 'command -v "$1"', 'sh', command)
+      found = Helpers::Child.run('sh', '-c', 'set -f; IFS=:; for d in $PATH; do ' \
+                                             'f="${d:-.}/$1"; [ -f "$f" ] && [ -x "$f" ] && ' \
+                                             '{ printf %s "$f"; exit 0; }; done; exit 1',
+                                 'sh', command)
 
       found && !found.strip.empty?
     end
