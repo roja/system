@@ -85,7 +85,7 @@ System::Memory.total_bytes     # => Bytes this process can be given: the host's 
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say
 System::Uptime.seconds         # => Seconds since this host booted, or nil where no path can answer
 System::LoadAverage.one_minute # => Load over the last minute, and five_minutes and fifteen_minutes beside it
-System::Filesystem.mounts      # => Each mounted filesystem's device, mount point and size in bytes
+System::Filesystem.mounts      # => Each filesystem's device, mount point and size in bytes, where the host states one
 
 System::Environment.exist?("HOME")             # => Is HOME set in this process's environment?
 System::Environment.path                       # => The PATH this process was given

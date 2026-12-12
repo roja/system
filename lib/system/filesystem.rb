@@ -3,12 +3,16 @@
 require 'system'
 
 class System
-  # The filesystems the current host has mounted.
+  # The filesystems the current host has mounted and can state a size for.
   #
   # `df -P` states each filesystem on one line, with its device, its mount point and its size in 1024-byte blocks,
   # and is the one table that carries all three on both Linux and macOS. Windows names a drive by its letter, and
   # states its volume's size in bytes where there is a volume behind the letter. A host whose table cannot be read
   # answers nil, because an empty list would say nothing is mounted, which is not what a failed read means.
+  #
+  # A filesystem the kernel gives no blocks is not in that table and is not answered here: a `proc`, `sysfs`,
+  # `devpts`, `mqueue` or `cgroup` mount states no size. A caller who needs every mount the kernel holds reads
+  # `/proc/self/mounts` on Linux or `mount` elsewhere, and gets no size there for those.
   #
   # A tool that can read the table but not every filesystem in it prints the rows it read all the same, and exits
   # non-zero with the one it could not read named on the error stream. Those rows are facts about this host, so a table
@@ -33,7 +37,7 @@ class System
       # @since 1.0.0
       attr_writer :adapter
 
-      # Every mounted filesystem of this host.
+      # Every filesystem of this host that states a size, which is each one `df` lists.
       #
       # @return [Array<Filesystem::Mount>, nil] nil when the platform tool cannot be read.
       # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
