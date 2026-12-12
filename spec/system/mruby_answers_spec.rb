@@ -29,11 +29,11 @@ RSpec.describe 'the answers an embedded build gives' do
     end
   end
 
-  # The runner's own answers, from tools it states for itself rather than from this library: the kernel's list of
-  # processors, the name the platform gives itself, the platform string the build was asked for, its total memory,
-  # whether it holds an environment at all, and the mount table the same `df -kP` prints here.
+  # The runner's own answers, from tools it states for itself rather than from this library: the processors it states,
+  # the name the platform gives itself, the platform string the build was asked for, its total memory, whether it holds
+  # an environment at all, and the mount table the same `df -kP` prints here.
   def runner_answers
-    { 'count' => File.read('/proc/cpuinfo').scan(/^processor\s*:/).length.to_s,
+    { 'count' => runner_count.to_s,
       'os' => `uname -s`.strip.downcase,
       'platform' => runner_platform,
       'memory_total' => runner_memory.to_s,
@@ -44,15 +44,40 @@ RSpec.describe 'the answers an embedded build gives' do
 
   # The platform string this runner asked the build for, which nothing inside the interpreter can check: the job passes
   # `--platform` to the build and the same value here, and a cell run by hand falls back to the form the build script
-  # itself states, which is this machine's own `uname -m` in it. A build that writes another string, or ignores the
+  # itself states, which is this host's own machine and platform. A build that writes another string, or ignores the
   # argument and writes one of its own, disagrees with this line and is reported.
+  #
+  # The form is the project's own and no interpreter states it whole: it is the machine, then the platform, then the C
+  # library where the platform names one, and it carries no kernel version. So `RUBY_PLATFORM` is not the figure to hold
+  # it against: it names no C library on Linux (`x86_64-linux`) and adds a kernel version on macOS (`arm64-darwin24`),
+  # and a comparison against either would report a disagreement that is not a fault.
   def runner_platform
-    ENV.fetch('MRUBY_SYSTEM_PLATFORM') { "#{`uname -m`.strip}-linux-gnu" }
+    ENV.fetch('MRUBY_SYSTEM_PLATFORM') { host_platform }
   end
 
-  # The total memory the kernel states, in bytes, which is the unit `Memory.total_bytes` answers in.
+  # The form the build script states when nothing names one: this host's machine and its platform, with the C library
+  # Linux names after it.
+  def host_platform
+    platform = `uname -s`.strip.casecmp?('darwin') ? 'darwin' : 'linux-gnu'
+
+    "#{`uname -m`.strip}-#{platform}"
+  end
+
+  # The processors the host states, from the list the kernel keeps one entry in on Linux and from the figure macOS
+  # states for the host: the two readings the library takes on these hosts, each read from the file or the tool the
+  # platform itself provides rather than from anything this library answers.
+  def runner_count
+    return File.read('/proc/cpuinfo').scan(/^processor\s*:/).length if File.exist?('/proc/cpuinfo')
+
+    `sysctl -n hw.ncpu`.strip
+  end
+
+  # The total memory the host states, in bytes, which is the unit `Memory.total_bytes` answers in: the kernel's own sum
+  # on Linux, and `hw.memsize` on macOS, which states bytes already and is not multiplied again.
   def runner_memory
-    File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024
+    return File.read('/proc/meminfo')[/^MemTotal:\s+(\d+) kB$/, 1].to_i * 1024 if File.exist?('/proc/meminfo')
+
+    `sysctl -n hw.memsize`.strip.to_i
   end
 
   # The rows the runner's own `df -kP` prints, counted as the library counts a table: the header states no filesystem,
@@ -159,9 +184,21 @@ RSpec.describe 'the answers an embedded build gives' do
     expect(status.exitstatus).to eq(0), output
     build = answers(output)
 
+    # Every fact the program prints has to arrive: the comparison walks the build's keys, so a build that stopped
+    # printing one would be read as agreeing about it on every host.
+    expect(build.keys).to match_array(printed_facts)
+
     # The available memory and the load average move while the two are read, so they are held to the shape a reading
-    # has rather than to a figure: a reader that answered nothing is the fault these lines would catch.
-    expect(build['memory_available'].to_i).to be_positive
+    # has rather than to a figure: a reader that answered nothing is the fault these lines would catch. Available memory
+    # is also a figure macOS states through nothing the library reads, and the answer documented there is nil, which a
+    # build prints as an empty value: so the shape is a positive count on the hosts that state one and that empty value
+    # on the host whose documentation says none, and a build answering the other one is caught either way. The host is
+    # asked rather than this library, since a reading held to the code that reads it holds nothing.
+    if File.exist?('/proc/meminfo')
+      expect(build['memory_available'].to_i).to be_positive
+    else
+      expect(build['memory_available']).to eq('')
+    end
     expect(build['load_one'].to_f).not_to be_negative
 
     # An embedded build carries no `File.executable?`, so the search is the shell's own, one child run, and the answer
@@ -179,5 +216,10 @@ RSpec.describe 'the answers an embedded build gives' do
     # than as a self-check that counted one too many.
     expect(disagreements(:build => build, :runner => runner_answers)).to eq([])
     expect(disagreements(:build => build.merge('os' => 'nowhere'), :runner => runner_answers).length).to eq(1)
+
+    # The platform string is the fact this job exists for, so it is held to the same treatment here rather than only in
+    # the run that demonstrated it: handed a string the runner is not, the comparison names both answers.
+    expect(disagreements(:build => { 'platform' => 'nowhere' }, :runner => runner_answers))
+      .to eq(["platform: the build answered \"nowhere\", the runner says \"#{runner_platform}\""])
   end
 end
