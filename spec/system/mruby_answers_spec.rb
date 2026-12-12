@@ -190,11 +190,11 @@ RSpec.describe 'the answers an embedded build gives' do
 
     # The available memory and the load average move while the two are read, so they are held to the shape a reading
     # has rather than to a figure: a reader that answered nothing is the fault these lines would catch. Available memory
-    # is also a figure macOS states through nothing the library reads, and the answer documented there is nil, which a
-    # build prints as an empty value: so the shape is a positive count on the hosts that state one and that empty value
-    # on the host whose documentation says none, and a build answering the other one is caught either way. The host is
-    # asked rather than this library, since a reading held to the code that reads it holds nothing.
-    if File.exist?('/proc/meminfo')
+    # is a figure a host states through a child, `/proc/meminfo` on Linux and the counters `vm_stat` prints on macOS,
+    # and an embedded build reaches both through its one child route: so the shape is a positive count on a host that
+    # states one and the empty value on a host that states none, and a build answering the other one is caught either
+    # way. The host is asked rather than this library, since a reading held to the code that reads it holds nothing.
+    if File.exist?('/proc/meminfo') || File.executable?('/usr/bin/vm_stat')
       expect(build['memory_available'].to_i).to be_positive
     else
       expect(build['memory_available']).to eq('')
