@@ -16,13 +16,26 @@ require 'rspec/core/formatters/base_formatter'
 # as well, whatever its own `register` line says, and the pending list is a page of text on every host that is not
 # Windows. The count it holds stays in the summary, and the documentation formatter the JRuby on Windows job runs still
 # prints each example as it starts, which is what the log of a run that wedged is read for.
+#
+# The list itself is printed where nobody can reconstruct it: a container or a virtual machine runs the suite with tools
+# this project does not claim, and which examples skipped there and why is a question the count cannot answer, so a step
+# on such a host sets `SPEC_PENDING_LIST` and the fourth notification is subscribed for it. A count and the list behind
+# it are different facts, and the one a green run needs is the count.
 class QuietFormatter < RSpec::Core::Formatters::BaseFormatter
-  RSpec::Core::Formatters.register self, :dump_failures, :dump_summary, :seed
+  RSpec::Core::Formatters.register self, :dump_failures, :dump_summary, :seed, :dump_pending
 
   def dump_failures(notification)
     return if notification.failure_notifications.empty?
 
     output.puts notification.fully_formatted_failed_examples
+  end
+
+  # The examples that skipped and the reason each gave, on a host whose step asked for them: a skip is invisible in the
+  # summary, which counts it beside a pass.
+  def dump_pending(notification)
+    return unless ENV['SPEC_PENDING_LIST']
+
+    output.puts notification.fully_formatted_pending_examples
   end
 
   def dump_summary(summary)
