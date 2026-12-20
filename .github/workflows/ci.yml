@@ -191,7 +191,7 @@ jobs:
       # interpreter and rspec and is far below the host's own figure, so the oracle and the library are both asked the
       # smaller number.
       - name: The suite inside a container with a memory limit and a cpuset
-        run: docker run --rm -e SPEC_TIERS=fast,slow --memory=512m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 sh -c 'gem install rspec --no-document && rspec spec'
+        run: docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 --memory=512m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 sh -c 'gem install rspec --no-document && rspec spec'
 
       # The artefact, not the checkout: the packaging check builds the gem, installs it into an empty gem directory and
       # runs the README example against it, here inside an image that has never seen this tree or its Gemfile.
@@ -209,7 +209,7 @@ jobs:
       # this gem claims, but every answer the library gives there should still be right. Two platform checks assumed
       # GNU tools; the suite failed in two examples on this image until it stopped assuming them.
       - name: The suite in an Alpine image
-        run: docker run --rm -e SPEC_TIERS=fast,slow -v "$PWD:/app" -w /app ruby:3.4-alpine sh -c 'gem install rspec --no-document && rspec spec'
+        run: docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 -v "$PWD:/app" -w /app ruby:3.4-alpine sh -c 'gem install rspec --no-document && rspec spec'
 
   head:
     name: Ruby head
@@ -402,6 +402,10 @@ jobs:
             export PATH
             SPEC_TIERS=fast,slow
             export SPEC_TIERS
+            # This host's tools are not the three this project claims, so which examples skipped here is a fact the
+            # count cannot carry; the formatter prints the list when asked.
+            SPEC_PENDING_LIST=1
+            export SPEC_PENDING_LIST
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?, System::Memory.total_bytes].inspect'
             $ruby /usr/local/bin/rspec spec
