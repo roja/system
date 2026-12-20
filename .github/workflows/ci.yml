@@ -14,10 +14,11 @@ on:
 
 # Every job carries a deadline, because a job with none inherits six hours, and a wedged job is not a slow one: the run
 # never reaches a conclusion, so the badge spins, a required job holds the merge, and `hidden.yml` cannot read the run
-# at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded over the twelve runs
-# to `badcd60`, rounded up to five minutes and never below ten, so a wedge ends inside two runs of a healthy one. The
-# four jobs beside this file carry the same ten, and the two bounds that predate that record keep their own figures:
-# `mruby`'s fifteen, and `jruby-windows`' thirty, which is below twice its record and says in its own comment why.
+# at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded, rounded up to five
+# minutes and never below ten, so a wedge ends inside two runs of a healthy one. The twelve runs to `badcd60` are the
+# census those figures came from. The four jobs beside this file carry the same ten, and two bounds keep a figure of
+# their own: `mruby`'s fifteen, and `jruby-windows`' fifty-five, which is the same rule read from a pass measured after
+# both tiers came to that job, and which states its case in its own comment.
 jobs:
   test:
     name: Ruby ${{ matrix.ruby }} on ${{ matrix.os }}
@@ -303,14 +304,17 @@ jobs:
     # This job once ran for 99 minutes without finishing: a start of a child there can block with no deadline, and the
     # example waiting on it waited with it, so this bound kills a wedged run rather than a slow one.
     #
-    # It must not end a run that is still working, and the old bound did: the suite takes about thirteen minutes on this
-    # platform where it takes under two on the others, and one runner took eighteen minutes and thirteen seconds, which
-    # the fifteen it had would have ended. Thirty is well above the slowest pass measured and still ends the runaway
-    # above.
+    # It must not end a run that is still working, and an earlier bound did: the suite takes about two minutes under
+    # CRuby on Linux and macOS, three to seven on the Windows cells, and up to twenty-five under this JVM here, where a
+    # runner took eighteen minutes and thirteen seconds against the fifteen it then had.
     #
-    # A cancelled job cancels the run's conclusion, so a run whose only fault was this platform's speed read
-    # `cancelled` while the other twenty-four jobs were green.
-    timeout-minutes: 30
+    # Both tiers run in this job now, as in every job that runs the suite, and the pass grew with them: 25 minutes
+    # 2 seconds on 20 December, 83 per cent of the thirty it then had, so one slow runner would have cancelled a working
+    # pass. A cancelled job is a job that did no work, which `script/allowed_failures.rb` counts as one and a green
+    # badge hides. Twice that pass, rounded up to five, is 55, and it sits under the sixty a wedge is caught inside.
+    #
+    # A run here has also read `cancelled` outright, with its other twenty-four jobs green.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
 
