@@ -120,7 +120,7 @@ RSpec.describe System::Helpers::Child do
       expect(output).to eq('one two')
     end
 
-    it 'refuses a tool that overruns, saying it was left to end on its own' do
+    it 'refuses a tool that overruns, saying it was left to end on its own', :slow do
       expect { described_class.send(:popen_capture, {}, ['sh', '-c', 'sleep 5'], 0.2) }
         .to raise_error(System::Helpers::Child::TimedOut, /left to end on its own/)
     end

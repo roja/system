@@ -1,0 +1,4 @@
+# A passing run prints the summary, and a failing one prints the example, its message and its backtrace; see
+# `spec/support/quiet_formatter.rb` for why the per-example output is not worth its bytes here.
+--require support/quiet_formatter
+--format QuietFormatter

@@ -9,7 +9,7 @@ require 'fileutils'
 # check below is what a release runs, so these examples feed it the faults it exists to catch rather than trusting it
 # because it passes: a CHANGELOG that has fallen behind the version, a tag citing a version nobody could install, and a
 # version already published.
-RSpec.describe 'the release check' do
+RSpec.describe 'the release check', :slow do
   # The tree under test, whose own copy of the check is the one every example runs.
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path

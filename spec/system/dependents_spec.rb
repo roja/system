@@ -9,7 +9,7 @@ require 'fileutils'
 # whose calls answer something else and check that it refuses rather than printing ok. The gems are stand-ins that make
 # the same call as the three published ones, because the check's own table is what is under test here; the real three
 # run against this tree in CI.
-RSpec.describe 'the dependents check' do
+RSpec.describe 'the dependents check', :slow do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end

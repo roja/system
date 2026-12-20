@@ -13,7 +13,7 @@ require 'tmpdir'
 # disk, git records only whether a file is executable, and the read and write bits of a working copy are its umask's. So
 # the build takes the mode from the commit rather than from the copy, and this is the example it has to keep, in the two
 # directories that disagreed.
-RSpec.describe 'the build a release uses' do
+RSpec.describe 'the build a release uses', :slow do
   # Every side of this build is read with git, which the Alpine and FreeBSD jobs run this suite without.
   before do
     skip 'this host has no git command, and this build reads a commit' unless git?

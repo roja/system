@@ -13,7 +13,7 @@ require 'tmpdir'
 # is worth what the faults it refuses are worth: these examples hand it a README whose one link resolves, one whose
 # links do not, a header whose `srcset` list and markdown title would be lost by a plain scan for a URL, a gem carrying
 # no README at all, and a tree whose gemspec cannot be named.
-RSpec.describe 'the README links check' do
+RSpec.describe 'the README links check', :slow do
   # The tree the check in this checkout belongs to.
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path

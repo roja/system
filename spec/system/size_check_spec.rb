@@ -16,7 +16,7 @@ require 'tmpdir'
 # held no example at all: one holding two gemspecs or none, one whose gemspec will not build, a repository with nothing
 # committed to archive, and a tree with no README. Four of those five refusals were already the sentence a lane reads,
 # and nothing was holding them.
-RSpec.describe 'the size check' do
+RSpec.describe 'the size check', :slow do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end

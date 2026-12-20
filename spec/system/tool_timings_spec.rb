@@ -12,7 +12,7 @@ require_relative '../../script/tool_timings'
 #
 # The count of readings arrives as free text from a dispatch form, so its edges are run as the command is run: a count
 # the readings cannot be taken from used to print `0 readings, median  ms` and exit 0, which reads as a census.
-RSpec.describe 'the tool timings census' do
+RSpec.describe 'the tool timings census', :slow do
   def census(*arguments)
     script = Pathname.new(__dir__).join('..', '..', 'script', 'tool_timings.rb').expand_path
 
