@@ -8,7 +8,7 @@ the right answer on every supported OS and Ruby
 
 Measure: percent of the CI matrix cells where every fact equals the platform's own tool. Compared against: `nproc --all`, `sysctl -n hw.ncpu` and PowerShell's WMI query on the same runner.
 
-Population: the three supported systems, 15 of 15 cells, which is `ubuntu-latest`, `macos-latest` and `windows-latest` on Ruby 3.1 to 4.0. Left out of that count, and why: the FreeBSD job, which runs the same suite on a fourth system and is evidence for the code rather than a cell in this figure; the Alpine and container jobs, which are Linux and so counted once already; the MRuby pair, whose comparison is a different measure; and `Ruby head` and `JRuby on Windows`, which may fail without reddening a run and so are evidence for nothing.
+Population: the three supported systems, 15 of 15 cells, which is `ubuntu-latest`, `macos-latest` and `windows-latest` on Ruby 3.1 to 4.0. Left out of that count, and why: the FreeBSD job, which runs the same suite on a fourth system and is evidence for the code rather than a cell in this figure; the Alpine and container jobs, which are Linux and so counted once already; the MRuby pair, whose comparison is a different measure; the `locale` job, which runs the same cell again under a comma-decimal locale and a bare one; `JRuby` on Linux and `JRuby on macOS`, which run it on an interpreter the matrix does not name; and `Ruby head` and `JRuby on Windows`, which may fail without reddening a run and so are evidence for nothing.
 
 ### percent of the matrix cells
 
