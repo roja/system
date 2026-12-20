@@ -26,9 +26,10 @@ concurrency:
 
 # The token each job is handed, stated rather than inherited. A workflow that states no block is given the repository's
 # default, and this repository's default is `write`, so twelve jobs that only read would each hold a token that can push
-# to `master`. None of them needs it: the checkout, the interpreter and the FreeBSD virtual machine read the tree, and
-# the crash-report upload writes through the run's own artifact service. `hidden.yml` states `actions: read` for the one
-# thing here that asks the API, and no job in this file asks.
+# to `master`. The one place this file uses the token at all is `mruby`, which fetches the interpreter's source by name
+# through `gh` and needs to read it; the checkout, the interpreter and the crash-report upload need nothing of it, the
+# upload writing through the run's own artifact service, and `hidden.yml` is the file here that asks the API, naming
+# `actions: read` for it. One read scope covers the whole of what is asked.
 permissions:
   contents: read
 

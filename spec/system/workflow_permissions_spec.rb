@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
+require 'tmpdir'
 require 'yaml'
 
 # A workflow that states no `permissions:` block is given the repository's default token, and this repository's default
@@ -30,10 +32,11 @@ RSpec.describe 'the token scope every workflow states' do
     Pathname.new(__dir__).join('..', '..')
   end
 
-  # Every workflow this repository carries, by file name, parsed: the rule is asked of each rather than of the two that
-  # answered nothing when it was written.
-  def workflows
-    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
+  # Every workflow a directory carries, by file name, parsed: the rule is asked of each rather than of the two that
+  # answered nothing when it was written. Both extensions are read, since GitHub runs a workflow named either way and a
+  # glob over one of them would hold four files while the directory carried five.
+  def workflows(dir = root)
+    dir.join('.github', 'workflows').glob('*.{yml,yaml}').sort.to_h do |path|
       [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
     end
   end
@@ -78,9 +81,17 @@ RSpec.describe 'the token scope every workflow states' do
     expect(scope_faults({ 'permissions' => 'write-all' })).to eq([WRITE_ALL])
   end
 
-  # The two files that answered nothing when this was written, beside the three that already stated theirs: the premise
-  # of the check, so a repository that gains a sixth workflow reads it without an edit here.
-  it 'reads every workflow in the directory' do
-    expect(workflows.keys).to eq(%w[ci.yml draft.yml hidden.yml published.yml timings.yml])
+  # A workflow may be named `.yaml` as well as `.yml`, and GitHub runs either, so a glob over one extension would hold
+  # four workflows while the directory carried five. Planted in a directory of its own, since the files a caller ships
+  # are not the subject here and a sixth workflow is not something this file should need editing for.
+  it 'reads a workflow named .yaml as well as one named .yml' do
+    Dir.mktmpdir('system-scopes') do |temporary|
+      carried = Pathname.new(temporary).join('.github', 'workflows')
+      FileUtils.mkdir_p(carried)
+      File.write(carried.join('clock.yaml'), { 'on' => { 'schedule' => [] } }.to_yaml)
+      File.write(carried.join('reads.yml'), { 'permissions' => { 'contents' => 'read' } }.to_yaml)
+
+      expect(workflow_faults(workflows(Pathname.new(temporary)))).to eq(["clock.yaml #{NO_SCOPE}"])
+    end
   end
 end
