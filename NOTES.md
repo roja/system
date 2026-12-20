@@ -19,6 +19,9 @@ adds the slower ones.
 
 ### Checklist
 
+* The account that will push still owns the gem, and that account has MFA on. `gem owner --remote system` names the
+  owners, and the RubyGems profile states the second. Check both before the first command rather than after the last,
+  because a push from an account that has lost ownership is the one step here that a yank cannot undo
 * `ruby script/release_check.rb` passes: the CHANGELOG's newest entry is the version about to be pushed, every
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
 * `ruby script/draft_check.rb` passes: the draft release this repository carries states the gem the tree builds, in its
