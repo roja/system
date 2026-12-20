@@ -12,7 +12,7 @@ Population: the three supported systems, 15 of 15 cells, which is `ubuntu-latest
 
 ### percent of the matrix cells
 
-Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 0c93777d52143a573df4a7321b423caf86c700c0, 2026-12-11).
+Typical 100, interval 100 to 100, measure error 0, worst case 100 (revision 812ee6f77035992f203dd50e23f0665cd078a868, 2026-12-20).
 
 ## cheap calls
 
@@ -30,7 +30,7 @@ Typical 8.13, interval 6.82 to 26.26, measure error 18.13, worst case 26.26 (rev
 
 ### milliseconds to the first answer
 
-Typical 19.3, interval 16.71 to 33.86, measure error 14.56, worst case 33.86 (revision 0699f8d92a714768a58e1ace42afb86f252d59ef, 2026-12-11).
+Typical 18.579, interval 16.71 to 33.86, measure error 15.281, worst case 33.86 (revision c4274eb9b196b00f2b0e673798d34696bf949154, 2026-12-12).
 
 ## light
 
@@ -40,8 +40,8 @@ Measure: kilobytes the gem takes installed, with its runtime dependencies beside
 
 ### KiB installed
 
-Typical 112, interval 112 to 112, measure error 0, worst case 112 (revision 5bb3b7a, 2026-12-12).
+Typical 112, interval 112 to 112, measure error 0, worst case 112 (revision 812ee6f77035992f203dd50e23f0665cd078a868, 2026-12-20).
 
 ### bytes the .gem is
 
-Typical 36352, interval 36352 to 36352, measure error 0, worst case 36352 (revision bf6ac34, 2026-12-12).
+Typical 36352, interval 36352 to 36352, measure error 0, worst case 36352 (revision 812ee6f77035992f203dd50e23f0665cd078a868, 2026-12-20).
