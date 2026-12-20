@@ -24,6 +24,15 @@ on:
         required: false
         default: '12'
 
+# A push creates a run, and without a group it keeps the run the previous push created: a census of a commit nobody will
+# read sits in the check list beside its replacement, holding two Windows cells to the end. Nothing reads a finished run
+# of this workflow, the census a deadline is decided on being aimed by hand and `hidden.yml` reading `CI` alone, so a
+# cancellation ends a duplicate rather than evidence. It is stated for a pull request alone for the same reason `ci.yml`
+# states it that way: a run aimed by hand is the record of what was asked for, so it is left to finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

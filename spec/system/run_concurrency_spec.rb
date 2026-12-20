@@ -14,6 +14,11 @@ require 'yaml'
 # holds the block to both, by resolving it for each of those events rather than by reading the text of it, so a rule
 # that cancels a record fails here as well as one that cancels nothing.
 #
+# The rule is read from every workflow that answers a pull request, rather than from `ci.yml` by name, because a second
+# one exists: `timings.yml` runs on a pull request that touches its instrument, so a push to that pull request leaves a
+# superseded census running for a commit nobody will read. A workflow that answers only the records states no block, and
+# `hidden.yml` must not, since each of its runs reads a different finished run of `CI`.
+#
 # Each event below carries the values GitHub answers inside the expression, so the block is resolved the way the runner
 # resolves it. Two pushes to one pull request differ only in the commit, which is what shows a group keyed on the commit
 # rather than on the pull request.
@@ -39,11 +44,29 @@ RSpec.describe 'the concurrency group every run of CI joins' do
     Pathname.new(__dir__).join('..', '..')
   end
 
-  # The concurrency block of the workflow a pull request runs, which is the only one this rule is about: the others are
-  # triggered by a finished run or by the clock, so they neither queue behind a push nor supersede one.
-  def block
-    @block ||= YAML.safe_load(File.read(root.join('.github', 'workflows', 'ci.yml'), :encoding => Encoding::UTF_8),
-                              :aliases => true)['concurrency']
+  # Every workflow this repository carries, by file name, parsed, so the rule is asked of each rather than of one file
+  # by name: a workflow added later is read without this file being edited again.
+  def workflows
+    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
+      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
+    end
+  end
+
+  # The events a workflow answers. `on` is one of the words a YAML parser reads as a boolean, so the key arrives as
+  # `true`, and a planted example may hand it over as the string: both are read, since the file's own key is the first.
+  def triggers(parsed)
+    stated = parsed['on'] || parsed[true]
+    case stated
+    when String then [stated]
+    when Array then stated
+    when Hash then stated.keys
+    else []
+    end
+  end
+
+  # Whether a workflow's runs are duplicated by a push to a pull request, which is the only case this rule ends.
+  def answers_pull_request?(parsed)
+    triggers(parsed).include?('pull_request')
   end
 
   # What GitHub answers for one name inside an expression, as the value the expression compares or joins.
@@ -136,15 +159,35 @@ RSpec.describe 'the concurrency group every run of CI joins' do
     pull_request_faults(carried, group) + RECORDS.flat_map { |record| record_faults(carried, record, group) }
   end
 
+  # The faults the workflows that answer a pull request leave, each line prefixed by the file it belongs to: one file
+  # per reading, since a fault that named no file would leave a reader to open them all.
+  def workflow_faults(carried)
+    carried.flat_map do |name, parsed|
+      next [] unless answers_pull_request?(parsed)
+
+      concurrency_faults(parsed['concurrency']).map { |fault| "#{name} #{fault}" }
+    end
+  end
+
   # The group holds a superseded run of a pull request through to the end, and the false is stated by the block rather
   # than left to GitHub's default: a stated rule is one this check reads, and a default is one nobody can see.
-  it 'ends the run a push to a pull request superseded, by the pull request it belongs to' do
-    expect(concurrency_faults(block)).to be_empty
+  it 'ends the run a push to a pull request superseded, in every workflow that answers one' do
+    expect(workflows.keys.select { |name| answers_pull_request?(workflows[name]) }).to include('ci.yml', 'timings.yml')
+    expect(workflow_faults(workflows)).to be_empty
   end
 
   # The fault that happened here: no concurrency block at all, three runs of one branch kept and cancelled by hand.
   it 'names a workflow that states no concurrency block' do
     expect(concurrency_faults(nil)).to eq([NO_BLOCK])
+  end
+
+  # The same fault in a file the check did not used to read, and the reason it reads every workflow now: a workflow that
+  # answers a pull request and states no block, beside one that answers the clock and correctly states none.
+  it 'names the workflow that answers a pull request with no block, and only that one' do
+    planted = { 'aimed.yml' => { 'on' => { 'pull_request' => nil } },
+                'clock.yml' => { 'on' => { 'schedule' => [{ 'cron' => '0 16 * * 2' }] } } }
+
+    expect(workflow_faults(planted)).to eq(["aimed.yml #{NO_BLOCK}"])
   end
 
   # A group keyed on the commit dates a run to it, so the push that supersedes one joins a group of its own and the
