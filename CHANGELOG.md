@@ -19,11 +19,15 @@ that holds no environment at all: that reader answers `nil` there, which is the 
   names each processor in its `Processor Information` counter set, so a core there answers its position in that order
   and the speed its processor states, which is a reading rather than a rating. macOS states counts and per-socket facts
   and no per-core figure, so a core there answers its position, and `mhz` is `nil` there rather than a package figure
-  divided by the cores. No core answers a cache: all three platforms keep one per sharing group or per socket, so it
-  would be an answer about a group of cores. The list is built from what the host has already stated, so a caller pays
-  one read of `/proc/cpuinfo` on Linux and one pass of the counter set on Windows. A counter set naming a different
-  number of processors from the count raises `System::CPU::MismatchedCores` rather than putting a reading on a core it
-  does not belong to, and `count` and `usable` still build no list.
+  divided by the cores. No core answers a cache, because a cache is shared hardware and its group is a set of CPUs
+  rather than a core or a package: on one 24-core socket the kernel lists 24 caches each at levels 1 and 2, shared by
+  the two threads of a core, and 8 caches of 8 MB at level 3, shared by three cores apiece, while `lscpu -C` reports
+  64 MB for that socket's L3 in total. macOS and Windows state a size per machine or per socket and no sharing set. So
+  a cache belongs on an object of its own, which names the CPUs that share it where the platform states them; on a
+  core it would be an answer about other cores as well. The list is built from what the host has already stated, so
+  a caller pays one read of `/proc/cpuinfo` on Linux and one pass of the counter set on Windows. A counter set naming
+  a different number of processors from the count raises `System::CPU::MismatchedCores` rather than putting a reading
+  on a core it does not belong to, and `count` and `usable` still build no list.
 - **`System::Environment.language`** answers the language the process's locale names, as an ISO 639-1 code. A POSIX
   locale name is `language[_territory][.codeset][@modifier]`, so the leading component is the language and the rest
   says nothing about it: `de_DE.UTF-8` answers `:de` and `pt_BR` answers `:pt`. The variables are read in the order
