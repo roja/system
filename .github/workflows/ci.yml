@@ -190,8 +190,19 @@ jobs:
       # into with `docker run --memory`, and a runner that caps memory runs the same path. 512 MiB carries the
       # interpreter and rspec and is far below the host's own figure, so the oracle and the library are both asked the
       # smaller number.
+      #
+      # `git` is stated rather than inherited from the image, and the mount is handed to it as a safe directory: the
+      # checkout belongs to the runner's user and the container runs as root, which git refuses to read. Without the
+      # two, the examples that read a commit skip here instead, and the run concludes `success` over a suite those
+      # checks never ran. `spec/system/mounted_tree_spec.rb` holds that.
       - name: The suite inside a container with a memory limit and a cpuset
-        run: docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 --memory=512m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 sh -c 'gem install rspec --no-document && rspec spec'
+        run: |
+          docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 --memory=512m --cpuset-cpus=0-1 \
+            -v "$PWD:/app" -w /app ruby:3.4 sh -c '
+              apt-get install -y --no-install-recommends git >/dev/null &&
+              git config --global --add safe.directory /app &&
+              gem install rspec --no-document &&
+              rspec spec'
 
       # The artefact, not the checkout: the packaging check builds the gem, installs it into an empty gem directory and
       # runs the README example against it, here inside an image that has never seen this tree or its Gemfile.
@@ -208,8 +219,19 @@ jobs:
       # Alpine's userland is BusyBox and musl: `df` takes different options, `sysctl` is absent, and neither is a host
       # this gem claims, but every answer the library gives there should still be right. Two platform checks assumed
       # GNU tools; the suite failed in two examples on this image until it stopped assuming them.
+      #
+      # The image carries no `git`, and every example that reads a commit skips without one: the build a release uses,
+      # the draft check, the size check, the transcript in `NOTES.md` and the files the gemspec ships. That was 32 of
+      # the 45 examples pending here against Ubuntu's 10, so this cell compared the release tooling on no host at all
+      # while its figure read as a difference between the platforms. `git` is installed, and the mount handed to it as
+      # a safe directory, because the checkout belongs to the runner's user and the container runs as root.
       - name: The suite in an Alpine image
-        run: docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 -v "$PWD:/app" -w /app ruby:3.4-alpine sh -c 'gem install rspec --no-document && rspec spec'
+        run: |
+          docker run --rm -e SPEC_TIERS=fast,slow -e SPEC_PENDING_LIST=1 -v "$PWD:/app" -w /app ruby:3.4-alpine sh -c '
+            apk add --no-cache git >/dev/null &&
+            git config --global --add safe.directory /app &&
+            gem install rspec --no-document &&
+            rspec spec'
 
   head:
     name: Ruby head
@@ -394,7 +416,9 @@ jobs:
           usesh: true
           # The ports tree names its Ruby packages after the version they carry, so the interpreter is found rather
           # than named, and the suite's one gem is a package of its own because the interpreter does not carry RubyGems.
-          prepare: pkg install -y ruby rubygem-rspec rubygem-bundler
+          # `git` is one more: the virtual machine starts with none, and every example that reads a commit skipped here
+          # without one, 32 of the 48 pending on this host.
+          prepare: pkg install -y ruby rubygem-rspec rubygem-bundler git
           run: |
             # The shell the virtual machine hands the job carries a minimal path, and the tools this library reads live
             # in /sbin and /usr/sbin, so the job states the path a process on that host really has.
@@ -406,6 +430,11 @@ jobs:
             # count cannot carry; the formatter prints the list when asked.
             SPEC_PENDING_LIST=1
             export SPEC_PENDING_LIST
+            # The tree arrives here by rsync from the runner's machine, so its files are the runner's while the `git`
+            # reading them is this host's, and git refuses a tree it does not own: the two examples that read this
+            # tree's commit skipped as the container's did, with the same reason. The machine is built for this run and
+            # thrown away, so every directory in it is one this job handed over.
+            git config --global --add safe.directory '*'
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?, System::Memory.total_bytes].inspect'
             $ruby /usr/local/bin/rspec spec
