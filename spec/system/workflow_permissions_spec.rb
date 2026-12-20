@@ -33,12 +33,10 @@ RSpec.describe 'the token scope every workflow states' do
   end
 
   # Every workflow a directory carries, by file name, parsed: the rule is asked of each rather than of the two that
-  # answered nothing when it was written. Both extensions are read, since GitHub runs a workflow named either way and a
-  # glob over one of them would hold four files while the directory carried five.
+  # answered nothing when it was written. Both extensions are read by the reader every rule here shares, since GitHub
+  # runs a workflow named either way, and the example below plants a `.yaml` one behind that.
   def workflows(dir = root)
-    dir.join('.github', 'workflows').glob('*.{yml,yaml}').sort.to_h do |path|
-      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
-    end
+    Workflows.carried(dir)
   end
 
   # The faults one workflow's own document leaves, in the order they would be read.

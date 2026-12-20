@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'yaml'
 
 # A job with no `timeout-minutes` inherits GitHub's default of six hours, so a job that wedges is not a slow job: the
 # run never reaches a conclusion, the badge on the branch spins, a required job holds the merge, and `hidden.yml` cannot
@@ -39,11 +38,10 @@ RSpec.describe 'the deadline every job states' do
     Pathname.new(__dir__).join('..', '..')
   end
 
-  # Every workflow this repository carries, by file name, so a job moving beside another one is still read.
+  # Every workflow this repository carries, by file name, so a job moving beside another one is still read: the
+  # directory is read by `Workflows.carried`, which every rule here shares.
   def workflows
-    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
-      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
-    end
+    @workflows ||= Workflows.carried(root)
   end
 
   # A pass in the words the workflow's own comments use, so a fault reads like the figure beside it.

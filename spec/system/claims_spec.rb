@@ -5,7 +5,6 @@ require 'fileutils'
 require 'json'
 require 'open3'
 require 'tmpdir'
-require 'yaml'
 
 # What the README and the gemspec claim about support is what a caller decides on, and a claim nothing runs is a guess.
 # The line the README states is compared with the matrices every workflow runs, so a platform, a Ruby version or an
@@ -37,9 +36,7 @@ RSpec.describe 'the support the README and the gemspec claim' do
   # Every workflow this repository carries, by file name: a claim is proved by the job that runs it, wherever that job
   # is filed, and a matrix read out of `ci.yml` alone stopped counting a job the day one moved beside it.
   def workflows
-    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
-      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
-    end
+    @workflows ||= Workflows.carried(root)
   end
 
   # The jobs a workflow states, less the ones allowed to fail: a job that may fail while its run concludes success is
@@ -110,9 +107,10 @@ RSpec.describe 'the support the README and the gemspec claim' do
   end
 
   # A workflow added beside the matrix is read without this file being edited: what is read is the directory, and a
-  # claim proved only from `ci.yml` is the fault this holds.
+  # claim proved only from `ci.yml` is the fault this holds. The files are counted from the directory itself rather than
+  # through the reader, so a reader that leaves one out is named here rather than agreeing with itself.
   it 'reads every workflow the repository carries, not only the one that runs the matrix' do
-    carried = root.join('.github', 'workflows').glob('*.yml').map { |path| path.basename.to_s }.sort
+    carried = Dir.children(root.join('.github', 'workflows')).grep(/\.ya?ml\z/).sort
 
     expect(workflows.keys).to eq(carried)
     expect(carried.size).to be > 1

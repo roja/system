@@ -2,7 +2,6 @@
 
 require 'spec_helper'
 require 'pathname'
-require 'yaml'
 
 # A JVM that dies in native code fails no example. The process is gone, so there is no assertion to read, and the log
 # tail names only the example that had started when it went: on 10 Dec `JRuby on Windows` died in `ntdll.dll` beside
@@ -17,9 +16,7 @@ RSpec.describe 'the report a JVM leaves when it dies' do
   # Every workflow this repository carries, by file name: a job that runs a JVM is a job wherever it is filed, and
   # `hidden.yml` beside `ci.yml` is exactly where such a job moved to once already.
   def workflows
-    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
-      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
-    end
+    @workflows ||= Workflows.carried(root)
   end
 
   # Every job of every workflow, under the file and key a reader would look it up by, so a failure can say where.
