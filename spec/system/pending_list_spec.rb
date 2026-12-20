@@ -87,7 +87,10 @@ RSpec.describe 'the pending list every host that is not a runner keeps' do
 
   # The list a run prints when it is asked for it, and the count alone when it is not. A spec of its own, in a directory
   # of its own, run through the same `.rspec` a contributor and every cell read: the formatter is what is under test, so
-  # the child has to be started the way a job starts one.
+  # the child has to be started the way a job starts one. Both sides state the variable, the quiet side by unsetting it,
+  # because a job that sets it would otherwise decide the answer for the child and this example would pass or fail with
+  # the step that ran it rather than with the formatter: the Alpine cell caught exactly that when this file first ran
+  # there, reddening the quiet side on a host whose step asks for the list.
   it 'names each example that skipped and its reason when the step asks, and prints the count alone when it does not' do
     Dir.mktmpdir('system-pending') do |temporary|
       spec = Pathname.new(temporary).join('skips_spec.rb')
@@ -102,7 +105,7 @@ RSpec.describe 'the pending list every host that is not a runner keeps' do
       RUBY
 
       asked = run_spec(spec, 'SPEC_PENDING_LIST' => '1')
-      quiet = run_spec(spec, {})
+      quiet = run_spec(spec, 'SPEC_PENDING_LIST' => nil)
 
       expect(asked).to include('this host states no such fact')
       expect(asked).to include('skips_spec.rb:2')
