@@ -12,6 +12,18 @@ on:
   # The same job set on demand, for a reader who wants the answer now rather than on the day the schedule comes round.
   workflow_dispatch:
 
+# A push creates a run, and without a group it keeps the run the previous push created: three superseded runs had to be
+# cancelled by hand in one session, and a reader matching a check to a commit had two to choose from. The group is the
+# pull request rather than the branch, so a push ends the run it superseded, and a fallback to the ref covers a push
+# to `main`, where there is no pull request number.
+#
+# It must not end a run that is a record rather than a duplicate. `hidden.yml` reads a finished run of `main`, and the
+# weekly run is the evidence the support claim rests on, so cancelling either would delete evidence instead of tidying:
+# the cancellation is stated for a pull request alone.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Every job carries a deadline, because a job with none inherits six hours, and a wedged job is not a slow one: the run
 # never reaches a conclusion, so the badge spins, a required job holds the merge, and `hidden.yml` cannot read the run
 # at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded, rounded up to five
