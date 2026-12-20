@@ -182,7 +182,7 @@ RSpec.describe 'the build a release uses', :slow do
     Dir.mktmpdir('build-gem') do |dir|
       dir = Pathname.new(dir)
       root = repository(dir)
-      root.join('two.gemspec').write(specification.sub("s.name = 'one'", "s.name = 'two'"))
+      root.join('two.gemspec').write(Plant.plant(specification, "s.name = 'one'", "s.name = 'two'"))
       commit(root, 'two gemspecs')
 
       output, status = build(root, dir.join('out'))

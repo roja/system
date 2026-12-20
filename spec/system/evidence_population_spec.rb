@@ -174,27 +174,29 @@ RSpec.describe 'the population the evidence page states' do
 
   # The reading #223 was filed for: a figure whose population is not what the matrix runs.
   it 'refuses a count the matrix does not run' do
-    expect(faults(page.sub('15 of 15 cells', '12 of 12 cells'))).to include(a_string_matching(/counts 12 of 12/))
+    expect(faults(Plant.plant(page, '15 of 15 cells', '12 of 12 cells')))
+      .to include(a_string_matching(/counts 12 of 12/))
   end
 
   it 'refuses a system the matrix does not run' do
-    planted = page.sub('`windows-latest`', '``')
+    planted = Plant.plant(page, '`windows-latest`', '``')
     expect(faults(planted)).to include(a_string_matching(/names macos-latest, ubuntu-latest/))
   end
 
   it 'refuses a Ruby range whose ends are not the matrix oldest and newest' do
-    expect(faults(page.sub('Ruby 3.1 to 4.0', 'Ruby 3.1 to 3.9'))).to include(a_string_matching(/3\.1 to 3\.9/))
+    expect(faults(Plant.plant(page, 'Ruby 3.1 to 4.0', 'Ruby 3.1 to 3.9')))
+      .to include(a_string_matching(/3\.1 to 3\.9/))
   end
 
   # One job at a time, so a paragraph that loses a clause is reported for the job it lost rather than as a paragraph
   # that reads differently.
   it 'refuses a job the paragraph stops naming' do
-    expect(faults(page.sub('`Ruby head` and ', ''))).to include(a_string_matching(/head out of the paragraph/))
+    expect(faults(Plant.plant(page, '`Ruby head` and ', ''))).to include(a_string_matching(/head out of the paragraph/))
   end
 
   # The pair that shares a word: the macOS job's phrase is struck out first, and the Linux job is still owed its own.
   it 'refuses the job whose words the other one carried' do
-    planted = page.sub('`JRuby` on Linux and `JRuby on macOS`', '`JRuby on macOS`')
+    planted = Plant.plant(page, '`JRuby` on Linux and `JRuby on macOS`', '`JRuby on macOS`')
     expect(faults(planted)).to include(a_string_matching(/ci\.yml:jruby out of the paragraph/))
   end
 

@@ -320,7 +320,7 @@ RSpec.describe System::Memory do
       it 'answers the page size the header states, not one this library assumes' do
         counters = fixture('vm_stat_macos.txt')
         present(:sysctl_memsize => fixture('sysctl_hw_memsize.txt'),
-                :vm_stat => counters.sub('page size of 16384 bytes', 'page size of 4096 bytes'))
+                :vm_stat => Plant.plant(counters, 'page size of 16384 bytes', 'page size of 4096 bytes'))
 
         expect(described_class.available_bytes).to eq(151_109 * 4_096)
       end
