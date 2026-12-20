@@ -15,7 +15,7 @@ require 'zlib'
 # `--check` that opened no file exited 0, and on 9 Dec a docs commit moved the digest of the gem a draft carried while
 # leaving its byte count alone. This is the check that would have found the second, so it is fed a draft that agrees
 # with its tree and then each of the three disagreements a person has had to find by hand.
-RSpec.describe 'the draft check' do
+RSpec.describe 'the draft check', :slow do
   # Both the fixture and the check read a commit with git, which the Alpine and FreeBSD jobs run this suite without. On
   # such a host there is no commit to hold anything against, and the check says so rather than answering: it exits 2.
   before do

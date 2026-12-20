@@ -13,7 +13,7 @@ require 'tmpdir'
 # worth what the faults it refuses are worth: these examples hand it the sentence that shipped, a README naming only
 # versions a caller can install, one naming the Ruby versions it supports beside its own, an answer recorded from
 # RubyGems, a tree with no README, and a tree whose version file cannot be read.
-RSpec.describe 'the README versions check' do
+RSpec.describe 'the README versions check', :slow do
   # The tree the check in this checkout belongs to.
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path

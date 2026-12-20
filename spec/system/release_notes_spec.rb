@@ -9,7 +9,7 @@ require_relative '../../script/release_notes'
 # The release body is the one thing a reader checks the download against, and it was wrong once already: it stated a
 # digest the attached file no longer had. So the writer is fed a release whose digest is known here, and the check is
 # fed three bodies: the one it wrote, one naming another digest, and one naming none.
-RSpec.describe ReleaseNotes do
+RSpec.describe ReleaseNotes, :slow do
   # A tree with one CHANGELOG entry, and an artefact whose bytes are chosen here.
   def release(dir, bytes = 'a gem')
     File.write(File.join(dir, 'CHANGELOG.md'), <<~CHANGELOG)
@@ -107,7 +107,7 @@ end
 # The command line is where this fault was met rather than argued: `--check` with the body file left off opened no file,
 # wrote one instead and exited 0, so a caller read a pass from a check that had checked nothing. These examples drive
 # that command line, the omission and the pass it must still give.
-RSpec.describe 'the release notes command' do
+RSpec.describe 'the release notes command', :slow do
   def script
     Pathname.new(__dir__).join('..', '..', 'script', 'release_notes.rb').expand_path.to_s
   end

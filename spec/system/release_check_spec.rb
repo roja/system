@@ -13,7 +13,7 @@ require 'tmpdir'
 # opened nothing. These examples hand it the five faults it exists to refuse, one at a time, and the three answers that
 # are not faults: a tree whose four documents agree, a recorded RubyGems answer read as the list it states, and a query
 # the caller deliberately skipped.
-RSpec.describe 'the release check' do
+RSpec.describe 'the release check', :slow do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end

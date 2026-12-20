@@ -12,7 +12,7 @@ require 'tmpdir'
 # while `JRuby on Windows` had failed a new example; a run with nothing wrong with it, which must say nothing at all; a
 # red run, which must not be described as hidden; and a run that states no job, which is a fault in how it was asked
 # rather than a pass.
-RSpec.describe 'the allowed-failure report' do
+RSpec.describe 'the allowed-failure report', :slow do
   around do |example|
     Dir.mktmpdir('allowed-failures') do |directory|
       @directory = Pathname.new(directory)

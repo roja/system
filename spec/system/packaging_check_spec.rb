@@ -15,7 +15,7 @@ require 'tmpdir'
 # one. The README's example is the other thing this check is for, and it was held by nothing: the tree's own example
 # prints nothing, so a fence renamed, a heading gone or a block emptied all ran `ruby -e ''`, exited 0 and printed the
 # sentence that says an example ran. Each of those READMEs is handed to the check here, and one whose example fails.
-RSpec.describe 'the packaging check' do
+RSpec.describe 'the packaging check', :slow do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end

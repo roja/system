@@ -10,7 +10,7 @@ require 'rbconfig'
 # subset of the ones installed. It ran once per run and had no example, because its only input is the container it runs
 # in and a fault needs one. The library's adapters are the route: a child started with `-r` a presentation file, before
 # the script's own `require 'system'`, is given a host of the example's choosing, on every runner and without Docker.
-RSpec.describe 'the container check' do
+RSpec.describe 'the container check', :slow do
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end

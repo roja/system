@@ -12,7 +12,7 @@ require 'tmpdir'
 # token cost a run of twenty-six jobs on 11 Dec 2026. Both examples below make the fetch fail without asking anything of
 # the network, and neither needs mruby: one starts a command that fails and says why, and the other runs where no `gh`
 # can be found at all.
-RSpec.describe 'the mruby build' do
+RSpec.describe 'the mruby build', :slow do
   def script
     Pathname.new(__dir__).join('..', '..', 'script', 'build_mruby.rb').expand_path.to_s
   end

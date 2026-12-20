@@ -13,7 +13,7 @@ require 'tmpdir'
 # found by measuring after the commit, twice in two nights. This holds the section to the order that answers both, and
 # to the two facts a reader cannot get from the commands themselves: that the push is the gem owner's decision, and
 # that its undo has a window.
-RSpec.describe 'the release procedure in NOTES.md' do
+RSpec.describe 'the release procedure in NOTES.md', :slow do
   # The tree the notes belong to, which is also where every path they name is looked for.
   def root
     Pathname.new(__dir__).join('..', '..').expand_path

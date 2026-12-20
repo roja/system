@@ -11,7 +11,7 @@ require 'tmpdir'
 # publishing, so these examples feed it the faults it exists to catch rather than trusting it because it passes: a file
 # whose digest is not the stated one, one whose size is not, a file that installs and states another version, and one
 # that answers a figure the host does not.
-RSpec.describe 'the published gem check' do
+RSpec.describe 'the published gem check', :slow do
   # The tree under test, whose own copy of the check is the one every example runs.
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path

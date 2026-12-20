@@ -28,7 +28,7 @@ QUALIFIED = /\A(System(?:::[A-Z]\w*)*)\.([a-z_]\w*[?!]?)\z/
 BARE = /\A([a-z_]\w*[?!]?)\z/
 MODULE = /\A(System(?:::[A-Z]\w*)*)\z/
 
-RSpec.describe 'the CHANGELOG' do
+RSpec.describe 'the CHANGELOG', :slow do
   def root
     Pathname.new(__dir__).join('..', '..').expand_path
   end
