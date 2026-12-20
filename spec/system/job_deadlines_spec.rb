@@ -10,16 +10,18 @@ require 'yaml'
 #
 # The deadline is only useful below a ceiling: a bound of six hours is the default written out, and it ends nothing
 # inside the time a reader would notice. Sixty minutes was twice the slowest pass any job here had recorded over twelve
-# runs; the slowest pass is now twenty-five minutes, so sixty stays as the largest bound that still ends a wedge inside
-# two healthy passes rather than as a figure the rule below derives.
+# runs, and it stays as the largest bound that still ends a wedge inside two healthy passes. A pass past thirty minutes
+# makes the rule below and this ceiling unsatisfiable by any number, and that is the signal to revisit the ceiling or
+# the job rather than to guess a figure: the longest pass here is twenty-five minutes, five short of it.
 DEADLINE_CEILING = 60
 
-# The slowest pass each long job has recorded, in seconds, with the run that answers it: a bound is twice its own job's
-# figure, rounded up to five minutes and never below ten, and a bound under twice that figure is the fault that was
-# closed here by moving one from fifteen to thirty. Read from a run's own `started_at` to its `completed_at`, never
-# estimated, on run 50609454320 at `1089ae6`, where every job passed.
+# The slowest pass each long job has recorded, in seconds, with the run that answers it: a bound is twice its own
+# job's figure, rounded up to five minutes and never below ten, and a bound under that figure is the fault that was
+# closed here by moving one from fifteen to thirty. Read from a run's own `started_at` to its `completed_at`,
+# on run 50609454320 at `1089ae6`, where every job passed. Every other job takes under three minutes and states ten,
+# which is more than twice that; a job that grows past it is a job to add here.
 RECORDED_PASSES = {
-  ['ci.yml', 'test'] => { :seconds => 396, :run => 50_609_454_320 },
+  ['ci.yml', 'test'] => { :seconds => 399, :run => 50_609_454_320 },
   ['ci.yml', 'jruby'] => { :seconds => 770, :run => 50_609_454_320 },
   ['ci.yml', 'jruby-macos'] => { :seconds => 629, :run => 50_609_454_320 },
   ['ci.yml', 'jruby-windows'] => { :seconds => 1_502, :run => 50_609_454_320 }
@@ -45,27 +47,38 @@ RSpec.describe 'the deadline every job states' do
     "#{minutes} minutes #{rest} seconds"
   end
 
+  # The bound a pass asks for: twice the pass, rounded up to five minutes and never below ten, which is the rule
+  # `ci.yml` states over its own bounds. Rounded here rather than compared exactly, so the check asks for the figure the
+  # rule derives instead of one a minute above it.
+  def bound_asked_for(seconds)
+    [((seconds * 2) / 300.0).ceil * 5, 10].max
+  end
+
   # What is wrong with one job's deadline, or nothing when it is a deadline: the phrase, so the caller can name the
-  # file and the job it belongs to. A job whose slowest pass is on record is held to twice that pass as well, because a
-  # bound a healthy pass can reach ends a working run rather than a wedged one.
+  # file and the job it belongs to. A job whose slowest pass is on record is held to the bound that pass asks for as
+  # well, because a bound a healthy pass can reach ends a working run rather than a wedged one.
   def deadline_fault(deadline, recorded = nil)
     return 'states no deadline, so it inherits six hours' if deadline.nil?
     unless deadline.is_a?(Integer) && deadline.positive?
       return "states #{deadline.inspect}, which is not a number of minutes"
     end
     return "states #{deadline}, past the #{DEADLINE_CEILING} a wedge is caught inside" if deadline > DEADLINE_CEILING
-    if recorded && deadline * 60 < recorded.fetch(:seconds) * 2
-      return "states #{deadline}, under twice the #{in_words(recorded.fetch(:seconds))} its slowest pass took " \
-             "(run #{recorded.fetch(:run)})"
+
+    if recorded
+      asked = bound_asked_for(recorded.fetch(:seconds))
+      if deadline < asked
+        return "states #{deadline}, under the #{asked} its #{in_words(recorded.fetch(:seconds))} pass asks for " \
+               "(run #{recorded.fetch(:run)})"
+      end
     end
 
     nil
   end
 
   # The faults, one line each, naming the file and the job: no deadline, a deadline that is not a positive number of
-  # minutes, a deadline past the ceiling, and a deadline under twice the pass its job last took. Handed the workflows it
-  # reads, so an example can plant the fault the instrument is meant to catch and the real files are read through the
-  # same method.
+  # minutes, a deadline past the ceiling, and a deadline under the bound its job's pass asks for. Handed the workflows
+  # it reads, so an example can plant the fault the instrument is meant to catch and the real files are read through
+  # the same method.
   def deadline_faults(carried, passes = {})
     carried.flat_map do |name, parsed|
       parsed.fetch('jobs').filter_map do |job, body|
@@ -108,18 +121,26 @@ RSpec.describe 'the deadline every job states' do
     )
   end
 
-  # The fault that happened here: a bound a healthy pass could reach, so a slow runner was cancelled and the run with it
-  # read `cancelled` while every other job was green.
-  it 'names a bound under twice the pass its job last took, and is silent at twice it' do
+  # The fault that happened here: a bound a healthy pass could reach, so a slow runner was cancelled and did no work.
+  # Fifty-one is the figure that tells this rule from a plain doubling, which would let it through.
+  it 'names a bound under the one its job pass asks for, and is silent at that bound' do
     passes = { ['planted.yml', 'slow'] => { :seconds => 1_502, :run => 50_609_454_320 } }
-    under = { 'planted.yml' => { 'jobs' => { 'slow' => { 'timeout-minutes' => 30 } } } }
-    fault = 'planted.yml:slow states 30, under twice the 25 minutes 2 seconds its slowest pass took ' \
-            '(run 50609454320)'
+    under = { 'planted.yml' => { 'jobs' => { 'slow' => { 'timeout-minutes' => 51 } } } }
+    fault = 'planted.yml:slow states 51, under the 55 its 25 minutes 2 seconds pass asks for (run 50609454320)'
 
     expect(deadline_faults(under, passes)).to eq([fault])
 
-    at_twice = { 'planted.yml' => { 'jobs' => { 'slow' => { 'timeout-minutes' => 55 } } } }
+    at_the_bound = { 'planted.yml' => { 'jobs' => { 'slow' => { 'timeout-minutes' => 55 } } } }
 
-    expect(deadline_faults(at_twice, passes)).to be_empty
+    expect(deadline_faults(at_the_bound, passes)).to be_empty
+  end
+
+  # The record is what the rule reads, so a key that names no job is the rule switched off by a rename, and an empty
+  # table is the rule gone while the suite stays green.
+  it 'holds a pass only for a job this repository carries, and carries at least one' do
+    named = workflows.flat_map { |name, parsed| parsed.fetch('jobs').keys.map { |job| [name, job] } }
+
+    expect(RECORDED_PASSES).not_to be_empty
+    expect(RECORDED_PASSES.keys - named).to be_empty
   end
 end
