@@ -60,10 +60,11 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
 
-      # The suite carries the comparison with the platform's own tools, so it is not run a second time here, and this is
-      # the one place both tiers run together: the fast tier is what a contributor's loop runs between edits, and the
-      # checks that build a gem or start a script in `script/` are the ones a runner has the time for on every cell.
-      # `spec_helper.rb` states which examples the tag moves and `CONTRIBUTORS.md` where to read it.
+      # The suite carries the comparison with the platform's own tools, so it is not run a second time here. This step
+      # and every other step in this file that runs the whole suite state both tiers on every cell: the fast tier is
+      # what a contributor's loop runs between edits, and the checks that build a gem or start a script in `script/` are
+      # the ones a runner has the time for. `spec_helper.rb` states which examples the tag moves, `CONTRIBUTORS.md`
+      # where to read it, and `spec/system/suite_tiers_spec.rb` holds every workflow step to stating both.
       - name: Test
         run: bundle exec rspec
         env:
