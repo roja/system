@@ -24,6 +24,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The token each job is handed, stated rather than inherited. A workflow that states no block is given the repository's
+# default, and this repository's default is `write`, so twelve jobs that only read would each hold a token that can push
+# to `master`. None of them needs it: the checkout, the interpreter and the FreeBSD virtual machine read the tree, and
+# the crash-report upload writes through the run's own artifact service. `hidden.yml` states `actions: read` for the one
+# thing here that asks the API, and no job in this file asks.
+permissions:
+  contents: read
+
 # Every job carries a deadline, because a job with none inherits six hours, and a wedged job is not a slow one: the run
 # never reaches a conclusion, so the badge spins, a required job holds the merge, and `hidden.yml` cannot read the run
 # at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded, rounded up to five

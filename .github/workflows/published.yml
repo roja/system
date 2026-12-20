@@ -20,6 +20,13 @@ on:
         description: The size in bytes the release states for the file
         required: true
 
+# The token this job is handed, stated rather than inherited. A workflow that states no block is given the repository's
+# default, which here is `write`, and this job only reads: it checks out, installs an interpreter, fetches the released
+# file from RubyGems over its own network, and asks the installed file from a directory that holds nothing. One read
+# scope covers all of that, so the block states one.
+permissions:
+  contents: read
+
 jobs:
   served:
     name: On ${{ matrix.os }}
