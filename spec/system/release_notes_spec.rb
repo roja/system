@@ -65,7 +65,7 @@ RSpec.describe ReleaseNotes, :slow do
   it 'refuses a body whose digest is not the artefact it would carry, and names both' do
     Dir.mktmpdir('release-notes') do |dir|
       notes = release(dir)
-      stale = notes.body.sub(notes.digest, '0' * 64)
+      stale = Plant.plant(notes.body, notes.digest, '0' * 64)
 
       faults = notes.faults(stale)
 
@@ -146,7 +146,7 @@ RSpec.describe 'the release notes command', :slow do
     Dir.mktmpdir('release-notes') do |dir|
       arguments = tree(dir)
       body, = run(*arguments)
-      stale = body.sub(Digest::SHA256.hexdigest('a gem'), '0' * 64)
+      stale = Plant.plant(body, Digest::SHA256.hexdigest('a gem'), '0' * 64)
       File.write(File.join(dir, 'notes.md'), stale)
 
       output, status = run(*arguments, '--check', File.join(dir, 'notes.md'))

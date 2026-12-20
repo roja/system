@@ -84,7 +84,7 @@ RSpec.describe System::Uptime do
 
       # Real PowerShell output ends its line with CRLF, which is not part of the number.
       it 'reads an answer that ends with CRLF' do
-        present(:unix => false, :windows_boot_time => filetime(1_764_930_000).sub("\n", "\r\n"))
+        present(:unix => false, :windows_boot_time => Plant.plant(filetime(1_764_930_000), "\n", "\r\n"))
 
         expect(described_class.seconds).to be_within(2).of(Time.now.to_i - 1_764_930_000)
       end

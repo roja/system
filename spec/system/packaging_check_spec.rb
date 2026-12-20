@@ -38,7 +38,7 @@ RSpec.describe 'the packaging check', :slow do
     everything_a_build_carries(into)
 
     gemspec = into.join('system.gemspec')
-    gemspec.write(gemspec.read.sub('s.files = tracked', "s.files = tracked - ['#{leaving_out}']"))
+    gemspec.write(Plant.plant(gemspec.read, 's.files = tracked', "s.files = tracked - ['#{leaving_out}']"))
 
     into
   end
