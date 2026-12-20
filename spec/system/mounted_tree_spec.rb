@@ -9,17 +9,18 @@ require 'spec_helper'
 # short of exactly that: Alpine skipped 32 against Ubuntu's none, FreeBSD 32, and the container 2 more, where the image
 # carries `git` and refuses the mount because the checkout belongs to the runner and the container runs as root.
 #
-# So a step that runs the whole suite through `docker run` or in a virtual machine gives that host a `git` command, and
-# one that mounts this tree into it hands the mount over as a safe directory. A cell that runs a check rather than the
-# suite is left alone: `packaging_check` reads the gemspec, and `container_check` reads the platform rather than a
-# commit, so neither has a skip to lose.
+# So a step that runs the whole suite through `docker run` or in a virtual machine gives that host a `git` command and
+# hands it the tree as a safe directory. Both are needed on both shapes: the checkout or the synced copy belongs to the
+# runner's user, and the git reading it is the other host's own. A cell that runs a check rather than the suite is left
+# alone: `packaging_check` reads the gemspec, and `container_check` reads the platform rather than a commit, so neither
+# has a skip to lose.
 
-# The fault a step leaves when the host it runs the suite on has no `git` command, and the one it leaves when the mount
+# The fault a step leaves when the host it runs the suite on has no `git` command, and the one it leaves when the tree
 # it hands that host is one git refuses to read.
 NO_GIT = 'runs the suite on a host this project does not claim and gives it no git command, so the examples ' \
          'that read a commit skip there'
-NO_SAFE = 'mounts this tree into the container and does not hand the mount over as a safe directory, so git refuses ' \
-          'the checkout the runner owns'
+NO_SAFE = 'hands the tree to a host whose git does not own it and does not state it as a safe directory, so the ' \
+          'examples that read this tree\'s commit skip there'
 
 # How each kind of image is given a command: an image adds a package with `apk add` or `apt-get install`, and the
 # virtual machine installs one with `pkg install`. Git has to be named on the line that installs it, so a step that
@@ -61,19 +62,15 @@ RSpec.describe 'the git command every cell that runs the suite elsewhere is give
     script(step).match?(/docker\s+run/) || step['uses'].to_s.start_with?('vmactions/')
   end
 
-  # Whether the container this step starts is handed this tree, which is the case git refuses when the checkout belongs
-  # to the runner and the container runs as root.
-  def mounts_tree?(step)
-    script(step).match?(/(?:-v|--volume)\s+["']?\$\{?PWD\}?:/)
-  end
-
   # Whether the step gives its host a `git` command.
   def installs_git?(step)
     script(step).match?(INSTALLS_GIT)
   end
 
-  # Whether the step hands its mounted tree to git as a directory it may read.
-  def hands_mount_over?(step)
+  # Whether the step hands this tree to git as a directory it may read, which the checkout's owner decides rather than
+  # this repository: a container runs as root over a checkout the runner owns, and the virtual machine is handed a
+  # synced copy of it.
+  def hands_tree_over?(step)
     script(step).include?('safe.directory')
   end
 
@@ -81,7 +78,7 @@ RSpec.describe 'the git command every cell that runs the suite elsewhere is give
   def step_faults(step)
     faults = []
     faults << NO_GIT unless installs_git?(step)
-    faults << NO_SAFE if mounts_tree?(step) && !hands_mount_over?(step)
+    faults << NO_SAFE unless hands_tree_over?(step)
 
     faults
   end
@@ -104,15 +101,15 @@ RSpec.describe 'the git command every cell that runs the suite elsewhere is give
   end
 
   # The repository's own workflow directory, through the reader every rule over it shares.
-  it 'gives every cell that runs the suite elsewhere a git command, and its mount to that git' do
+  it 'gives every cell that runs the suite elsewhere a git command, and the tree to that git' do
     expect(faults(Workflows.carried(root))).to be_empty
   end
 
-  # The faults that happened, one workflow per shape: a container handed the tree and no git; a container with git and
+  # The faults that happened, one workflow per shape: a container handed the tree with no git; a container with git and
   # no safe directory; a virtual machine whose `prepare:` installs an interpreter and no git. The near misses beside
-  # them are the cell that does both, the machine that installs git, and the two steps that mount the tree and run a
-  # check rather than the suite.
-  it 'names the cell that states no git and the cell that hands its mount over unsafely, and only those' do
+  # them are the cell that does both, the machine that installs git and states the directory, and the two steps that
+  # mount the tree and run a check rather than the suite.
+  it 'names the cell that states no git and the one that hands the tree over unsafely, and only those' do
     planted = {
       'quiet.yml' => { 'jobs' => { 'image' => { 'steps' => [
         { 'run' => 'docker run --rm -e SPEC_TIERS=fast,slow -v "$PWD:/app" -w /app ruby:3.4-alpine ' \
@@ -135,7 +132,8 @@ RSpec.describe 'the git command every cell that runs the suite elsewhere is give
       'bsdtold.yml' => { 'jobs' => { 'bsd' => { 'steps' => [
         { 'uses' => 'vmactions/freebsd-vm@v1',
           'with' => { 'prepare' => 'pkg install -y ruby rubygem-rspec git',
-                      'run' => "SPEC_TIERS=fast,slow\nexport SPEC_TIERS\n$ruby /usr/local/bin/rspec spec" } }
+                      'run' => "SPEC_TIERS=fast,slow\nexport SPEC_TIERS\n" \
+                               "git config --global --add safe.directory '*'\n$ruby /usr/local/bin/rspec spec" } }
       ] } } },
       'checks.yml' => { 'jobs' => { 'image' => { 'steps' => [
         { 'run' => 'docker run --rm -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb' },
@@ -144,6 +142,7 @@ RSpec.describe 'the git command every cell that runs the suite elsewhere is give
     }
 
     expect(faults(planted)).to eq(["quiet.yml:image #{NO_GIT}", "quiet.yml:image #{NO_SAFE}",
-                                   "unsafed.yml:image #{NO_SAFE}", "vm.yml:bsd #{NO_GIT}"])
+                                   "unsafed.yml:image #{NO_SAFE}", "vm.yml:bsd #{NO_GIT}",
+                                   "vm.yml:bsd #{NO_SAFE}"])
   end
 end

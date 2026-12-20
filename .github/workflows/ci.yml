@@ -430,6 +430,11 @@ jobs:
             # count cannot carry; the formatter prints the list when asked.
             SPEC_PENDING_LIST=1
             export SPEC_PENDING_LIST
+            # The tree arrives here by rsync from the runner's machine, so its files are the runner's while the `git`
+            # reading them is this host's, and git refuses a tree it does not own: the two examples that read this
+            # tree's commit skipped as the container's did, with the same reason. The machine is built for this run and
+            # thrown away, so every directory in it is one this job handed over.
+            git config --global --add safe.directory '*'
             ruby=$(ls /usr/local/bin/ruby[0-9]* | head -1)
             $ruby -Ilib -e 'require "system"; puts [System::OS.name, System::OS.flavour, System::OS.bsd?, System::Memory.total_bytes].inspect'
             $ruby /usr/local/bin/rspec spec
