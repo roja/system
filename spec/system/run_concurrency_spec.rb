@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require 'yaml'
 
 # A push creates a run, and without a `concurrency` group GitHub keeps every run it creates: in one session three
 # pushes to one branch left the superseded runs queued, each had to be cancelled by hand, and a reader matching a check
@@ -47,9 +46,7 @@ RSpec.describe 'the concurrency group every run of CI joins' do
   # Every workflow this repository carries, by file name, parsed, so the rule is asked of each rather than of one file
   # by name: a workflow added later is read without this file being edited again.
   def workflows
-    @workflows ||= root.join('.github', 'workflows').glob('*.yml').sort.to_h do |path|
-      [path.basename.to_s, YAML.safe_load(File.read(path, :encoding => Encoding::UTF_8), :aliases => true)]
-    end
+    @workflows ||= Workflows.carried(root)
   end
 
   # The events a workflow answers. `on` is one of the words a YAML parser reads as a boolean, so the key arrives as
