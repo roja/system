@@ -134,9 +134,29 @@ RSpec.describe 'the platform the suite runs on' do
     nil
   end
 
-  # What `free -b` states for this host's memory, which is `/proc/meminfo`'s figure.
+  # What `free` states for one field of its first row, in bytes: the total, or with `last`, the figure in its last
+  # column.
+  #
+  # The unit is read rather than asked for. `-b` is a procps extension, and a `free` without it prints the same table
+  # in kB while the flag looks honoured, because this run sends its stderr to `/dev/null`: on 20 Dec a BusyBox
+  # userland answered 47,728,485, the oracle read it as bytes, and the library was right. Every `free` states KiB
+  # when asked for nothing, so the figure is read at that unit and scaled here.
+  def free_bytes(stated, last: false)
+    figure = last ? stated[/^Mem:.*?\s(\d+)\s*$/, 1] : stated[/^Mem:\s+(\d+)/, 1]
+
+    figure && (Integer(figure) * 1024)
+  end
+
+  # Whether the table states an available column at all. The last field of a `free` that has none is the cache, which is
+  # memory the kernel can hand out only by evicting it, so reading that field as the memory left would compare the wrong
+  # quantity rather than fail.
+  def free_states_available?(stated)
+    stated.lines.first.to_s.split.last == 'available'
+  end
+
+  # What `free` states for this host's memory, which is `/proc/meminfo`'s figure.
   def free_total
-    tool('free', '-b')[/^Mem:\s+(\d+)/, 1].to_i
+    free_bytes(tool('free'))
   end
 
   # The memory a container holds this process to, in bytes, or nil where nothing caps it. `free` reads
@@ -158,11 +178,14 @@ RSpec.describe 'the platform the suite runs on' do
     limit - used
   end
 
-  # The installed memory, which `free` states in bytes, `sysctl` in bytes on macOS and the Windows operating system
+  # The installed memory, which `free` states in kilobytes, `sysctl` in bytes on macOS and the Windows operating system
   # class in kilobytes. A container's limit is the smaller of the two figures, and is what its processes are held to.
   def platform_total_memory
     if System::OS.linux?
-      [free_total, cgroup_limit(free_total)].compact.min
+      host = free_total
+      return if host.nil?
+
+      [host, cgroup_limit(host)].compact.min
     elsif System::OS.osx? || System::OS.darwin?
       tool('sysctl', '-n', 'hw.memsize').to_i
     elsif System::OS.bsd?
@@ -178,7 +201,11 @@ RSpec.describe 'the platform the suite runs on' do
   # here.
   def platform_available_memory
     if System::OS.linux?
-      [tool('free', '-b')[/^Mem:.*?\s(\d+)\s*$/, 1].to_i, cgroup_left(free_total)].compact.min
+      host = free_total
+      stated = tool('free')
+      return if host.nil? || !free_states_available?(stated)
+
+      [free_bytes(stated, :last => true), cgroup_left(host)].compact.min
     elsif System::OS.osx?
       macos_available_memory
     elsif System::OS.windows?
@@ -225,13 +252,25 @@ RSpec.describe 'the platform the suite runs on' do
   # that is the figure the kernel gives the process.
   def platform_uptime
     if System::OS.linux?
-      Time.now.to_i - Time.parse(tool('uptime', '-s')).to_i
+      uptime_from_boot_time(tool('uptime', '-s'))
     elsif System::OS.unix?
       Time.now.to_i - tool('sysctl', '-n', 'kern.boottime')[/sec = (\d+)/, 1].to_i
     else
       tool('powershell', '-NoProfile', '-NonInteractive', '-Command',
            '$os = Get-CimInstance Win32_OperatingSystem; [int]((Get-Date) - $os.LastBootUpTime).TotalSeconds').to_i
     end
+  end
+
+  # The uptime a stated boot moment answers, or nil where the tool stated no boot moment.
+  #
+  # `-s` is a procps extension, and a tool without it prints its ordinary line, which `Time.parse` would read a clock
+  # out of: on 20 Dec a BusyBox `uptime` answered ` 22:31:04 up 32 days, ...` and the oracle turned the time of day
+  # into a boot time no tool stated. So a boot moment has to arrive as a date, and a host whose tool states none states
+  # no uptime rather than a wrong one.
+  def uptime_from_boot_time(stated)
+    return unless stated.match?(/\A\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}\z/)
+
+    Time.now.to_i - Time.parse(stated).to_i
   end
 
   # The three load averages as `uptime` prints them, which separates them with spaces on macOS and with commas on
@@ -516,6 +555,8 @@ RSpec.describe 'the platform the suite runs on' do
   # between them.
   it 'reports the uptime the platform reports' do
     skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+    skip 'this host states no boot time for its uptime' if platform_uptime.nil?
+
     (ours, low, high), = between_platform_readings(-> { platform_uptime }, 2) { System::Uptime.seconds }
 
     expect(ours).to be_between(low, high)
@@ -674,5 +715,43 @@ RSpec.describe 'the platform the suite runs on' do
     root = System::Filesystem.mounts.find { |mount| mount.path == '/' }
 
     expect(root.size_bytes).to eq(tool('df', '-B1', '--output=size', '/').lines.last.to_i)
+  end
+
+  # The two oracles that read a tool's printed figure, fed the shapes a host whose tools are BusyBox printed on 20 Dec:
+  # a `free` that takes no `-b` and states its table in kB, and an `uptime` that takes no `-s` and prints its ordinary
+  # line. Both are the fault itself rather than a stand-in for it, and both went red against a library that was right.
+  describe 'a tool that states a different unit or shape' do
+    # What BusyBox states here: the figure the library agrees with `/proc/meminfo` about, in kB.
+    def busybox_free(available: true)
+      header = '      total        used        free      shared  buff/cache'
+      header += '   available' if available
+
+      "#{header}\nMem:       47728657    12345678     9876543      123456     9876543    47728657\n"
+    end
+
+    # BusyBox's answer to a `-s` it does not take: its ordinary line, whose leading clock is the time of day.
+    def busybox_uptime
+      ' 22:31:04 up 32 days,  3:11,  1 user,  load average: 0.00, 0.01, 0.05'
+    end
+
+    # The same host's figure is 47,728,657 KiB, which `/proc/meminfo` states and the library answers as bytes.
+    it 'reads a memory figure at the unit the tool states rather than the one it was asked for' do
+      expect(free_bytes(busybox_free)).to eq(47_728_657 * 1024)
+      expect(free_bytes(busybox_free, :last => true)).to eq(47_728_657 * 1024)
+    end
+
+    # A table whose last column is the cache states no available figure, and reading its last field as one would compare
+    # the cache with the memory left.
+    it 'refuses an available figure a table with no available column does not state' do
+      expect(free_states_available?(busybox_free)).to be(true)
+      expect(free_states_available?(busybox_free(:available => false))).to be(false)
+    end
+
+    it 'reads a boot time only from a date, and states none where the tool printed its ordinary line' do
+      booted = Time.parse('2026-12-20 10:00:00').to_i
+
+      expect(uptime_from_boot_time(busybox_uptime)).to be_nil
+      expect(uptime_from_boot_time('2026-12-20 10:00:00')).to be_within(2).of(Time.now.to_i - booted)
+    end
   end
 end
