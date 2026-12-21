@@ -34,7 +34,7 @@ Gem::Specification.new do |s|
   s.files = tracked
   s.metadata = {
     'source_code_uri' => s.homepage,
-    'changelog_uri' => "#{s.homepage}/blob/master/CHANGELOG.md",
+    'changelog_uri' => "#{s.homepage}/blob/main/CHANGELOG.md",
     'bug_tracker_uri' => "#{s.homepage}/issues",
     'rubygems_mfa_required' => 'true'
   }

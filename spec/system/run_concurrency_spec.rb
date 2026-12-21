@@ -28,9 +28,9 @@ PULL_REQUEST = { :name => 'pull_request', :pull_request => 216, :ref => 'refs/pu
 SUPERSEDED_PUSH = PULL_REQUEST.merge(:sha => 'b' * 40).freeze
 
 # The two runs that are evidence rather than duplicates, and so must be left to finish.
-PUSH_TO_MAIN = { :name => 'push', :pull_request => nil, :ref => 'refs/heads/master',
+PUSH_TO_MAIN = { :name => 'push', :pull_request => nil, :ref => 'refs/heads/main',
                  :sha => 'c' * 40 }.freeze
-WEEKLY_RUN = { :name => 'schedule', :pull_request => nil, :ref => 'refs/heads/master',
+WEEKLY_RUN = { :name => 'schedule', :pull_request => nil, :ref => 'refs/heads/main',
                :sha => 'c' * 40 }.freeze
 RECORDS = [PUSH_TO_MAIN, WEEKLY_RUN].freeze
 

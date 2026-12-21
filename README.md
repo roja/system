@@ -5,7 +5,7 @@
   </picture>
 </p>
 <p align="center">
-  <a href="https://github.com/roja/system/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/roja/system/ci.yml?branch=master&style=flat&label=CI" alt="CI"></a>
+  <a href="https://github.com/roja/system/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/roja/system/ci.yml?branch=main&style=flat&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue?style=flat" alt="Licence: MIT"></a>
   <a href="https://rubygems.org/gems/system"><img src="https://img.shields.io/gem/v/system?style=flat&label=gem" alt="Gem version"></a>
 </p>
