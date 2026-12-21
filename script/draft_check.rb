@@ -29,6 +29,7 @@ require 'pathname'
 require 'rubygems/package'
 require 'tmpdir'
 require_relative 'build_gem'
+require_relative 'release_notes'
 
 # The draft release, held against the gem the commit it names builds.
 class DraftCheck
@@ -62,7 +63,7 @@ class DraftCheck
     raise Unreadable, 'the draft carries no asset, so there is no file to hold against the tree' if asset.nil?
     raise Unreadable, "#{sha.inspect} is not a commit this tree can name" unless sha.match?(/\A\h{40}\z/)
 
-    stated_faults + [tagged, carried].compact
+    stated_faults + [tagged, carried, words].compact
   end
 
   private
@@ -80,6 +81,28 @@ class DraftCheck
     return if written == value
 
     "the body states #{name} #{written} but the tree builds #{value}"
+  end
+
+  # One line where the body does not carry the newest entry's own words, and nil where it does.
+  #
+  # The release writer embeds the entry verbatim, and nothing held the draft to it: on 20 Dec a sentence in the 2.0.0
+  # entry was corrected at the tree after the draft was cut, every figure still agreed, and this check passed a page
+  # that would have published the sentence the correction replaced. Only the words are compared here, since the three
+  # figures have their own lines above, and a body with both faults is one fault rather than two.
+  #
+  # Line endings are normalised before either side is read: a body travels through the API, and a page stored with
+  # CRLF is the same page.
+  def words
+    missing = notes.missing(@release['body'].to_s)
+    return if missing.empty?
+
+    'the body does not carry the entry at this tree, so the page and the file disagree: it lacks ' \
+      "#{missing.first.inspect}"
+  end
+
+  # The entry the page is written from, read through the writer that composes it so the two cannot spell it differently.
+  def notes
+    @notes ||= ReleaseNotes.new(@root)
   end
 
   # The tag the draft will publish under, which is the version with a `v` in front of it here.

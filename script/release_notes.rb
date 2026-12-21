@@ -25,10 +25,11 @@ class ReleaseNotes
   DIGEST = /sha256 `(?<digest>\h{64})`/
 
   # @param root [Pathname] the tree the CHANGELOG is read from.
-  # @param gem [Pathname] the artefact the release will carry.
-  def initialize(root, gem)
+  # @param gem [Pathname, nil] the artefact the release will carry. A caller that reads only the entry leaves it out, as
+  #   the draft check does: the words and the version come from the CHANGELOG alone, and the figures from that gem.
+  def initialize(root, gem = nil)
     @root = Pathname.new(root)
-    @gem = Pathname.new(gem)
+    @gem = gem && Pathname.new(gem)
   end
 
   attr_reader :root, :gem
@@ -78,6 +79,25 @@ class ReleaseNotes
       gem install system -v #{version}
       ```
     BODY
+  end
+
+  # The lines of the entry a body does not carry, in the order the entry states them.
+  #
+  # The body this writer composes embeds the entry verbatim, so a body missing one of the entry's lines is a page
+  # stating what the file no longer does: a sentence corrected in the CHANGELOG after the body was written stays on the
+  # page otherwise, and every figure beside it can still agree. Line endings and trailing spaces are normalised before
+  # either side is read, because a body travels through the API and a page stored with CRLF is the same page.
+  #
+  # @param body [String] the body a page states
+  # @return [Array<String>] the entry's lines it lacks, empty when it carries them all
+  def missing(body)
+    stated = spelled(body)
+    spelled(sections).lines.map(&:rstrip).reject(&:empty?).reject { |line| stated.include?(line) }
+  end
+
+  # A text with its line endings made one and its trailing spaces taken off, so two spellings of one text compare equal.
+  def spelled(text)
+    text.gsub("\r\n", "\n").lines.map(&:rstrip).join("\n")
   end
 
   # Whether a body states the digest and the version the artefact really has.

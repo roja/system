@@ -59,6 +59,7 @@ RSpec.describe 'the draft check', :slow do
     root.join('lib', 'one.rb').binwrite("module One\nend\n")
     root.join('one.gemspec').binwrite(specification)
     root.join('.gitattributes').binwrite("* -text\n")
+    root.join('CHANGELOG.md').binwrite(changelog)
   end
 
   # The specification the fixture builds from: one library file, so a build takes a second and there is little to read.
@@ -148,11 +149,34 @@ RSpec.describe 'the draft check', :slow do
     Zlib.gzip(YAML.dump(sums))
   end
 
-  # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
-  def body(fixture, digest: nil, version: '1.0.0')
+  # The CHANGELOG the fixture carries, with the one entry a release of this tree would publish.
+  def changelog
+    "# Changelog\n\n## [1.0.0] - 2026-12-06\n\n#{entry_words}\n"
+  end
+
+  # The entry's own words, which are what the writer embeds in a body and what the check now holds it to. An example
+  # that changes them passes them, which is how the draft cut before a correction is shown.
+  def entry_words
+    '### Added\n\n- A library that does one thing, and says so.'
+  end
+
+  # The body the release writer produces, in the shape it produces it, carrying the fixture's entry and stating the
+  # figures an example chooses.
+  def body(fixture, digest: nil, version: '1.0.0', words: nil)
     sum = digest || fixture[:digest]
-    "`one-1.0.0.gem` is attached to this release: #{fixture[:bytes]} bytes, sha256 `#{sum}`.\n\n" \
-      "gem install system -v #{version}\n"
+    <<~BODY
+      Everything below is the CHANGELOG's own words for this release, so the page and the file cannot disagree.
+
+      #{words || entry_words}
+
+      ## The gem
+
+      `one-1.0.0.gem` is attached to this release: #{fixture[:bytes]} bytes, sha256 `#{sum}`.
+
+      ```sh
+      gem install system -v #{version}
+      ```
+    BODY
   end
 
   # One release as the API answers it, before it is written down: its tag, whether it is still a draft, the commit it
@@ -208,6 +232,34 @@ RSpec.describe 'the draft check', :slow do
       output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
 
       # Both sides in one expectation, so a host that disagrees prints the check's own lines rather than a bare number.
+      expect([status.exitstatus, output]).to eq([0, ''])
+    end
+  end
+
+  # The fault of 20 Dec: the entry was corrected at the tree after the draft was cut, so the draft carries a sentence
+  # the entry no longer does while every figure still agrees. The check reads the words as well as the figures, and
+  # names the line of the entry the body does not carry.
+  it 'refuses a body carrying words the entry no longer does, and names the line it lacks' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      older = entry_words.sub('and says so', 'and a cache is one per socket')
+      path = release(dir, fixture, :body => body(fixture, :words => older))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('does not carry the entry').and include('and says so')
+    end
+  end
+
+  # The near miss: the same body with the entry's words, differing only in the line endings GitHub stores it with.
+  it 'passes a body whose only difference from the entry is its line endings' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture).gsub("\n", "\r\n"))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
       expect([status.exitstatus, output]).to eq([0, ''])
     end
   end
