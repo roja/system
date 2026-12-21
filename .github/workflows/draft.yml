@@ -7,7 +7,7 @@ name: The draft release
 # each fixed: a check nobody runs reports nothing.
 #
 # It is asked by hand before a publish, the way `published.yml` is asked after one, because a draft is cut at a commit
-# and master keeps moving. A run on every push would report stale for the ordinary state of a tree ahead of its draft,
+# and main keeps moving. A run on every push would report stale for the ordinary state of a tree ahead of its draft,
 # and a red badge that means nothing is wrong teaches a reader to ignore the badge. The moment this answer matters is
 # the moment before a person publishes.
 on:
