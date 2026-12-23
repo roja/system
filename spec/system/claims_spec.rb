@@ -23,6 +23,13 @@ PLATFORMS = {
 #   Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 SUPPORTED_LINE = /^Supported: Ruby ([\d.]+)(?: to ([\d.]+))?, on (.+), on ([^.\n]+)\.$/
 
+# The other machine-readable sentence of the Status block: the jobs that may fail without reddening the badge. A job
+# named there is an entry in the workflow's job list, so a name that spells an engine states which job is exempt rather
+# than that this release runs on that engine, and the sentence comes out of the prose before its words are read.
+#   Two jobs may fail without turning the badge red: `Ruby head`, ... and `JRuby on Windows`, ... Every other job must
+#   pass.
+ALLOWED_FAILURES_LINE = /^Two jobs may fail without turning the badge red:.*?Every other job must pass\./m
+
 RSpec.describe 'the support the README and the gemspec claim' do
   def root
     Pathname.new(__dir__).join('..', '..')
@@ -268,11 +275,13 @@ RSpec.describe 'the support the README and the gemspec claim' do
   end
 
   # The prose above the line is where an engine gets claimed by accident: 1.0 dropped the import that made JRuby work,
-  # so "cross-implementation" was a promise nothing ran.
+  # so "cross-implementation" was a promise nothing ran. The line that names the jobs allowed to fail is the second
+  # exception, for the reason stated beside it.
   it 'claims nothing in its prose that the support line does not state' do
     # The support line itself is the claim being checked, so it comes out of the prose before the words in it are read
-    # as prose.
-    prose = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join.sub(SUPPORTED_LINE, '')
+    # as prose, and the list of jobs that may fail comes out for the same reason.
+    stated = [readme[/^## About$(.*?)^## /m, 1], readme[/^## Status$(.*?)^## /m, 1]].join
+    prose = stated.sub(SUPPORTED_LINE, '').sub(ALLOWED_FAILURES_LINE, '')
     claimed = %w[JRuby TruffleRuby mruby rubinius cross-implementation].select { |word| prose.include?(word) }
 
     expect(claimed).to be_empty

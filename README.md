@@ -29,6 +29,9 @@ Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
 Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
+Two jobs may fail without turning the badge red: `Ruby head`, which is not a release this version supports, and
+`JRuby on Windows`, where the JVM does not pass the suite yet. Every other job must pass.
+
 An interpreter that cannot `require` this library cannot load it at all, which is the one shape of Ruby this release
 does not reach.
 
@@ -113,6 +116,7 @@ $ bundle exec rake                      # the style the project holds itself to,
 $ bundle exec rspec                     # the suite alone
 $ ruby script/packaging_check.rb        # build the gem, install it in an empty directory, run the example above
 $ ruby script/dependents.rb             # the gems that depend on this one, and the projects found calling it
+$ gh run view <id> --json conclusion,jobs | ruby script/allowed_failures.rb  # name a job that failed in a green run
 ```
 
 JRuby runs in CI on Linux and macOS; it doesn't pass on Windows yet. If you add an answer, add the example in
