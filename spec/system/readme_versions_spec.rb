@@ -12,16 +12,18 @@ require 'tmpdir'
 # 2.0.0 README did exactly that about 1.0.0, and it was found by reading the file rather than by a check, so a check is
 # worth what the faults it refuses are worth: these examples hand it the sentence that shipped, a README naming only
 # versions a caller can install, one naming the Ruby versions it supports beside its own, an answer recorded from
-# RubyGems, a tree with no README, and a tree whose version file cannot be read.
+# RubyGems, a tree with no README, a tree whose version file cannot be read, a README of letters outside ASCII read
+# under a bare C locale, and this tree's own README.
 RSpec.describe 'the README versions check', :slow do
   # The tree the check in this checkout belongs to.
   def repository
     Pathname.new(__dir__).join('..', '..').expand_path
   end
 
-  # The check in this tree, run the way a contributor runs it: at this tree, or at one an example built.
-  def check(*arguments)
-    Open3.capture2e(RbConfig.ruby, repository.join('script', 'readme_versions.rb').to_s, *arguments)
+  # The check in this tree, run the way a contributor runs it: at this tree, or at one an example built. An example that
+  # is about the locale hands the child one, because that is what decides the encoding a file is read in.
+  def check(*arguments, environment: {})
+    Open3.capture2e(environment, RbConfig.ruby, repository.join('script', 'readme_versions.rb').to_s, *arguments)
   end
 
   # A tree with a version file and the README an example wrote, both as bytes, because a text write on Windows turns
@@ -137,5 +139,32 @@ RSpec.describe 'the README versions check', :slow do
       expect(status.exitstatus).to eq(2), output
       expect(output).to include('the version this tree builds cannot be named')
     end
+  end
+
+  # The suite runs under a bare C locale on one job, and there the check read the README as US-ASCII: the copyright
+  # sign in this tree's README was an invalid byte sequence rather than a letter, and the scan stopped before it read a
+  # version. The file is UTF-8 whatever the locale says, so this example states a README with a sign of its own and
+  # holds the child to that locale, where a fault in the reading shows as a crash rather than as a sentence about a
+  # version.
+  it 'reads a README with letters outside ASCII under a bare C locale' do
+    Dir.mktmpdir('readme-versions') do |temporary|
+      readme = "Copyright © 2026 the authors. This release replaces the four calls 0.1.3 kept.\n"
+      root = fixture(Pathname.new(temporary).join('tree'), :readme => readme)
+      output, status = check('--root', root.to_s, '--published', '0.1.0,0.1.1,0.1.3',
+                             :environment => { 'LC_ALL' => 'C', 'LANG' => 'C' })
+
+      expect(status).to be_success, output
+      expect(output).to be_empty
+    end
+  end
+
+  # The reading that found the 1.0.0 sentence, held to the tree rather than to a fixture, so the sentence cannot come
+  # back in the copy the gem ships. The published versions are given rather than asked of RubyGems, because the answer
+  # this example holds is about this tree's README and not about what the service says on the day it runs.
+  it 'passes in silence on this tree\'s own README, with the published versions given' do
+    output, status = check('--root', repository.to_s, '--published', '0.1.0,0.1.1,0.1.3')
+
+    expect(status).to be_success, "the README names a version a caller cannot install:\n#{output}"
+    expect(output).to be_empty
   end
 end

@@ -17,9 +17,10 @@ install.
 
 Ryan Scott Lewis and I wrote it in 2010, because my research needed a program to know what kind of machine it was on and
 how much it could ask of it. It sat quietly for years while people kept finding it, so this release brings it up to date
-and finally builds the memory, uptime, load and disk parts the old README promised. 1.0.0 kept every 0.1.3 call
-working; this release removes the four it kept, because each was a second name for a method that already answers.
-[The changelog](CHANGELOG.md) lists what went, and every place an answer changed.
+and finally builds the memory, uptime, load and disk parts the old README promised. Nothing was published between 0.1.3
+and this release, so a program still on 0.1.3 moves here in one step, replacing the four calls this release removes,
+because each was a second name for a method that already answers. [The changelog](CHANGELOG.md) lists what went, and
+every place an answer changed.
 
 ## Status
 

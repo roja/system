@@ -58,9 +58,12 @@ class ReadmeVersions
 
   private
 
-  # Each version the file names, with the line it appears on, once per line even where a line names it twice.
+  # Each version the file names, with the line it appears on, once per line even where a line names it twice. The file
+  # is read as UTF-8 whatever the caller's locale says, as every other check here reads one: the README is UTF-8, and a
+  # bare C locale reads it as US-ASCII, where the copyright sign in its last line is an invalid byte sequence and stops
+  # the scan before it has read a version.
   def named
-    text = path.read
+    text = path.read(:encoding => Encoding::UTF_8)
     text.each_line.with_index(1).flat_map do |line, number|
       line.scan(VERSION).uniq.map { |version| [version, number] }
     end
