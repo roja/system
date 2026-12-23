@@ -4,6 +4,23 @@ Every release of this gem, newest first, with what a caller has to change. This 
 reads: its newest heading has to be the version in `lib/system/version.rb`, and every `@since` and `@deprecated` tag in
 the library has to name a version with an entry here.
 
+## [2.1.0] - 2026-12-23
+
+Additions only: every call the release before this one answers keeps its answer.
+
+### Added
+
+- **`System::CPU.architecture`** answers the machine's architecture as one Symbol, so a build that picks binaries by
+  architecture does not have to fold the spellings its platform uses by hand: `x86_64`, `amd64`, `x64` and Windows'
+  code 9 answer `:x86_64`, `aarch64`, `arm64` and code 12 answer `:arm64`, the 32-bit x86 and ARM families answer
+  `:x86` and `:arm`, and a machine with no shorter name answers its own lower case, so `riscv64` answers `:riscv64`. A
+  host that states nothing answers `nil`. This is the machine rather than the interpreter: `RbConfig` names what Ruby
+  was built for, so an x86_64 Ruby under Rosetta on an Apple silicon Mac reads `:x86_64` there, where this answers
+  `:arm64`. macOS states the hardware through `hw.optional.arm64` and Windows states it as a processor's `Architecture`
+  code, because an x64 process emulated on Windows on Arm is told `AMD64` by `PROCESSOR_ARCHITECTURE`. The answer is
+  kept, because the machine does not change while a process runs, and reading it builds no core list and reads no
+  `/proc/cpuinfo`.
+
 ## [2.0.0] - 2026-12-10
 
 Two changes. This release removes the calls 1.0.0 kept for a program written against 0.1.3, so a program on 1.0.0

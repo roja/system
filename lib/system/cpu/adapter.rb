@@ -11,6 +11,23 @@ class System
     #
     # @since 1.0.0
     class Adapter
+      # The names platforms state for a machine, folded to the one name a caller compares against. The spellings differ
+      # between the tools that state them: uname answers `x86_64` on Linux and `amd64` on the BSDs, macOS answers
+      # `arm64`, and Windows names the same machine `AMD64`.
+      MACHINES = {
+        'x86_64' => :x86_64, 'amd64' => :x86_64, 'x64' => :x86_64,
+        'aarch64' => :arm64, 'arm64' => :arm64,
+        'i386' => :x86, 'i486' => :x86, 'i586' => :x86, 'i686' => :x86, 'x86' => :x86,
+        'armv6l' => :arm, 'armv7l' => :arm, 'arm' => :arm
+      }.freeze
+
+      # The `Architecture` codes `Win32_Processor` states: 0 is x86, 5 is ARM, 9 is x64 and 12 is ARM64. A code outside
+      # this set is a machine this library cannot name, and answers nil rather than the number.
+      WINDOWS_MACHINES = { 0 => :x86, 5 => :arm, 9 => :x86_64, 12 => :arm64 }.freeze
+
+      # The query that reads a Windows processor's architecture code from the first socket.
+      WINDOWS_ARCHITECTURE = '(Get-CimInstance Win32_Processor).Architecture'
+
       # Where a Linux host lists its processors.
       PROCESSOR_INFO = '/proc/cpuinfo'
 
@@ -94,6 +111,101 @@ class System
       # @return [true, false]
       def unix?
         System::OS.unix?
+      end
+
+      # What `sysctl -n hw.optional.arm64` prints on macOS: `1` on a Mac whose hardware is Apple silicon, whatever
+      # interpreter is running on it. A Mac under Rosetta answers `1` here while `uname` names the translated machine,
+      # which is why the machine name alone cannot answer for this host. An Intel Mac has no such key, and the tool
+      # fails rather than printing a figure.
+      #
+      # @return [String, nil] nil on a host that has no such key, which is every host but a Mac.
+      def apple_silicon
+        return unless System::OS.osx? || System::OS.darwin?
+
+        Helpers::Child.run('sysctl', '-n', 'hw.optional.arm64')
+      end
+
+      # The machine this host is, as one name a caller compares against rather than the spelling its platform uses.
+      #
+      # The answer is kept, because the machine does not change while a process runs. It is kept here rather than on
+      # {CPU} so that handing this adapter's answers to {CPU.adapter=} hands the memo over with them: a new adapter is
+      # a new host, and the reading is taken again from it.
+      #
+      # @return [Symbol, nil]
+      # @since 2.1.0
+      def architecture
+        return @architecture if @architecture_known
+
+        @architecture_known = true
+        @architecture = self.class.architecture_of(self)
+      end
+
+      # The machine field of `uname`: `x86_64` on most Linux hosts, `arm64` on an M-series Mac and `amd64` on the
+      # BSDs. `Etc.uname` answers without starting a child where the interpreter has it, which every full interpreter
+      # does, including JRuby. An embedded build has no `Etc`, and the `uname -m` child answers there.
+      #
+      # @return [String, nil] nil on Windows, which states its architecture another way.
+      def machine
+        return if System::OS.windows?
+
+        etc_machine || Helpers::Child.run('uname', '-m')
+      end
+
+      # The `Architecture` code the first `Win32_Processor` states: 0 x86, 5 ARM, 9 x64 and 12 ARM64. Every socket
+      # is the same machine, so the first instance answers for the host. The `PROCESSOR_ARCHITECTURE` variable is not
+      # read instead: an x64 process emulated on Windows on Arm is told `AMD64` there.
+      #
+      # @return [Integer, nil] nil on a host without Windows, or where the query prints nothing.
+      def windows_architecture
+        return unless System::OS.windows?
+
+        answer = Helpers::Powershell.run(WINDOWS_ARCHITECTURE)
+        integer = answer && answer[/\d+/]
+        integer&.to_i
+      end
+
+      # The name a machine's stated spelling stands for, or nil where the platform stated nothing. A name this table
+      # does not carry is a machine this library has no shorter name for, and it is passed through lower case.
+      #
+      # @param name [String, nil]
+      # @return [Symbol, nil]
+      def self.name_for(name)
+        stated = name.to_s.strip.downcase
+        return if stated.empty?
+
+        MACHINES.fetch(stated, stated.to_sym)
+      end
+
+      # The name a Windows `Architecture` code stands for, or nil for a code outside the set.
+      #
+      # @param code [Integer, nil]
+      # @return [Symbol, nil]
+      def self.windows_name(code)
+        WINDOWS_MACHINES[code]
+      end
+
+      # The machine an adapter presents, read by platform: a Mac that states Apple silicon answers `:arm64` whatever
+      # its `uname` says, and every other host answers the machine its name stands for, or the Windows code's.
+      # Reading it asks one source on a Mac and one on the others, so a caller that keeps the answer pays for one ask.
+      #
+      # @param adapter [CPU::Adapter]
+      # @return [Symbol, nil]
+      def self.architecture_of(adapter)
+        return :arm64 if adapter.apple_silicon.to_s.strip == '1'
+
+        name_for(adapter.machine) || windows_name(adapter.windows_architecture)
+      end
+
+      private
+
+      # The machine `Etc` states, on an interpreter that carries it. Windows has no such structure, and an interpreter
+      # without the library raises on the require.
+      def etc_machine
+        require 'etc'
+
+        Etc.uname[:machine]
+      rescue LoadError, StandardError, NotImplementedError
+        nil
       end
     end
   end

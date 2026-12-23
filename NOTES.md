@@ -48,7 +48,7 @@ report, so a command that prints nothing has passed, and a line of output has no
 
 ```sh
 $ ruby script/release_check.rb
-$ ruby script/draft_check.rb --tag v2.0.0
+$ ruby script/draft_check.rb --tag v2.1.0
 ```
 
 The second builds the gem from the committed tree, so uncommitted work is never what gets compared. Silence and a zero
@@ -59,7 +59,7 @@ The gem those two comparisons speak of is the one build this project has, and it
 
 ```sh
 $ ruby script/build_gem.rb
-built: pkg/system-2.0.0.gem 36352 bytes sha256 26d568cd… RubyGems 3.6.9
+built: pkg/system-2.1.0.gem 38400 bytes sha256 fa542ebe… RubyGems 3.6.9
 ```
 
 The bytes above are what any build of the commit being released answers, and `spec/system/notes_spec.rb` holds them
@@ -81,19 +81,19 @@ The owner of this gem decides when to push, because a published version is publi
 pushed is the draft's own asset, which is the file the comparison above has just read:
 
 ```sh
-$ gh release download v2.0.0 --pattern 'system-2.0.0.gem'
-$ gem push system-2.0.0.gem
+$ gh release download v2.1.0 --pattern 'system-2.1.0.gem'
+$ gem push system-2.1.0.gem
 ```
 
 A file built beside it comes from the working copy, and the working copy can differ from the commit being reviewed.
 
-`gem yank system -v 2.0.0` within the hour of a push is the only undo. Past that window a published version cannot be
+`gem yank system -v 2.1.0` within the hour of a push is the only undo. Past that window a published version cannot be
 pushed again, so a mistake in one is answered by the next version.
 
 What RubyGems then serves is read back, and its size and digest are held against the figures the release page states:
 
 ```sh
-$ ruby script/published_gem.rb --version 2.0.0 --digest SHA256 --bytes N
+$ ruby script/published_gem.rb --version 2.1.0 --digest SHA256 --bytes N
 ```
 
 or the `published.yml` dispatch, which runs the same reading on Linux and macOS and exits non-zero when the served file

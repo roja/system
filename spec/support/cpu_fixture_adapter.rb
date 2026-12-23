@@ -3,7 +3,11 @@
 # Stands in for the adapter that reads the real host, with every answer chosen by the example. A captured
 # `/proc/cpuinfo`, a captured `sysctl` answer, a Windows environment or a JRuby engine can then be presented on any
 # runner, and `asked` records which answers the product code reached for.
-class CpuFixtureAdapter
+#
+# It extends the real adapter so the answers it does not present keep the reading the library would take, and the work
+# the adapter does over them, such as folding a machine name through the table and keeping the answer, is the same
+# work the real host gets.
+class CpuFixtureAdapter < System::CPU::Adapter
   # Every answer the product code may ask for, all unknown until the example sets one.
   ANSWERS = {
     :nprocessors => nil,
@@ -12,10 +16,14 @@ class CpuFixtureAdapter
     :present_cpus => nil,
     :sysctl => nil,
     :number_of_processors => nil,
-    :processor_frequency => nil
+    :processor_frequency => nil,
+    :apple_silicon => nil,
+    :machine => nil,
+    :windows_architecture => nil
   }.freeze
 
   def initialize(answers = {})
+    super()
     @answers = ANSWERS.merge(answers)
     @unix = answers.fetch(:unix, true)
     @asked = []
@@ -56,6 +64,18 @@ class CpuFixtureAdapter
 
   def processor_frequency
     ask(:processor_frequency)
+  end
+
+  def apple_silicon
+    ask(:apple_silicon)
+  end
+
+  def machine
+    ask(:machine)
+  end
+
+  def windows_architecture
+    ask(:windows_architecture)
   end
 
   private

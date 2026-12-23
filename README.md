@@ -26,7 +26,7 @@ every place an answer changed.
 
 Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
-2.0.0 is the version this tree builds.
+2.1.0 is the version this tree builds.
 
 Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
@@ -39,7 +39,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install** (KiB installed): 112 KiB installed, with nothing else to install.
+- **nothing extra to install** (KiB installed): 118 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -84,6 +84,7 @@ System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::CPU.count   # => Number of CPUs installed, including individual cores
 System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
 System::CPU.cores   # => Each core's index and, where the platform states them, its package and live speed
+System::CPU.architecture # => The machine's architecture as a Symbol, :x86_64 or :arm64 for most, or nil
 
 System::Memory.total_bytes     # => Bytes this process can be given: the host's memory, or a container's limit
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say
@@ -103,7 +104,9 @@ fewer under `taskset`, a container or a JVM limit. `System::CPU.cores` lists the
 core's package, physical core and live speed, Windows names each processor in its `Processor Information` counter set
 and states its speed there, and macOS states a speed for the package and none for a core, so a core answers what its
 platform states and nothing it does not. No core answers a cache, because all three platforms keep one per sharing
-group or per socket rather than per core. Memory answers a container's own limit where there is one,
+group or per socket rather than per core. `System::CPU.architecture` is the machine's architecture, not the one Ruby
+was built for, so an x86_64 Ruby under Rosetta on an Apple silicon Mac answers `:arm64`, which is the hardware its
+binaries run on. Memory answers a container's own limit where there is one,
 because that's what the process is held to. A language is the environment's fact rather than the host's, so
 `System::Environment.language` reads the locale the process was started in, and answers nil rather than a guess
 where that locale names no language. If a platform tool hangs, the call gives up after a deadline and says so,

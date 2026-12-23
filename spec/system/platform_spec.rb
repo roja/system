@@ -387,6 +387,34 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::CPU.count).to eq(Integer(platform_count[/\d+/]))
   end
 
+  # The machine this host is, as the platform states it: `uname -m` on every UNIX, and the variable Windows sets for
+  # its own architecture on Windows, both read through a tool the platform ships.
+  def platform_architecture_name
+    if System::OS.windows?
+      tool('powershell', '-NoProfile', '-NonInteractive', '-Command', '$env:PROCESSOR_ARCHITECTURE')
+    else
+      tool('uname', '-m')
+    end
+  end
+
+  # The table the library folds machine names through, written out here rather than read from the library, so an
+  # oracle that agreed with a broken table would have to be broken the same way by hand.
+  def architecture_of_name(name)
+    {
+      'x86_64' => :x86_64, 'amd64' => :x86_64, 'AMD64' => :x86_64, 'x64' => :x86_64,
+      'aarch64' => :arm64, 'arm64' => :arm64, 'ARM64' => :arm64,
+      'i386' => :x86, 'i486' => :x86, 'i586' => :x86, 'i686' => :x86, 'x86' => :x86,
+      'armv6l' => :arm, 'armv7l' => :arm, 'arm' => :arm
+    }.fetch(name, name.downcase.to_sym)
+  end
+
+  it 'reports the architecture the platform reports' do
+    stated = platform_architecture_name
+    skip 'this host states no machine name' if stated.empty?
+
+    expect(System::CPU.architecture).to eq(architecture_of_name(stated))
+  end
+
   it 'reports the usable CPU count the platform reports' do
     expect(System::CPU.usable).to eq(Integer(platform_usable_count[/\d+/]))
   end

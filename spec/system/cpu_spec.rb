@@ -182,6 +182,84 @@ RSpec.describe System::CPU do
     end
   end
 
+  # The name a machine is answered by, whichever spelling its platform states for it. The table is written out here
+  # rather than read from the library, so a change to the library's own table has to make the same change here.
+  describe '.architecture' do
+    before { described_class.adapter = described_class::Adapter.new }
+    after { described_class.adapter = described_class::Adapter.new }
+
+    def presented(answers = {})
+      described_class.adapter = CpuFixtureAdapter.new(answers)
+    end
+
+    # Every spelling the platforms state, and every Windows code in the table, answered through a presented host so
+    # each one is exercised on every runner rather than only on the platform that states it.
+    it 'answers the architecture each machine name stands for' do
+      {
+        { :machine => 'x86_64' } => :x86_64,
+        { :machine => 'amd64' } => :x86_64,
+        { :machine => 'AMD64' } => :x86_64,
+        { :machine => 'x64' } => :x86_64,
+        { :windows_architecture => 9 } => :x86_64,
+        { :machine => 'aarch64' } => :arm64,
+        { :machine => 'arm64' } => :arm64,
+        { :machine => 'ARM64' } => :arm64,
+        { :windows_architecture => 12 } => :arm64,
+        { :machine => 'i386' } => :x86,
+        { :machine => 'i486' } => :x86,
+        { :machine => 'i586' } => :x86,
+        { :machine => 'i686' } => :x86,
+        { :machine => 'x86' } => :x86,
+        { :windows_architecture => 0 } => :x86,
+        { :machine => 'armv6l' } => :arm,
+        { :machine => 'armv7l' } => :arm,
+        { :machine => 'arm' } => :arm,
+        { :windows_architecture => 5 } => :arm,
+        { :machine => 'riscv64' } => :riscv64,
+        { :machine => '' } => nil,
+        { :machine => nil } => nil,
+        { :windows_architecture => 7 } => nil
+      }.each do |answers, expected|
+        presented(answers)
+
+        expect(described_class.architecture).to eq(expected), "for #{answers.inspect}"
+      end
+    end
+
+    # An x86_64 Ruby under Rosetta is told by `uname` that it is on x86_64, which is the interpreter rather than the
+    # machine. The sysctl names the hardware, and it answers first.
+    it 'answers arm64 on a Mac whose hardware is Apple silicon, whatever uname says' do
+      presented(:apple_silicon => '1', :machine => 'x86_64')
+
+      expect(described_class.architecture).to eq(:arm64)
+    end
+
+    # An Intel Mac has no such key, and the tool fails rather than printing a figure, so the machine name answers.
+    it 'falls back to uname on a Mac that states no hw.optional.arm64' do
+      presented(:apple_silicon => nil, :machine => 'x86_64')
+
+      expect(described_class.architecture).to eq(:x86_64)
+    end
+
+    # The machine does not change while a process runs, so a second call costs nothing and asks the platform nothing.
+    it 'asks the platform once' do
+      adapter = presented(:machine => 'aarch64')
+
+      2.times { expect(described_class.architecture).to eq(:arm64) }
+
+      expect(adapter.asked).to eq(%i[apple_silicon machine])
+    end
+
+    # A different adapter presents a different host, so the memo the old one kept does not answer for the new one.
+    it 'answers afresh once another adapter is presented' do
+      presented(:machine => 'aarch64')
+      expect(described_class.architecture).to eq(:arm64)
+
+      presented(:machine => 'x86_64')
+      expect(described_class.architecture).to eq(:x86_64)
+    end
+  end
+
   # The fixtures prove the parsers. This proves the real adapter reaches the source the host actually has, which no
   # fixture example can: an adapter that never read its file would pass every one of them.
   describe 'the source this host answers from' do

@@ -48,6 +48,22 @@ class System
         @cpuinfo = nil
       end
 
+      # The machine's architecture, as one name a caller can compare against rather than the spelling its platform
+      # happens to use. `x86_64`, `amd64`, `x64` and Windows' code 9 all answer `:x86_64`; `aarch64`, `arm64` and
+      # Windows' code 12 all answer `:arm64`; the 32-bit x86 and ARM families answer `:x86` and `:arm`. A machine with
+      # no shorter name answers its own, lower case, and a host that states nothing answers nil.
+      #
+      # This is the machine rather than the interpreter: an x86_64 Ruby running under Rosetta on an Apple silicon Mac
+      # answers `:arm64`, because that is the hardware the binaries a build picks will run on. `RbConfig`, which names
+      # what this Ruby was built for, is not read for it. The adapter keeps the answer, because the machine does not
+      # change while a process runs, and reading it builds no core list and reads no `/proc/cpuinfo`.
+      #
+      # @return [Symbol, nil]
+      # @since 2.1.0
+      def architecture
+        adapter.architecture
+      end
+
       # The number of CPUs installed on this host, including individual cores.
       #
       # This is what the machine has rather than what this process may use: a process pinned to a subset of the CPUs
