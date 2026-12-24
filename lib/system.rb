@@ -22,6 +22,7 @@ class System
   # The helpers are one namespace across three files, so the namespace is declared here and each file registers under
   # it.
   module Helpers
+    autoload :Cgroup, 'system/helpers/cgroup'
     autoload :Child, 'system/helpers/child'
     autoload :Powershell, 'system/helpers/powershell'
     autoload :HasAttributes, 'system/helpers/has_attributes'

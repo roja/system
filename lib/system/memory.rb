@@ -283,14 +283,7 @@ class System
       # no controller, and version 1 on the line naming the memory controller. A host that keeps no such file is a host
       # with no cgroup, and the root of the hierarchy is then the only directory there is to read.
       def self_path(version, text = process_cgroups)
-        text.to_s.each_line do |line|
-          number, controllers, path = line.strip.split(':', 3)
-          next unless path
-
-          return path if version == :v2 ? number == '0' : controllers.to_s.split(',').include?('memory')
-        end
-
-        ''
+        Helpers::Cgroup.path(text, :controller => version == :v2 ? nil : 'memory')
       end
 
       def process_cgroups
@@ -299,34 +292,19 @@ class System
         ''
       end
 
-      # Every directory a limit can sit in, this process's own cgroup first and the root of the hierarchy last. A
-      # systemd unit states its limit below the root, and a container running in the host's cgroup namespace sits below
-      # it too, so the root alone is not where the limit that holds this process is written.
-      def directories(root, path)
-        parts = path.to_s.split('/').reject(&:empty?)
-
-        parts.length.downto(0).map { |depth| File.join(root, *parts.first(depth)) }
-      end
-
-      # The smallest limit in the chain, which is the one the process is held to, or nil where every directory in it
-      # states that no limit is set.
+      # The smallest limit in the chain from this process's own cgroup up to the root, which is the one the process is
+      # held to, or nil where every directory in it states that no limit is set.
       def limit_in(root, file, path)
-        directories(root, path).filter_map { |directory| stated_limit(cgroup(directory, file)) }.min
+        chain = Helpers::Cgroup.directories(root, path)
+
+        chain.filter_map { |directory| stated_limit(Helpers::Cgroup.read(directory, file)) }.min
       end
 
       # What the nearest directory in the chain states, which is what this process's own cgroup holds.
       def usage_in(root, file, path)
-        directories(root, path).filter_map { |directory| integer(cgroup(directory, file)) }.first
-      end
+        chain = Helpers::Cgroup.directories(root, path)
 
-      # A file beside the hierarchy, read as it was written.
-      #
-      # @return [String, nil]
-      def cgroup(directory, file)
-        path = File.join(directory, file)
-        File.read(path) if File.exist?(path)
-      rescue SystemCallError
-        nil
+        chain.filter_map { |directory| integer(Helpers::Cgroup.read(directory, file)) }.first
       end
 
       # A limit, which version 2 states as the word "max" and version 1 as a number no host reaches when it is unset.
