@@ -41,6 +41,13 @@ Additions only: every call the release before this one answers keeps its answer.
   the platform's string with its whitespace trimmed and nothing else changed, because version schemes differ; a rolling
   distribution that states no `VERSION_ID`, and a platform with no source, answer `nil`. It is kept, because a version
   changes only with an upgrade or a reboot.
+- **`System::Filesystem.usage`** answers the mount that holds one path, with the space still available there, so a
+  deploy or a backup can ask "is there room here?" before it writes rather than reading the whole table and finding
+  the row itself. It answers the same `System::Filesystem::Mount` that `mounts` does, read from the platform's own
+  answer for that path: `df -kP` with the expanded path on a UNIX host, and the row of the path's drive letter from
+  the drive list on Windows, where a UNC path has no drive letter and answers `nil`. A path that does not exist raises
+  `Errno::ENOENT` before a child starts, and a host that cannot state the row answers `nil`. It is read on every call,
+  because free space moves.
 - **`System::Filesystem::Mount#available_bytes`** answers the space an unprivileged process may still write on a
   mount, in bytes, so a deploy, a cache or a backup can check room before it writes. It is `df`'s `Available` column
   and not its free count, because most filesystems keep a reserve for root, and Windows states it as the volume's

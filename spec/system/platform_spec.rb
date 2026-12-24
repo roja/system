@@ -418,6 +418,43 @@ RSpec.describe 'the platform the suite runs on' do
     point.sub(%r{/+\z}, '')
   end
 
+  # The row the platform states for one path, in the figures the library answers: `df -kP <path>` prints its header and
+  # the row of the filesystem that path is on, and Windows states the size and remaining space of the volume behind the
+  # path's drive letter. nil where the tool stated no row.
+  def platform_path_usage(path)
+    System::OS.windows? ? windows_path_usage(path) : df_path_usage(path)
+  end
+
+  # A `df -kP` row, whose device and mount point can each hold a space and whose numbers can each be a dash.
+  # The one row `df -kP <path>` prints for a path, in bytes, or nil where the tool printed none.
+  def df_path_usage(path)
+    row = /\A(?<device>.+)\s+(?<blocks>\d+|-)\s+(?<used>\d+|-)\s+(?<available>\d+|-)\s+(?:\d+%|-)\s+(?<point>.+)\z/
+    lines('df', '-kP', path).each do |line|
+      match = line.match(row)
+      next unless match && match[:blocks] != '-'
+
+      return { :device => match[:device].strip, :path => match[:point].strip,
+               :size_bytes => Integer(match[:blocks]) * 1024,
+               :available_bytes => match[:available] == '-' ? nil : Integer(match[:available]) * 1024 }
+    end
+
+    nil
+  end
+
+  # The size and remaining space of the volume behind a path's drive letter, or nil where the path names no drive or
+  # the volume states neither figure.
+  def windows_path_usage(path)
+    letter = File.expand_path(path)[/\A([A-Za-z]):/, 1]
+    return if letter.nil?
+
+    query = %(Get-Volume -DriveLetter #{letter} | ForEach-Object { "$($_.Size)|$($_.SizeRemaining)" })
+    size, remaining = tool('powershell', '-NoProfile', '-NonInteractive', '-Command', query).split('|')
+    return unless size.to_s.match?(/\A\d+\z/) && remaining.to_s.match?(/\A\d+\z/)
+
+    { :device => "#{letter}:", :path => "#{letter}:/", :size_bytes => Integer(size),
+      :available_bytes => Integer(remaining) }
+  end
+
   # The one change the library makes to a name it answers: bytes that are not UTF-8 are replaced, because a caller
   # cannot be handed a String that raises when it is printed. The platform's own answer is put through the same
   # replacement so that a mount named in a charset that is not UTF-8 is compared as the library has to answer it;
@@ -904,6 +941,29 @@ RSpec.describe 'the platform the suite runs on' do
     else
       skip 'only Linux, macOS and Windows state the space available on a mount'
     end
+  end
+
+  # A caller asking about one path gets the row the platform states for that path, read on either side of this
+  # library's answer: free space moves while any process writes, so the figure is held between the two readings with
+  # the one 1024-byte block a table rounds away, while the mount point and device are the same on both sides.
+  it 'reports the space available where a path lives, within the readings that bound it' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    before = platform_path_usage(Dir.pwd)
+    skip 'this host states no row for a path' if before.nil?
+
+    ours = System::Filesystem.usage(Dir.pwd)
+    after = platform_path_usage(Dir.pwd)
+
+    expect(ours).to be_a(System::Filesystem::Mount)
+    expect(ours.path).to eq(before[:path])
+    expect(ours.device).to eq(before[:device])
+    expect(ours.path).to eq(after[:path])
+    expect(ours.device).to eq(after[:device])
+    expect(ours.size_bytes).to be_within(1024).of(before[:size_bytes])
+    expect(ours.size_bytes).to be_within(1024).of(after[:size_bytes])
+    low, high = [before[:available_bytes], after[:available_bytes]].minmax
+    expect(ours.available_bytes).to be_between(low - 1024, high + 1024)
   end
 
   # Windows states a volume's size in the class its drive list comes from, and the reader answers the size the volume

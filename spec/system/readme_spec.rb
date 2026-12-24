@@ -28,6 +28,8 @@ EXAMPLE_CLAIMS = {
   'System::Uptime.seconds' => [-> { System::Uptime.seconds }, [Integer, nil]],
   'System::LoadAverage.one_minute' => [-> { System::LoadAverage.one_minute }, [Float, nil]],
   'System::Filesystem.mounts' => [-> { System::Filesystem.mounts }, [Array, nil]],
+  'System::Filesystem.usage(Dir.pwd)' => [-> { System::Filesystem.usage(Dir.pwd) },
+                                          [System::Filesystem::Mount, nil]],
   'System::Environment.exist?("HOME")' => [-> { System::Environment.exist?('HOME') }, [true, false]],
   'System::Environment.path' => [-> { System::Environment.path }, [String, nil]],
   'System::Environment.executable_exists?("ruby")' => [-> { System::Environment.executable_exists?('ruby') },

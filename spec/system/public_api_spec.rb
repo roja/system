@@ -27,7 +27,7 @@ RSpec.describe 'the public API' do
       System::Memory => %i[adapter adapter= available_bytes total_bytes],
       System::Uptime => %i[adapter adapter= seconds],
       System::LoadAverage => %i[adapter adapter= fifteen_minutes five_minutes one_minute],
-      System::Filesystem => %i[adapter adapter= mounts],
+      System::Filesystem => %i[adapter adapter= mounts usage],
       System::Ruby => %i[copyright copyright? description description? engine engine? engine_version engine_version?
                          java? jruby? language name patchlevel patchlevel? platform platform? release_date
                          release_date? revision revision? ruby? version version?],

@@ -28,6 +28,7 @@ class HostFixtureAdapter
     @answers = ANSWERS.merge(answers)
     @unix = answers.fetch(:unix, true)
     @asked = []
+    @calls = []
   end
 
   # The sources the product code consulted, in the order it consulted them.
@@ -35,19 +36,31 @@ class HostFixtureAdapter
   # @return [Array<Symbol>]
   attr_reader :asked
 
+  # Each source consulted with the arguments it was given, in the order it was consulted, for the one source that
+  # takes an argument: `df` asks about one path when a caller asks about one path.
+  #
+  # @return [Array<Array>] a pair of the source and its arguments.
+  attr_reader :calls
+
+  # Change what a source answers, which is how an example presents a host whose free space moved between two calls.
+  def []=(source, answer)
+    @answers[source] = answer
+  end
+
   def unix?
     @unix
   end
 
-  # One method per answer, each recording that it was asked before answering.
+  # One method per answer, each recording that it was asked, and with what, before answering.
   ANSWERS.each_key do |source|
-    define_method(source) { ask(source) }
+    define_method(source) { |*arguments| ask(source, arguments) }
   end
 
   private
 
-  def ask(source)
+  def ask(source, arguments)
     @asked << source
+    @calls << [source, arguments]
     @answers.fetch(source)
   end
 end

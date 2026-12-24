@@ -46,6 +46,34 @@ class System
         stated(adapter.unix? ? from_df : from_volumes)
       end
 
+      # The mount that holds a path, with the space still available there, read from the platform's own answer for that
+      # one path: `df -kP` states the row for the filesystem a path is on, and Windows names the volume behind the
+      # drive letter. The path is expanded first, so a relative one is asked about as the absolute path it names and
+      # never starts with a dash that a tool would read as an option.
+      #
+      # It is read afresh on every call, because free space moves: this starts a child on every call on a UNIX host and
+      # runs a PowerShell query on Windows, so it costs milliseconds rather than the sub-microsecond of a kept answer.
+      #
+      # A path that does not exist on a UNIX host is the caller's mistake rather than a fact the host cannot state, and
+      # it raises before any child starts, as `File.stat` does. Windows states the space of a volume rather than of a
+      # path, so its row is answered for the drive a path names whether or not the path itself exists, and a path
+      # naming no drive answers nil. A host that cannot answer, because it has no `df` or prints a row that does not
+      # parse, answers nil, as {.mounts} does when it cannot read a table.
+      #
+      # @param path [String] the path whose filesystem to answer.
+      # @return [Filesystem::Mount, nil] nil when the host cannot state the row for the path.
+      # @raise [Errno::ENOENT] when no such path exists on a UNIX host.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
+      # @since 2.1.0
+      def usage(path)
+        return usage_from_volumes(path) unless adapter.unix?
+
+        expanded = File.expand_path(path)
+        raise Errno::ENOENT, path unless File.exist?(expanded)
+
+        usage_from_df(expanded)
+      end
+
       # A `df -P` line is the device, three numbers, the capacity and the mount point, in that order. Both the device
       # and the mount point can hold a space (`map auto_home`, `/Volumes/Time Machine`), so the line is matched from
       # its numeric columns outwards and the two names keep their spaces. A filesystem that cannot state a size prints
@@ -58,10 +86,41 @@ class System
         table = adapter.df
         return unless table
 
+        rows_of_df(table)
+      end
+
+      # The rows a `df` table holds, which is every line that parses as one: the header states no row and is dropped by
+      # the parse, as is any line a failed read leaves behind.
+      def rows_of_df(table)
         # The table is read as bytes: a path is whatever bytes the host keeps for it, and the process's encoding need
         # not be the one they are in. Under `LANG=C` a mount point a user named in their own alphabet arrives as
         # US-ASCII-tagged bytes, and matching that raises ArgumentError before any row is read.
         Helpers::Text.binary(table).lines.filter_map { |line| mount_of_df(line.chomp) }
+      end
+
+      # The one row `df -kP` states for a path: it prints its header and the row of the filesystem that path is on, so
+      # the first row that parses is the answer, and a table holding none is a host that could not state it.
+      def usage_from_df(path)
+        table = adapter.df(path)
+        return unless table
+
+        rows_of_df(table).first
+      end
+
+      # The row of the drive a Windows path is on. A drive substituted for a directory is answered from the drive list
+      # too, and a UNC path names a server and a share rather than a drive, so it has no row here. The path is expanded
+      # first where that keeps its drive, and read as the caller wrote it where it does not, because a POSIX host
+      # expands a Windows path into one of its own and loses the letter.
+      def usage_from_volumes(path)
+        letter = drive_letter(File.expand_path(path)) || drive_letter(path)
+        return unless letter
+
+        from_volumes&.find { |mount| mount.device.casecmp?("#{letter}:") }
+      end
+
+      # The drive letter a path starts with, or nil where it names no drive.
+      def drive_letter(path)
+        path[/\A(?<letter>[A-Za-z]):/, :letter]
       end
 
       def mount_of_df(line)
@@ -162,11 +221,16 @@ class System
     #
     # @since 1.0.0
     class Adapter
-      # The POSIX output `df` prints with `-P`: one filesystem on each line, its size in 1024-byte blocks.
+      # The POSIX output `df` prints with `-P`: one filesystem on each line, its size in 1024-byte blocks. Given a path,
+      # it states its header and the one row of the filesystem that path is on, which is the row a caller asking about
+      # a path reads.
       #
+      # @param path [String, nil] the path to state a row for, or nil for the whole table.
       # @return [String, nil]
-      def df
-        Helpers::Child.run_bytes('df', '-kP')
+      def df(path = nil)
+        return Helpers::Child.run_bytes('df', '-kP') if path.nil?
+
+        Helpers::Child.run_bytes('df', '-kP', path)
       end
 
       # Each drive Windows has, as a letter, a size in bytes and the space remaining in bytes on one line, from one

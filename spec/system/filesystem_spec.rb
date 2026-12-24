@@ -304,4 +304,92 @@ RSpec.describe System::Filesystem do
       end
     end
   end
+
+  # A caller asking "is there room here?" asks about one path, not about every mount: `df -kP <path>` prints its header
+  # and the one row of the filesystem that path is on.
+  describe '.usage' do
+    # The row `df -kP` prints for a path, as GNU df writes it on Linux.
+    def lone_row
+      "Filesystem 1024-blocks Used Available Capacity Mounted on\n" \
+        "/dev/sdb1 156402816 3698560 152704256 3% /srv/data\n"
+    end
+
+    after { described_class.adapter = described_class::Adapter.new }
+
+    def present(answers = {})
+      described_class.adapter = HostFixtureAdapter.new(answers)
+    end
+
+    it 'answers the mount that holds a path, with its available space' do
+      present(:df => lone_row)
+
+      usage = described_class.usage(Dir.pwd)
+
+      expect(usage).to be_a(System::Filesystem::Mount)
+      expect(usage.device).to eq('/dev/sdb1')
+      expect(usage.path).to eq('/srv/data')
+      expect(usage.size_bytes).to eq(160_156_483_584)
+      expect(usage.available_bytes).to eq(156_369_158_144)
+    end
+
+    # The path is expanded before it is handed to a tool, so a relative path is asked about as the absolute one it
+    # names, and a path that starts with a dash is never read as an option.
+    it 'asks df about the expanded path and nothing else' do
+      adapter = present(:df => lone_row)
+
+      described_class.usage('spec/../spec')
+
+      expect(adapter.calls).to eq([[:df, [File.expand_path('spec/../spec')]]])
+    end
+
+    # A path that does not exist is the caller's mistake rather than a fact the host cannot state, and it raises
+    # before a child starts, as `File.stat` does.
+    it 'raises Errno::ENOENT for a path that does not exist, before starting a child' do
+      adapter = present(:df => lone_row)
+
+      expect { described_class.usage('/no/such/path') }.to raise_error(Errno::ENOENT)
+      expect(adapter.asked).to be_empty
+    end
+
+    # A tool that printed only its header, or nothing at all, stated no row for the path, and a row that was never
+    # stated is not invented.
+    it 'answers nil where df states no row' do
+      [lone_row.lines.first, nil].each do |table|
+        present(:df => table)
+
+        expect(described_class.usage(Dir.pwd)).to be_nil
+      end
+    end
+
+    # Windows names a volume by its drive letter, so the row for a path is the row of its drive.
+    it 'answers the drive a Windows path is on' do
+      present(:unix => false, :volumes => "C|53687091200|21474836480\r\nD|0|0\r\n")
+
+      usage = described_class.usage('C:/Users/x')
+
+      expect(usage.device).to eq('C:')
+      expect(usage.path).to eq('C:/')
+      expect(usage.size_bytes).to eq(53_687_091_200)
+      expect(usage.available_bytes).to eq(21_474_836_480)
+    end
+
+    # A UNC path names a server and a share, and no drive letter holds it.
+    it 'answers nil for a path with no drive letter on Windows' do
+      present(:unix => false, :volumes => "C|53687091200|21474836480\r\n")
+
+      expect(described_class.usage('//server/share/x')).to be_nil
+    end
+
+    # Free space moves, so the answer is not kept: two calls read two tables and answer the figures each stated.
+    it 'reads the space afresh on every call' do
+      adapter = present(:df => lone_row)
+
+      first = described_class.usage(Dir.pwd)
+      adapter[:df] = "Filesystem 1024-blocks Used Available Capacity Mounted on\n" \
+                     "/dev/sdb1 156402816 3698560 100000000 3% /srv/data\n"
+      second = described_class.usage(Dir.pwd)
+
+      expect([first.available_bytes, second.available_bytes]).to eq([156_369_158_144, 102_400_000_000])
+    end
+  end
 end
