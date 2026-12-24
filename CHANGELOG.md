@@ -20,6 +20,14 @@ Additions only: every call the release before this one answers keeps its answer.
   code, because an x64 process emulated on Windows on Arm is told `AMD64` by `PROCESSOR_ARCHITECTURE`. The answer is
   kept, because the machine does not change while a process runs, and reading it builds no core list and reads no
   `/proc/cpuinfo`.
+- **`System::OS.distribution`, `System::OS.distribution_like` and `System::OS.like?`** name the distribution a Linux
+  host runs and the families it follows, from the `os-release` file every distribution keeps: `:ubuntu` on Ubuntu and
+  `[:debian]` for the family it names, `:rocky` on Rocky Linux with `[:rhel, :centos, :fedora]`, `:freebsd` on FreeBSD
+  13 and later. The `ID` is passed through rather than mapped through a table, so a distribution this library has never
+  heard of, such as `:nixos`, is still answered, and a file that states no `ID` answers `nil` rather than the
+  specification's suggested default of `linux`. The file is `/etc/os-release`, or `/usr/lib/os-release` only where the
+  first does not exist, and the two are never merged. The file does not change while a process runs, so it is read once
+  and kept. macOS and Windows keep no such file and answer `nil`, `[]` and `false`.
 
 ## [2.0.0] - 2026-12-10
 

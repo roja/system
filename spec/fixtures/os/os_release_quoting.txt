@@ -1,0 +1,7 @@
+# a comment, which the shell and this parse both skip
+
+ID='my-distro'
+ID_LIKE="debian  ubuntu"
+NAME="Say \"hi\" \$HOME"
+BROKEN LINE
+VERSION_ID=1.0 # trailing

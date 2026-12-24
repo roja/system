@@ -39,7 +39,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install** (KiB installed): 120 KiB installed, with nothing else to install.
+- **nothing extra to install** (KiB installed): 128 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -81,6 +81,8 @@ System::Ruby.jruby? # => Are we running on jruby?
 System::OS.name     # => The host's OS name as a Symbol, every name listed above
 System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, bsd?, osx? and darwin?
 System::OS.unix?    # => Is the host's OS derived from UNIX?
+System::OS.distribution        # => The distribution os-release names, :ubuntu or :alpine, or nil where none is kept
+System::OS.like?(:debian)      # => Does the distribution, or a family it follows, name debian?
 System::CPU.count   # => Number of CPUs installed, including individual cores
 System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
 System::CPU.cores   # => Each core's index and, where the platform states them, its package and live speed
@@ -106,7 +108,9 @@ and states its speed there, and macOS states a speed for the package and none fo
 platform states and nothing it does not. No core answers a cache, because all three platforms keep one per sharing
 group or per socket rather than per core. `System::CPU.architecture` is the machine's architecture, not the one Ruby
 was built for, so an x86_64 Ruby under Rosetta on an Apple silicon Mac answers `:arm64`, which is the hardware its
-binaries run on. Memory answers a container's own limit where there is one,
+binaries run on. `System::OS.distribution` comes from the host's `os-release` file, the one Linux distributions keep
+and FreeBSD has kept since 13, and the ID it states is passed through rather than mapped, so a distribution this
+library has never heard of is still answered. Memory answers a container's own limit where there is one,
 because that's what the process is held to. A language is the environment's fact rather than the host's, so
 `System::Environment.language` reads the locale the process was started in, and answers nil rather than a guess
 where that locale names no language. If a platform tool hangs, the call gives up after a deadline and says so,

@@ -494,6 +494,25 @@ RSpec.describe 'the platform the suite runs on' do
     expect(platform_name).to include(System::OS.name)
   end
 
+  # The distribution is the host's own os-release file, and the shell that specification writes for is the reference for
+  # what it states: the file is sourced rather than parsed again here, so a parse this library got wrong cannot agree
+  # with a second copy of the same mistake. A host that keeps no file answers nil, which is macOS and Windows.
+  it 'reports the distribution os-release names, as the shell reads it' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    # A host that keeps no file has nothing for a shell to read, and the library answers nil there.
+    if File.exist?('/etc/os-release') || File.exist?('/usr/lib/os-release')
+      script = 'if [ -f /etc/os-release ]; then . /etc/os-release; else . /usr/lib/os-release; fi; ' \
+               'printf "%s|%s" "$ID" "$ID_LIKE"'
+      id, like = tool('sh', '-c', script).split('|', 2)
+
+      expect(System::OS.distribution).to eq(id.empty? ? nil : id.to_sym)
+      expect(System::OS.distribution_like).to eq(like.to_s.split.map(&:to_sym))
+    else
+      expect(System::OS.distribution).to be_nil
+    end
+  end
+
   # The pair this answer used to accept is the fault it hid: `:osx` and `:darwin` both passed on a Mac, so an
   # interpreter that lost the first for the second stayed green. Handed the kernel a Mac states, the oracle names one.
   it 'refuses :darwin as the name of a Darwin host' do

@@ -27,6 +27,7 @@ class System
     autoload :Powershell, 'system/helpers/powershell'
     autoload :HasAttributes, 'system/helpers/has_attributes'
     autoload :Numbers, 'system/helpers/numbers'
+    autoload :OsRelease, 'system/helpers/os_release'
     autoload :Text, 'system/helpers/text'
   end
 

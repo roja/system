@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'system'
+require 'system/os/adapter'
 
 class System
   # Information about the current Operating System (OS) running on the current system.
@@ -174,6 +175,25 @@ class System
     end
 
     class << self
+      # The object that answers the distribution facts this module consults. Replace it to present another host, which
+      # is how every path is exercised on every runner.
+      #
+      # @return [OS::Adapter]
+      # @since 2.1.0
+      def adapter
+        @adapter ||= Adapter.new
+      end
+
+      # Replace the facts the distribution is read from. Another host means another answer, so what was kept of the last
+      # one goes.
+      #
+      # @since 2.1.0
+      def adapter=(new_adapter)
+        @adapter = new_adapter
+        @os_release = nil
+        @os_release_known = false
+      end
+
       # The types the gem knows, the families included.
       #
       # @return [Array<Class>]
@@ -204,6 +224,50 @@ class System
       # @since 1.0.0
       def flavour
         current.flavour
+      end
+
+      # The Linux distribution this host runs, as the `ID` its os-release file states: `:ubuntu`, `:debian`, `:alpine`,
+      # `:rocky`. The value is passed through rather than mapped through a table, so an ID this library has never heard
+      # of, such as `:nixos`, is still answered.
+      #
+      # The file is read once and kept, because it does not change while a process runs. A host that keeps no
+      # os-release answers nil, which is macOS and Windows and any Linux that states no file; so does one whose file
+      # states no `ID`, because the specification's suggested default of `linux` there is a guess.
+      #
+      # @return [Symbol, nil]
+      # @example On Ubuntu
+      #   System::OS.distribution # => :ubuntu
+      # @since 2.1.0
+      def distribution
+        id = os_release['ID']
+
+        id.to_sym unless id.to_s.empty?
+      end
+
+      # The families this host's distribution follows, as the `ID_LIKE` its os-release file states, in the file's order
+      # with the closest first: `[:debian]` on Ubuntu and `[:rhel, :centos, :fedora]` on Rocky. A file that names none,
+      # and a host that keeps no file, answer an empty list rather than a guess.
+      #
+      # @return [Array<Symbol>]
+      # @example On Ubuntu
+      #   System::OS.distribution_like # => [:debian]
+      # @since 2.1.0
+      def distribution_like
+        os_release['ID_LIKE'].to_s.split.map(&:to_sym)
+      end
+
+      # Whether the distribution, or one of the families it follows, is `name`: true on Ubuntu for `:debian`, which
+      # `ID_LIKE` names there, and on Rocky for `:rhel`, `:centos` and `:fedora`.
+      #
+      # @param name [Symbol, String]
+      # @return [true, false]
+      # @example On Ubuntu
+      #   System::OS.like?(:debian) # => true
+      # @since 2.1.0
+      def like?(name)
+        wanted = name.to_sym
+
+        distribution == wanted || distribution_like.include?(wanted)
       end
 
       # The type of the operating system running on this host.
@@ -368,6 +432,17 @@ class System
       end
 
       private
+
+      # The variables this host's os-release file states, read once and kept. The file does not change while a process
+      # runs, so every call after the first is a read rather than a parse.
+      #
+      # @return [Hash{String => String}]
+      def os_release
+        return @os_release if @os_release_known
+
+        @os_release_known = true
+        @os_release = Helpers::OsRelease.parse(adapter.os_release)
+      end
 
       # What the build configuration says, on an interpreter that has one.
       #

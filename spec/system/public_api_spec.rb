@@ -19,8 +19,9 @@ RSpec.describe 'the public API' do
   def api
     {
       System => %i[],
-      System::OS => %i[aix? bsd? current cygwin? darwin? detect dragonfly? flavour freebsd? hpux? irix? linux? list
-                       name netbsd? openbsd? osx? solaris? unix? unknown? windows?],
+      System::OS => %i[adapter adapter= aix? bsd? current cygwin? darwin? detect distribution distribution_like
+                       dragonfly? flavour freebsd? hpux? irix? like? linux? list name netbsd? openbsd? osx? solaris?
+                       unix? unknown? windows?],
       System::OS::Types => %i[== === flavour list os_name to_sym],
       System::CPU => %i[adapter adapter= architecture cores count usable],
       System::Memory => %i[adapter adapter= available_bytes total_bytes],

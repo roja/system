@@ -179,4 +179,122 @@ RSpec.describe System::OS do
       expect(described_class.list).to include(*types)
     end
   end
+
+  # The distribution is read from an os-release file, and these examples present a host by handing that file's text to
+  # an adapter, so every answer is asserted on every runner. The real files are captured beside them, so the parse is
+  # held against a distribution's own file rather than one this suite wrote.
+  describe 'the distribution' do
+    def fixture(name)
+      Pathname.new(__dir__).join('..', 'fixtures', 'os', name).read
+    end
+
+    # A host that answers the text it is handed, so every distribution is asserted on every runner.
+    def present(text)
+      adapter = OsReleaseFixtureAdapter.new(text)
+      described_class.adapter = adapter
+      adapter
+    end
+
+    after { described_class.adapter = System::OS::Adapter.new }
+
+    it 'answers the distribution os-release names' do
+      {
+        'os_release_ubuntu.txt' => :ubuntu,
+        'os_release_rocky.txt' => :rocky,
+        'os_release_alpine.txt' => :alpine,
+        'os_release_arch.txt' => :arch
+      }.each do |name, distribution|
+        present(fixture(name))
+
+        expect(described_class.distribution).to eq(distribution)
+      end
+    end
+
+    it 'answers the families ID_LIKE names, closest first' do
+      {
+        'os_release_ubuntu.txt' => [:debian],
+        'os_release_rocky.txt' => %i[rhel centos fedora],
+        'os_release_alpine.txt' => [],
+        'os_release_arch.txt' => []
+      }.each do |name, families|
+        present(fixture(name))
+
+        expect(described_class.distribution_like).to eq(families)
+      end
+    end
+
+    it 'answers like? for the distribution and each family it names' do
+      present(fixture('os_release_rocky.txt'))
+
+      expect(described_class.like?(:rhel)).to be(true)
+      expect(described_class.like?('fedora')).to be(true)
+      expect(described_class.like?(:rocky)).to be(true)
+      expect(described_class.like?(:debian)).to be(false)
+    end
+
+    # The quoting fixture is one this suite wrote rather than a capture: the three shapes a value takes, the escapes a
+    # double-quoted value allows, a comment after an unquoted value, and a line that is none of those.
+    it 'reads quoted values as the shell would, without expanding them' do
+      present(fixture('os_release_quoting.txt'))
+
+      expect(described_class.distribution).to eq(:'my-distro')
+      expect(described_class.distribution_like).to eq(%i[debian ubuntu])
+
+      written = System::Helpers::OsRelease.parse(fixture('os_release_quoting.txt'))
+
+      expect(written).not_to have_key('BROKEN LINE')
+      expect(written['NAME']).to eq('Say "hi" $HOME')
+      expect(written['VERSION_ID']).to eq('1.0')
+    end
+
+    # os-release(5) says to check /etc/os-release and exclusively use its data if it exists, so a host keeping both
+    # reads one file rather than a merge of the two.
+    it 'reads /usr/lib/os-release only where /etc/os-release is absent, and never both' do
+      adapter = described_class::Adapter.new
+
+      allow(File).to receive(:exist?).and_call_original
+      allow(File).to receive(:read).and_call_original
+      # Both paths say they are there, and the fallback is the only one on a host without the first, so the example
+      # asserts one file read rather than what this runner happens to keep.
+      # The adapter answers nil without looking for a file on a Windows host, whose paths are not these, so the example
+      # presents a host whose reads reach the two paths this example stubs.
+      allow(described_class).to receive(:windows?).and_return(false)
+      allow(File).to receive(:exist?).with(described_class::Adapter::USR_LIB).and_return(true)
+      allow(File).to receive(:exist?).with(described_class::Adapter::ETC).and_return(false)
+      allow(File).to receive(:read).with(described_class::Adapter::USR_LIB).and_return("ID=alpine\n")
+      allow(File).to receive(:read).with(described_class::Adapter::ETC).and_return("ID=ubuntu\n")
+
+      expect(adapter.os_release).to eq("ID=alpine\n")
+      expect(File).not_to have_received(:read).with(described_class::Adapter::ETC)
+
+      allow(File).to receive(:exist?).with(described_class::Adapter::ETC).and_return(true)
+
+      expect(adapter.os_release).to eq("ID=ubuntu\n")
+    end
+
+    it 'answers no distribution where the host keeps no os-release' do
+      present(nil)
+
+      expect(described_class.distribution).to be_nil
+      expect(described_class.distribution_like).to eq([])
+      expect(described_class.like?(:ubuntu)).to be(false)
+    end
+
+    it 'answers no distribution for a file with no ID' do
+      present("NAME=Thing\n")
+
+      expect(described_class.distribution).to be_nil
+    end
+
+    # The file does not change while a process runs, so the three readers share one read of it.
+    it 'reads the file once' do
+      adapter = present(fixture('os_release_ubuntu.txt'))
+
+      described_class.distribution
+      described_class.distribution_like
+      described_class.like?(:debian)
+
+      expect(adapter.asked).to eq(1)
+    end
+  end
 end
