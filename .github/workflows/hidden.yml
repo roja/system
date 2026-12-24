@@ -1,7 +1,7 @@
 name: The jobs a green badge hid
 
-# Two jobs in ci.yml are marked `continue-on-error: true`, `head` and `JRuby on Windows`, so either can fail while the
-# run concludes `success` and the badge stays green. A run of 8 Dec did exactly that: `JRuby on Windows` failed a new
+# Three jobs in ci.yml are marked `continue-on-error: true`, `head`, `JRuby on Windows` and `An x64 Ruby on Windows on
+# Arm`, so any of them can fail while the run concludes `success` and the badge stays green. A run of 8 Dec did exactly that: `JRuby on Windows` failed a new
 # example and the run's conclusion was success, and the failure was found by opening the job list beside it.
 #
 # `script/allowed_failures.rb` names those jobs, but a check nobody runs reports nothing, so this calls it on the run

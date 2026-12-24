@@ -24,7 +24,8 @@ NAMED = {
   'jruby' => 'JRuby',
   'jruby-macos' => 'JRuby on macOS',
   'jruby-windows' => 'JRuby on Windows',
-  'locale' => 'locale'
+  'locale' => 'locale',
+  'windows-arm-x64' => 'An x64 Ruby on Windows on Arm'
 }.freeze
 
 RSpec.describe 'the population the evidence page states' do

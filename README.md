@@ -30,8 +30,9 @@ Supported: Ruby 3.1 to 4.0, on Linux, macOS and Windows, on MRI.
 
 Usable. CI checks every answer against the platform's own tools on all three, weekly as well as on every push.
 
-Two jobs may fail without turning the badge red: `Ruby head`, which is not a release this version supports, and
-`JRuby on Windows`, where the JVM does not pass the suite yet. Every other job must pass.
+Three jobs may fail without turning the badge red: `Ruby head`, which is not a release this version supports,
+`JRuby on Windows`, where the JVM does not pass the suite yet, and `An x64 Ruby on Windows on Arm`, where an emulated
+interpreter does not pass it yet either. Every other job must pass.
 
 An interpreter that cannot `require` this library cannot load it at all, which is the one shape of Ruby this release
 does not reach.

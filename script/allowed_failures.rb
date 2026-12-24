@@ -4,7 +4,7 @@
 #
 # A workflow may mark a job `continue-on-error: true`, and then that job can fail while the run concludes `success`. The
 # conclusion is the one field a badge, a reader and a watch on the run all consult, so an allowed failure is invisible
-# exactly where someone would act on it. Two jobs here are allowed to fail, and nothing in the badge says which: a run
+# exactly where someone would act on it. Three jobs here are allowed to fail, and nothing in the badge says which: a run
 # of this project concluded success while its `JRuby on Windows` job had failed a new example, and the failure was
 # found only by opening the job list beside the conclusion.
 #

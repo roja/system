@@ -37,9 +37,10 @@ permissions:
 # never reaches a conclusion, so the badge spins, a required job holds the merge, and `hidden.yml` cannot read the run
 # at all, its trigger being a finished one. Each bound is twice the slowest pass that job recorded, rounded up to five
 # minutes and never below ten, so a wedge ends inside two runs of a healthy one. The twelve runs to `badcd60` are the
-# census those figures came from. The four jobs beside this file carry the same ten, and two bounds keep a figure of
-# their own: `mruby`'s fifteen, and `jruby-windows`' fifty-five, which is the same rule read from a pass measured after
-# both tiers came to that job, and which states its case in its own comment.
+# census those figures came from. The four jobs beside this file carry the same ten, and three bounds keep a figure of
+# their own: `mruby`'s fifteen, `windows-arm-x64`'s twenty, which is the rule read from a run that has not passed yet,
+# and `jruby-windows`' fifty-five, which is the same rule read from a pass measured after both tiers came to that job.
+# The last two state their case in their own comments.
 jobs:
   test:
     name: Ruby ${{ matrix.ruby }} on ${{ matrix.os }}
@@ -183,8 +184,11 @@ jobs:
       # /proc/meminfo states the host's memory inside a container capped at 256 MiB, and a process there is killed at
       # the cap, so both readings have to answer the cap rather than the host. The cpuset is the other half: the
       # installed count stays the host's, and the usable count is the two CPUs the container was given.
-      - name: Figures inside a container capped at 256 MiB and two CPUs
-        run: docker run --rm --memory=256m --cpuset-cpus=0-1 -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
+      #
+      # `--cpus=1.5` is a quota beside that set, and a set states none: the check reads the quota from the container's
+      # own `cpu.max` and holds the library to it, and holds the worker count to the quota rounded up, which is two.
+      - name: Figures inside a container capped at 256 MiB, two CPUs and a quota of one and a half
+        run: docker run --rm --memory=256m --cpuset-cpus=0-1 --cpus=1.5 -v "$PWD:/app" -w /app ruby:3.4 ruby -Ilib script/container_check.rb
 
       # The whole suite as well as the script: the readings a container is held to are the ones a contributor runs
       # into with `docker run --memory`, and a runner that caps memory runs the same path. 512 MiB carries the
@@ -400,6 +404,63 @@ jobs:
             ${{ runner.temp }}/replay_pid*.log
           if-no-files-found: ignore
           retention-days: 7
+
+  # An interpreter built for one processor can run on a machine that has another: an x64 Ruby on Windows on Arm runs
+  # under the system's own emulation, and its build configuration names a processor the machine does not have. Every
+  # other cell here runs an interpreter built for its host, so none of them can show an answer about the machine that
+  # was read from the build instead. A hosted Mac was tried first, and no x86_64 Ruby could be installed there to run
+  # under Rosetta, so this is the one such pair the runners offer.
+  #
+  # The suite does not pass here yet: it is a gap this job states rather than one nobody has looked for, and it is
+  # allowed to fail until the gaps it prints are closed. Its first run failed 9 of 704 examples. Seven waited thirty
+  # seconds on the PowerShell query that lists the volumes and were ended there. One holds the machine's architecture
+  # to the variable Windows sets for it, and an emulated process is handed the emulated processor's name there. One
+  # expects a file under the temporary directory by a shorter path than the release check printed for it.
+  windows-arm-x64:
+    name: An x64 Ruby on Windows on Arm
+    runs-on: windows-11-arm
+    continue-on-error: true
+    # No pass has been recorded here to take a bound from. The one run there is took 9 minutes 13 seconds, three and a
+    # half of them spent waiting on the query that did not answer, and twice that run, rounded up to five, is 20. It
+    # stands until a pass gives the rule its own figure.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # `setup-ruby` chooses the build for the runner it is on, which is the one this job is not about, so the x64
+      # build is fetched from RubyInstaller by name. The archive is held to the digest it answered when this job was
+      # written, so what runs here is that file rather than whatever the address serves on the day.
+      - name: Fetch a Ruby built for x64
+        env:
+          ARCHIVE: https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-3.4.1-1/rubyinstaller-3.4.1-1-x64.7z
+          DIGEST: 7c32fe445f9a4047fd770ab6862126d69d98c44935bc120b841f93d474711b9a
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ruby-x64.7z'
+          Invoke-WebRequest $env:ARCHIVE -OutFile $archive
+          $answered = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          if ($answered -ne $env:DIGEST) { throw "the archive answers $answered, and this job states $env:DIGEST" }
+          7z x $archive "-o$env:RUNNER_TEMP" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z answered $LASTEXITCODE unpacking the archive" }
+          Join-Path $env:RUNNER_TEMP 'rubyinstaller-3.4.1-1-x64\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      # The pair is the point of the job, so it is asked for rather than assumed: the build configuration must name
+      # x64, and the processor must state 12, which is Windows' number for Arm64. A runner image that starts carrying
+      # another Ruby ahead of this one on the path, or a label that moves to another machine, fails here rather than
+      # passing as one more native cell.
+      - name: Show that this Ruby is built for x64 and the machine is Arm
+        run: |
+          $built = ruby -e "print RbConfig::CONFIG['host_cpu']"
+          $machine = (Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture
+          "ruby $(ruby -e 'print RUBY_VERSION') is built for $built, and the processor states architecture $machine"
+          if ($built -ne 'x64' -or $machine -ne 12) { throw 'this is not an x64 Ruby on an Arm machine' }
+
+      - name: Install the one gem the suite needs
+        run: gem install rspec --no-document
+
+      - name: Test
+        run: rspec spec
+        env:
+          SPEC_TIERS: fast,slow
 
   freebsd:
     name: FreeBSD

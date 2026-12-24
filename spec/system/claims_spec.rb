@@ -26,9 +26,9 @@ SUPPORTED_LINE = /^Supported: Ruby ([\d.]+)(?: to ([\d.]+))?, on (.+), on ([^.\n
 # The other machine-readable sentence of the Status block: the jobs that may fail without reddening the badge. A job
 # named there is an entry in the workflow's job list, so a name that spells an engine states which job is exempt rather
 # than that this release runs on that engine, and the sentence comes out of the prose before its words are read.
-#   Two jobs may fail without turning the badge red: `Ruby head`, ... and `JRuby on Windows`, ... Every other job must
-#   pass.
-ALLOWED_FAILURES_LINE = /^Two jobs may fail without turning the badge red:.*?Every other job must pass\./m
+#   Three jobs may fail without turning the badge red: `Ruby head`, ... `JRuby on Windows`, ... and `An x64 Ruby on
+#   Windows on Arm`, ... Every other job must pass.
+ALLOWED_FAILURES_LINE = /^Three jobs may fail without turning the badge red:.*?Every other job must pass\./m
 
 RSpec.describe 'the support the README and the gemspec claim' do
   def root
