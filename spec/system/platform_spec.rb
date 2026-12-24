@@ -628,6 +628,39 @@ RSpec.describe 'the platform the suite runs on' do
     end
   end
 
+  # The product version is the one people name a release by, and each platform states it in its own place. Linux and
+  # FreeBSD state it as `VERSION_ID` in the same os-release file the distribution example sources; a Mac keeps it in
+  # the plist `sw_vers` reads, which `plutil` extracts here rather than running `sw_vers` a second time; Windows states
+  # it on the version line of `ver`, in more components than the library answers. A host that states none answers nil.
+  it 'reports the operating system version the platform reports' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    if System::OS.linux? || System::OS.freebsd?
+      stated =
+        if File.exist?('/etc/os-release') || File.exist?('/usr/lib/os-release')
+          script = 'if [ -f /etc/os-release ]; then . /etc/os-release; else . /usr/lib/os-release; fi; ' \
+                   'printf "%s" "$VERSION_ID"'
+          tool('sh', '-c', script)
+        end
+
+      expect(System::OS.version).to eq(stated.to_s.empty? ? nil : stated)
+    elsif System::OS.osx?
+      stated = tool('plutil', '-extract', 'ProductVersion', 'raw',
+                    '/System/Library/CoreServices/SystemVersion.plist')
+
+      expect(System::OS.version).to eq(stated.empty? ? nil : stated)
+    elsif System::OS.windows?
+      # `ver` prints `Microsoft Windows [Version 10.0.26100.2605]`, whose first three components are the release and
+      # build the library answers.
+      stated = tool('cmd', '/c', 'ver')[/\[Version ([\d.]+)\]/, 1]
+      skip 'this host states no version line' if stated.nil?
+
+      expect(System::OS.version).to eq(stated.split('.').first(3).join('.'))
+    else
+      expect(System::OS.version).to be_nil
+    end
+  end
+
   # The pair this answer used to accept is the fault it hid: `:osx` and `:darwin` both passed on a Mac, so an
   # interpreter that lost the first for the second stayed green. Handed the kernel a Mac states, the oracle names one.
   it 'refuses :darwin as the name of a Darwin host' do

@@ -13,6 +13,7 @@ EXAMPLE_CLAIMS = {
   'System::Ruby.jruby?' => [-> { System::Ruby.jruby? }, [true, false]],
   'System::OS.name' => [-> { System::OS.name }, [Symbol]],
   'System::OS.distribution' => [-> { System::OS.distribution }, [Symbol, nil]],
+  'System::OS.version' => [-> { System::OS.version }, [String, nil]],
   'System::OS.like?(:debian)' => [-> { System::OS.like?(:debian) }, [true, false]],
   'System::OS.linux?' => [-> { System::OS.linux? }, [true, false]],
   'System::OS.unix?' => [-> { System::OS.unix? }, [true, false]],

@@ -192,6 +192,7 @@ class System
         @adapter = new_adapter
         @os_release = nil
         @os_release_known = false
+        remove_instance_variable(:@version) if defined?(@version)
       end
 
       # The types the gem knows, the families included.
@@ -268,6 +269,31 @@ class System
         wanted = name.to_sym
 
         distribution == wanted || distribution_like.include?(wanted)
+      end
+
+      # The operating system's product version, as the platform states it: the `VERSION_ID` of the os-release file on
+      # Linux and FreeBSD, `sw_vers -productVersion` on macOS and the `Version` of `Win32_OperatingSystem` on Windows.
+      # This is the version people mean when they name a release, not the kernel's, which `Etc.uname[:release]` still
+      # states.
+      #
+      # It is the platform's string with its whitespace trimmed and nothing else changed, because version schemes
+      # differ: Windows build numbers, point releases and rolling distributions that state no version at all. A caller
+      # who wants to compare one can read it with `Gem::Version` where it suits. A host that states no version answers
+      # nil, and the answer is kept, because a version changes only with an upgrade or a reboot.
+      #
+      # @return [String, nil]
+      # @example
+      #   System::OS.version # => "24.04" on Ubuntu 24.04
+      # @since 2.1.0
+      def version
+        return @version if defined?(@version)
+
+        # The one source each platform states its version in, or none at all.
+        source = { :linux => :os_release, :freebsd => :os_release, :osx => :sw_vers,
+                   :windows => :windows_version }[current.to_sym]
+        text = source && (source == :os_release ? os_release['VERSION_ID'] : adapter.public_send(source))
+        text = text.to_s.strip
+        @version = text.empty? ? nil : text
       end
 
       # The type of the operating system running on this host.

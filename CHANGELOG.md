@@ -34,6 +34,13 @@ Additions only: every call the release before this one answers keeps its answer.
   specification's suggested default of `linux`. The file is `/etc/os-release`, or `/usr/lib/os-release` only where the
   first does not exist, and the two are never merged. The file does not change while a process runs, so it is read once
   and kept. macOS and Windows keep no such file and answer `nil`, `[]` and `false`.
+- **`System::OS.version`** answers the operating system's product version as the platform states it, as a String:
+  `"24.04"` on Ubuntu, `"3.21.0"` on Alpine and `"14.2"` on FreeBSD from the `VERSION_ID` of the os-release file,
+  `"15.2"` on macOS from `sw_vers` and `"10.0.26100"` on Windows from the operating system class. It is the version
+  people name a release by rather than the kernel's release, which `Etc.uname[:release]` still states. The answer is
+  the platform's string with its whitespace trimmed and nothing else changed, because version schemes differ; a rolling
+  distribution that states no `VERSION_ID`, and a platform with no source, answer `nil`. It is kept, because a version
+  changes only with an upgrade or a reboot.
 - **`System::Filesystem::Mount#available_bytes`** answers the space an unprivileged process may still write on a
   mount, in bytes, so a deploy, a cache or a backup can check room before it writes. It is `df`'s `Available` column
   and not its free count, because most filesystems keep a reserve for root, and Windows states it as the volume's

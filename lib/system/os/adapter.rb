@@ -32,6 +32,29 @@ class System
       rescue SystemCallError
         nil
       end
+
+      # The product version macOS states, as `sw_vers -productVersion` prints it: `15.2` and a newline.
+      #
+      # `sw_vers` reads the same plist every Mac keeps, and prints the one field without the rest of it. The answer is
+      # the tool's text, untrimmed; the caller reads it.
+      #
+      # @return [String, nil]
+      # @since 2.1.0
+      def sw_vers
+        Helpers::Child.run('sw_vers', '-productVersion')
+      end
+
+      # The product version Windows states for its operating system, as the `Version` property of
+      # `Win32_OperatingSystem`: `10.0.26100`, the release and build rather than the kernel's own number.
+      #
+      # A host whose interpreter cannot start answers nil, as the memory query does, and one whose query overruns its
+      # deadline raises as every other Windows query does.
+      #
+      # @return [String, nil]
+      # @since 2.1.0
+      def windows_version
+        Helpers::Powershell.run('(Get-CimInstance Win32_OperatingSystem).Version')
+      end
     end
   end
 end

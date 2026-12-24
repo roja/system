@@ -297,4 +297,86 @@ RSpec.describe System::OS do
       expect(adapter.asked).to eq(1)
     end
   end
+
+  # The product version is the one people mean when they name a release, and each platform states it in its own place:
+  # the os-release file on Linux and FreeBSD, `sw_vers` on a Mac and the Windows operating system class. A host is
+  # presented by handing the adapter its platform's answer, so every path is asserted on every runner.
+  describe '.version' do
+    def fixture(name)
+      Pathname.new(__dir__).join('..', 'fixtures', 'os', name).read
+    end
+
+    # A host of one type whose adapter answers what the example chooses for its platform.
+    def present(type, answers)
+      adapter = HostVersionAdapter.new(answers)
+      described_class.adapter = adapter
+      allow(described_class).to receive(:current).and_return(type)
+      adapter
+    end
+
+    after do
+      described_class.adapter = System::OS::Adapter.new
+      allow(described_class).to receive(:current).and_call_original
+    end
+
+    it 'answers the version os-release states' do
+      {
+        'os_release_ubuntu.txt' => '24.04',
+        'os_release_rocky.txt' => '9.5',
+        'os_release_alpine.txt' => '3.21.0'
+      }.each do |name, version|
+        present(System::OS::Types::Linux, :os_release => fixture(name))
+
+        expect(described_class.version).to eq(version)
+      end
+    end
+
+    it 'answers nil where os-release states no VERSION_ID' do
+      present(System::OS::Types::Linux, :os_release => fixture('os_release_arch.txt'))
+
+      expect(described_class.version).to be_nil
+    end
+
+    it 'answers the product version sw_vers prints on a Mac' do
+      present(System::OS::Types::OSX, :sw_vers => "15.2\n")
+
+      expect(described_class.version).to eq('15.2')
+    end
+
+    it 'answers nil where sw_vers states no version' do
+      present(System::OS::Types::OSX, :sw_vers => nil)
+
+      expect(described_class.version).to be_nil
+    end
+
+    it 'answers the version Windows states' do
+      present(System::OS::Types::Windows, :windows_version => "10.0.26100\r\n")
+
+      expect(described_class.version).to eq('10.0.26100')
+    end
+
+    it 'answers nil where Windows states an empty version' do
+      present(System::OS::Types::Windows, :windows_version => '')
+
+      expect(described_class.version).to be_nil
+    end
+
+    # Solaris keeps no source of its own, so the answer is nil and no child is started for one.
+    it 'answers no version on a platform that states none' do
+      adapter = present(System::OS::Types::Solaris, {})
+
+      expect(described_class.version).to be_nil
+      expect(adapter.asked).to be_empty
+    end
+
+    # The version changes only with an upgrade or a reboot, so the tool that states it runs once.
+    it 'answers from memory after the first call' do
+      adapter = present(System::OS::Types::OSX, :sw_vers => "15.2\n")
+
+      described_class.version
+      described_class.version
+
+      expect(adapter.asked).to eq([:sw_vers])
+    end
+  end
 end
