@@ -338,6 +338,49 @@ RSpec.describe 'the platform the suite runs on' do
     {}
   end
 
+  # The space available on each mount as `findmnt` states it, in bytes: the same `-b` figures the size example reads,
+  # with the column `df` prints as available, which is what an unprivileged process may still write.
+  def platform_mount_available
+    lines('findmnt', '-b', '-l', '-o', 'TARGET,AVAIL').filter_map do |line|
+      point, available = line.split
+
+      [named(strip_root(point)), Integer(available)] if available.to_s.match?(/\A\d+\z/)
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
+  # The space available on each mount as a Mac's `df -P` states it, in its own 512-byte blocks, read from the third
+  # numeric column the way the size is read from the second.
+  def mac_mount_available
+    rows = lines('df', '-P')
+    unit = rows.first.to_s[/\A\S+\s+(\d+)-blocks/, 1]
+    return {} if unit.nil?
+
+    rows.filter_map do |line|
+      match = line.match(/\A.+?\s+\d+\s+\d+\s+(?<blocks>\d+)\s+\d+%\s+(?<point>.+)\z/)
+
+      [named(strip_root(match[:point])), Integer(match[:blocks]) * Integer(unit)] if match
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
+  # The space remaining on each drive's volume as Windows states it, keyed by the drive letter as the library answers
+  # its device. A drive with no volume behind it states none here, as it states no size, so it is left out.
+  def platform_drive_available
+    query = 'Get-Volume | Where-Object DriveLetter | ' \
+            'ForEach-Object { "$($_.DriveLetter):|$($_.SizeRemaining)" }'
+
+    lines('powershell', '-NoProfile', '-NonInteractive', '-Command', query).filter_map do |line|
+      device, available = line.split('|')
+
+      [device, Integer(available)] if available.to_s.match?(/\A\d+\z/)
+    end.to_h
+  rescue SystemCallError
+    {}
+  end
+
   # The size Windows states for each drive's volume, from the class the drive list is read from. A drive substituted
   # for a directory or mapped to a share has no volume behind its letter and states no size here either, so it is left
   # out rather than compared against nothing.
@@ -712,6 +755,50 @@ RSpec.describe 'the platform the suite runs on' do
     ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.size_bytes] }
 
     expect(agreed_table(ours, theirs, 'size', :slack => 1024)).to be_empty
+  end
+
+  # Free space moves as any process writes, so a mount whose figure differs between the two readings is one that moved
+  # while this library was asked, and it is left out rather than held to either statement, as the size example leaves
+  # out a pool's datasets. Each platform's own tool is read on either side of this library's answer: `findmnt` states
+  # the space available in bytes on Linux, a Mac's `df -P` states it in 512-byte blocks, and Windows states a volume's
+  # `SizeRemaining` for the drives that hold one.
+  it 'reports the space available on each mount, within the readings that bound it' do
+    skip 'this host cannot read what a child writes' unless ChildOutput.reads?
+
+    if System::OS.windows?
+      before = platform_drive_available
+      skip 'this host states no available space' if before.empty?
+
+      ours = System::Filesystem.mounts.to_h { |mount| [named(mount.device), mount.available_bytes] }
+      after = platform_drive_available
+
+      # A Windows host states two drives at most, where a UNIX lists a dozen mounts, and one of the two is the
+      # runner's own temporary volume, which moves throughout a run. A drive whose two readings differ is left out
+      # as the size example leaves out a pool's dataset, and the one that held still is the drive compared; a host
+      # whose every drive moved has nothing this example can speak about, and says so rather than passing on no row.
+      at_rest = (before.keys & after.keys).select { |device| before[device] == after[device] }
+      skip 'the free space on every drive moved between the two readings' if at_rest.empty?
+
+      expect(agreed_table(ours, after.slice(*at_rest), 'available')).to be_empty
+    elsif System::OS.linux?
+      before = platform_mount_available
+      skip 'this host has no findmnt' if before.empty?
+
+      ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.available_bytes] }
+      after = platform_mount_available
+
+      expect(agreed_table_between_readings(ours, before, after, 'available', :slack => 1024)).to be_empty
+    elsif System::OS.osx?
+      before = mac_mount_available
+      skip 'this host states no available space' if before.empty?
+
+      ours = System::Filesystem.mounts.to_h { |mount| [named(strip_root(mount.path)), mount.available_bytes] }
+      after = mac_mount_available
+
+      expect(agreed_table_between_readings(ours, before, after, 'available', :slack => 1024)).to be_empty
+    else
+      skip 'only Linux, macOS and Windows state the space available on a mount'
+    end
   end
 
   # Windows states a volume's size in the class its drive list comes from, and the reader answers the size the volume

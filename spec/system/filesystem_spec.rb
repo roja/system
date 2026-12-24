@@ -63,6 +63,45 @@ RSpec.describe System::Filesystem do
           .to eq([['server:/export', '/mnt/net', nil], ['/dev/disk1s1', '/', 488_245_288 * 1024]])
       end
 
+      # The fourth column of `df -kP` is the space an unprivileged process may still write, in the same 1024-byte
+      # blocks as the size, and it sits where the parse already reads: the figure a deploy checks before it writes.
+      it 'answers the space df states as available on each mount, in bytes' do
+        available = lambda do |name|
+          present(:df => fixture(name))
+          described_class.mounts.to_h { |mount| [mount.path, mount.available_bytes] }
+        end
+
+        linux = available.call('df_kP_linux.txt')
+        expect(linux.values_at('/', '/srv/data', '/dev')).to eq([30_957_764_608, 156_369_158_144, 499_712])
+
+        macos = available.call('df_kP_macos.txt')
+        expect(macos.values_at('/Volumes/Time Machine', '/dev')).to eq([666_999_930_880, 0])
+
+        network = available.call('df_kP_network.txt')
+        expect(network.values_at('/mnt/net', '/')).to eq([nil, 295_163_174_912])
+
+        nonascii = available.call('df_kP_linux_nonascii.txt')
+        expect(nonascii['/mnt/café']).to eq(20_401_094_656)
+      end
+
+      # A Windows volume states the space it still holds beside its size, and a drive with no volume behind it states
+      # neither. A row in the older two-field shape from a host whose query was not read answers no available space,
+      # so nothing that parsed before is lost.
+      it 'answers the space Windows states as remaining on each drive' do
+        present(:unix => false, :volumes => fixture('volumes_windows_free.txt'))
+
+        expect(described_class.mounts.map { |mount| [mount.device, mount.available_bytes] })
+          .to eq([['C:', 21_474_836_480], ['D:', 0], ['M:', nil]])
+      end
+
+      it 'answers no available space for the two-field Windows rows it read before' do
+        %w[volumes_windows.txt volumes_windows_shapes.txt volumes_windows_mapped.txt].each do |name|
+          present(:unix => false, :volumes => fixture(name))
+
+          expect(described_class.mounts.map(&:available_bytes)).to all(be_nil)
+        end
+      end
+
       it 'reads the Windows volumes as a drive letter and a root path in bytes' do
         adapter = present(:unix => false, :volumes => fixture('volumes_windows.txt'))
 

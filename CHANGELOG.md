@@ -28,6 +28,10 @@ Additions only: every call the release before this one answers keeps its answer.
   specification's suggested default of `linux`. The file is `/etc/os-release`, or `/usr/lib/os-release` only where the
   first does not exist, and the two are never merged. The file does not change while a process runs, so it is read once
   and kept. macOS and Windows keep no such file and answer `nil`, `[]` and `false`.
+- **`System::Filesystem::Mount#available_bytes`** answers the space an unprivileged process may still write on a
+  mount, in bytes, so a deploy, a cache or a backup can check room before it writes. It is `df`'s `Available` column
+  and not its free count, because most filesystems keep a reserve for root, and Windows states it as the volume's
+  `SizeRemaining`. A mount that states nothing answers `nil`, as it does for its size.
 
 ## [2.0.0] - 2026-12-10
 

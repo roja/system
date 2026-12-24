@@ -41,7 +41,7 @@ RSpec.describe 'the public API' do
     {
       System::Dimensions => %i[height height= to_a to_h to_s width width=],
       System::CPU::Core => %i[core_id index mhz physical_id],
-      System::Filesystem::Mount => %i[device path size_bytes]
+      System::Filesystem::Mount => %i[available_bytes device path size_bytes]
     }
   end
 

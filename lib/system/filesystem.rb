@@ -69,10 +69,10 @@ class System
         return unless match
 
         Mount.new(:device => name(match[:device].strip), :path => name(match[:path]),
-                  :size_bytes => blocks(match[:blocks]))
+                  :size_bytes => blocks(match[:blocks]), :available_bytes => blocks(match[:available]))
       end
 
-      # The size a row states, in bytes, or nil where the filesystem cannot state one.
+      # A figure a row states in 1024-byte blocks, in bytes, or nil where the filesystem cannot state one.
       def blocks(value)
         value.to_i * 1024 unless value == '-'
       end
@@ -99,18 +99,26 @@ class System
         mounts unless mounts.nil? || mounts.empty?
       end
 
-      # A drive is a letter and the size of the volume behind it, in the order the adapter prints them. A drive
-      # substituted for a directory or mapped to a network share has no volume behind its letter and prints an empty
-      # column; it is still mounted, so it is answered with no size rather than dropped. A blank line is not a drive.
+      # A drive is a letter, the size of the volume behind it and the space that volume still holds, in the order the
+      # adapter prints them. A drive substituted for a directory or mapped to a network share has no volume behind its
+      # letter and prints an empty column; it is still mounted, so it is answered with no size and no available space
+      # rather than dropped. A blank line is not a drive.
       def mount_of_volume(line)
-        letter, size = line.strip.split('|', 2)
+        letter, size, available = line.strip.split('|', 3)
         return if letter.nil? || letter.empty?
 
-        Mount.new(:device => "#{letter}:", :path => "#{letter}:/", :size_bytes => (size.to_i if size.match?(/\A\d+\z/)))
+        Mount.new(:device => "#{letter}:", :path => "#{letter}:/", :size_bytes => figure(size),
+                  :available_bytes => figure(available))
+      end
+
+      # A figure a Windows row states, or nil where its column is empty or not a number.
+      def figure(value)
+        value.to_i if value.to_s.match?(/\A\d+\z/)
       end
     end
 
-    # One mounted filesystem: the device it came from, where it is mounted and how large it is.
+    # One mounted filesystem: the device it came from, where it is mounted, how large it is and how much of it a
+    # process may still write.
     #
     # @since 1.0.0
     class Mount
@@ -118,6 +126,7 @@ class System
       # @option attributes [#to_s] :device The device, volume or server the filesystem came from.
       # @option attributes [#to_s] :path Where the filesystem is mounted.
       # @option attributes [#to_i] :size_bytes The size of the filesystem in bytes.
+      # @option attributes [#to_i] :available_bytes The space an unprivileged process may still write, in bytes.
       # @since 1.0.0
       def initialize(attributes = {})
         attributes = attributes.to_h
@@ -125,6 +134,7 @@ class System
         @device = attributes[:device]
         @path = attributes[:path]
         @size_bytes = attributes[:size_bytes]
+        @available_bytes = attributes[:available_bytes]
       end
 
       # @return [#to_s] The device, volume or server the filesystem came from.
@@ -135,6 +145,14 @@ class System
 
       # @return [Integer, nil] The size of the filesystem in bytes, or nil where the filesystem does not state one.
       attr_reader :size_bytes
+
+      # The space an unprivileged process may still write, which is what `df` states as available rather than its free
+      # count: most filesystems keep a reserve for root, and a caller deciding whether a write fits needs the figure it
+      # may use. It is read when asked, like the rest of the table, because free space moves.
+      #
+      # @return [Integer, nil] The available space in bytes, or nil where the filesystem does not state one.
+      # @since 2.1.0
+      attr_reader :available_bytes
     end
 
     # The mount tables the current host keeps, one method per platform. The default reads the real host; a spec
@@ -151,21 +169,27 @@ class System
         Helpers::Child.run_bytes('df', '-kP')
       end
 
-      # Each drive Windows has, as a letter and a size in bytes on one line, from one interpreter. The drive list is
-      # the one that carries every drive the host has, a drive substituted for a directory and one mapped to a network
-      # share among them, where the volume manager lists only the drives that hold a volume. The size comes from the
-      # volume behind a letter where there is one, because those two kinds of drive state none there, so a drive with
-      # no volume behind it prints an empty column rather than being left out.
+      # Each drive Windows has, as a letter, a size in bytes and the space remaining in bytes on one line, from one
+      # interpreter. The drive list is the one that carries every drive the host has, a drive substituted for a
+      # directory and one mapped to a network share among them, where the volume manager lists only the drives that
+      # hold a volume. The size and the remaining space come from the volume behind a letter where there is one,
+      # because those two kinds of drive state neither there, so a drive with no volume behind it prints two empty
+      # columns rather than being left out.
       #
       # @return [String, nil]
       def volumes
         query = <<~POWERSHELL
           $sizes = @{}
-          Get-Volume | Where-Object DriveLetter | ForEach-Object { $sizes["$($_.DriveLetter)"] = $_.Size }
+          $free = @{}
+          Get-Volume | Where-Object DriveLetter | ForEach-Object {
+            $sizes["$($_.DriveLetter)"] = $_.Size
+            $free["$($_.DriveLetter)"] = $_.SizeRemaining
+          }
           Get-CimInstance Win32_LogicalDisk | ForEach-Object {
             $letter = $_.DeviceID.Substring(0, 1)
             $size = if ($sizes.ContainsKey($letter)) { $sizes[$letter] } else { $_.Size }
-            "$letter|$size"
+            $remaining = if ($free.ContainsKey($letter)) { $free[$letter] } else { $_.FreeSpace }
+            "$letter|$size|$remaining"
           }
         POWERSHELL
 
