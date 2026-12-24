@@ -91,6 +91,27 @@ RSpec.describe ReleaseNotes, :slow do
     end
   end
 
+  # The entry's words reach the body verbatim, so the check reads them back: a body cut before the entry was corrected
+  # carries the old sentence and names it.
+  it 'names the first line of the entry a body lacks, and passes the body the writer wrote' do
+    Dir.mktmpdir('release-notes') do |dir|
+      notes = release(dir)
+      stale = notes.body.sub('every mount point', 'every mount point and its type')
+
+      expect(notes.missing(notes.body)).to be_nil
+      expect(notes.missing(stale)).to eq('- `System::Filesystem.mounts`, every mount point with its size.')
+    end
+  end
+
+  # GitHub stores what it normalises to, so a body written with Windows line endings carries the same words.
+  it 'passes a body whose line endings are the ones GitHub stores' do
+    Dir.mktmpdir('release-notes') do |dir|
+      notes = release(dir)
+
+      expect(notes.missing(notes.body.gsub("\n", "\r\n"))).to be_nil
+    end
+  end
+
   # A body whose digest is right and which never names the release is the one a reader cannot install from, and no
   # other example feeds it.
   it 'refuses a body that names no version, even when the digest is right' do

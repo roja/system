@@ -25,10 +25,11 @@ class ReleaseNotes
   DIGEST = /sha256 `(?<digest>\h{64})`/
 
   # @param root [Pathname] the tree the CHANGELOG is read from.
-  # @param gem [Pathname] the artefact the release will carry.
-  def initialize(root, gem)
+  # @param gem [Pathname, nil] the artefact the release will carry, when the caller has one: a draft check holds a body
+  #   to the entry's words alone, and reads the same entry without building the file.
+  def initialize(root, gem = nil)
     @root = Pathname.new(root)
-    @gem = Pathname.new(gem)
+    @gem = gem && Pathname.new(gem)
   end
 
   attr_reader :root, :gem
@@ -78,6 +79,26 @@ class ReleaseNotes
       gem install system -v #{version}
       ```
     BODY
+  end
+
+  # The first line of the newest entry a body does not carry, and nil when it carries them all.
+  #
+  # The writer embeds the entry's sections verbatim, so a body whose prose has moved is a body cut before the entry was
+  # corrected: on 20 Dec a sentence in the 2.0.0 entry was refuted, the writer answered the corrected entry, and the
+  # draft still carried the refuted one. The three figures keep the check the draft check gives them, so a body with an
+  # old sentence and correct figures is one fault rather than two. GitHub stores what it normalises to, so the two sides
+  # are compared after their line endings are made the same. A line is compared whole, because a shortening of a
+  # corrected sentence is a different one.
+  #
+  # @return [String, nil] the first line of the entry the body lacks, without its indentation.
+  def missing(existing)
+    carried = lines_of(existing)
+    lines_of(sections).reject { |line| line.strip.empty? }.find { |line| !carried.include?(line) }&.strip
+  end
+
+  # The lines of a document, with the line ending GitHub stores: a body written on Windows carries the same words.
+  def lines_of(document)
+    document.to_s.gsub("\r\n", "\n").split("\n", -1)
   end
 
   # Whether a body states the digest and the version the artefact really has.

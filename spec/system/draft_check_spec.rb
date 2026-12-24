@@ -51,6 +51,19 @@ RSpec.describe 'the draft check', :slow do
       :bytes => gem.size }
   end
 
+  # The newest CHANGELOG entry the fixture tree carries, which the release writer embeds in the body it writes. A body
+  # is held to these words as well as to its figures, so every body an example builds carries them: the examples below
+  # are testing the fault each was written for, not a missing entry.
+  def sections
+    <<~ENTRY
+      The first supported release.
+
+      ### Added
+
+      - `System::Filesystem.mounts` answers every mount point with its size.
+    ENTRY
+  end
+
   # The files the fixture holds, written as bytes and marked as no text at all, because a gem carries their bytes: a
   # host that turns every newline into two on the way out of git, or a write that does so, would build one set of bytes
   # here and the check another from the same commit.
@@ -59,6 +72,7 @@ RSpec.describe 'the draft check', :slow do
     root.join('lib', 'one.rb').binwrite("module One\nend\n")
     root.join('one.gemspec').binwrite(specification)
     root.join('.gitattributes').binwrite("* -text\n")
+    root.join('CHANGELOG.md').binwrite("# Changelog\n\n## [1.0.0] - 2026-12-07\n\n#{sections}")
   end
 
   # The specification the fixture builds from: one library file, so a build takes a second and there is little to read.
@@ -148,10 +162,13 @@ RSpec.describe 'the draft check', :slow do
     Zlib.gzip(YAML.dump(sums))
   end
 
-  # The body the release writer produces, in the shape it produces it, stating the figures an example chooses.
-  def body(fixture, digest: nil, version: '1.0.0')
+  # The body the release writer produces, in the shape it produces it, stating the entry's own words and the figures an
+  # example chooses.
+  def body(fixture, digest: nil, version: '1.0.0', words: sections)
     sum = digest || fixture[:digest]
-    "`one-1.0.0.gem` is attached to this release: #{fixture[:bytes]} bytes, sha256 `#{sum}`.\n\n" \
+    "Everything below is the CHANGELOG's own words for this release, so the page and the file cannot disagree.\n\n" \
+      "#{words}\n" \
+      "`one-1.0.0.gem` is attached to this release: #{fixture[:bytes]} bytes, sha256 `#{sum}`.\n\n" \
       "gem install system -v #{version}\n"
   end
 
@@ -243,12 +260,50 @@ RSpec.describe 'the draft check', :slow do
     end
   end
 
+  # A sentence corrected in the newest entry after the draft was cut: the writer answers the corrected body, the draft
+  # still carries the sentence before the correction, and its three figures are right on both sides. The figures alone
+  # cannot see this, so the body is held to the entry's own words and the line it lacks is named.
+  it 'refuses a body carrying the sentence before a corrected entry, and names the line the body lacks' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture))
+
+      corrected = sections.sub('answers every mount point', 'answers every mounted filesystem')
+      fixture[:root].join('CHANGELOG.md').write("# Changelog\n\n## [1.0.0] - 2026-12-07\n\n#{corrected}")
+      commit(fixture[:root], 'correct the entry')
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect(status.exitstatus).to eq(1), output
+      expect(output).to include('answers every mounted filesystem')
+      expect(output).not_to include('but the tree builds')
+
+      # The same fixture with the body carrying the corrected entry's words passes.
+      path = release(dir, fixture, :body => body(fixture, :words => corrected))
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect([status.exitstatus, output]).to eq([0, ''])
+    end
+  end
+
+  # GitHub stores what it normalises to, so a body written with Windows line endings carries the entry's words.
+  it 'passes a body differing from the entry only in line endings' do
+    Dir.mktmpdir('draft-check') do |dir|
+      fixture = tree(dir)
+      path = release(dir, fixture, :body => body(fixture).gsub("\n", "\r\n"))
+
+      output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
+
+      expect([status.exitstatus, output]).to eq([0, ''])
+    end
+  end
+
   # The body builder states all three figures, so a body stating none of them is the one presentation no example made:
   # the check read it as agreeing with the tree.
   it 'refuses a body stating none of the three figures, and names the one it reads first' do
     Dir.mktmpdir('draft-check') do |dir|
       fixture = tree(dir)
-      path = release(dir, fixture, :body => 'One is out. See the release page.')
+      path = release(dir, fixture, :body => "#{sections}\nOne is out. See the release page.\n")
 
       output, status = run('--release', path.to_s, '--root', fixture[:root].to_s)
 

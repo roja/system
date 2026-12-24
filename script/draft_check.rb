@@ -29,6 +29,7 @@ require 'pathname'
 require 'rubygems/package'
 require 'tmpdir'
 require_relative 'build_gem'
+require_relative 'release_notes'
 
 # The draft release, held against the gem the commit it names builds.
 class DraftCheck
@@ -62,10 +63,24 @@ class DraftCheck
     raise Unreadable, 'the draft carries no asset, so there is no file to hold against the tree' if asset.nil?
     raise Unreadable, "#{sha.inspect} is not a commit this tree can name" unless sha.match?(/\A\h{40}\z/)
 
-    stated_faults + [tagged, carried].compact
+    stated_faults + [tagged, carried, prose].compact
   end
 
   private
+
+  # The newest CHANGELOG entry's words, which the release writer embeds verbatim: a draft cut before a sentence in that
+  # entry was corrected still carries the refuted one, and the three stated figures are right on both sides, so the
+  # check that holds the draft against the tree has to read the prose as well. Figures keep the check above, so a body
+  # with an old sentence and correct figures answers one line rather than two.
+  def prose
+    missing = ReleaseNotes.new(@root).missing(@release['body'].to_s)
+    return if missing.nil?
+
+    "the body lacks the newest CHANGELOG entry's line #{missing.inspect}, so the draft was cut before the entry was " \
+      'corrected'
+  rescue SystemCallError => e
+    raise Unreadable, "#{@root} holds no CHANGELOG this check can read: #{e.message}"
+  end
 
   # The three figures the body states, each against the tree.
   def stated_faults
