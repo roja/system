@@ -32,6 +32,24 @@ end
 LIMIT = 256 * 1024 * 1024
 CPUS = 2
 
+# The file a version 2 cgroup states the CPU quota and its period in, in microseconds: `150000 100000` for 1.5 CPUs,
+# and the word `max` for no limit.
+CPU_MAX = 'cpu.max'
+
+# The quota the container was started with, read here rather than through the library's answer, so the two readings are
+# independent: `--cpus=1.5` writes `150000 100000`, and no `--cpus` leaves `max`.
+def stated_quota
+  root = System::CPU.adapter.cgroup_v2_root
+  return unless root
+
+  quota, period = File.read(File.join(root, CPU_MAX)).split
+  return if quota.nil? || quota == 'max'
+
+  quota.to_f / Integer(period)
+rescue SystemCallError, ArgumentError, TypeError, ZeroDivisionError
+  nil
+end
+
 total = System::Memory.total_bytes
 available = System::Memory.available_bytes
 installed = System::CPU.count
@@ -49,4 +67,16 @@ abort "available #{available} is above the #{LIMIT} byte limit" if available > L
 abort "usable #{usable} is not the #{CPUS} CPU cpuset" unless usable == CPUS
 abort "installed #{installed} is fewer than the cpuset" unless installed >= CPUS
 
-puts "total #{total}, available #{available}, limit #{LIMIT}, cpus installed #{installed}, usable #{usable}"
+# A container started with `--cpus` states a quota rather than a set, and a pool sized from the cpuset over-forks
+# there. The library's reading is held against the file the container's own cgroup states, and the worker count it
+# gives against the quota rounded up, kept to the cpuset and never below one.
+quota = System::CPU.quota
+stated = stated_quota
+abort "quota #{quota.inspect} differs from the #{stated.inspect} the cgroup states" unless quota == stated
+
+workers = stated ? stated.ceil.clamp(1, usable) : usable
+worker_count = System::CPU.available
+abort "available #{worker_count} is not the #{workers} the quota and cpuset give" unless worker_count == workers
+
+puts "total #{total}, available #{available}, limit #{LIMIT}, cpus installed #{installed}, usable #{usable}, " \
+     "quota #{quota.inspect}, available cpus #{worker_count}"

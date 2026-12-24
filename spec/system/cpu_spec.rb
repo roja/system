@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
+require 'tmpdir'
 
 # The captured answers live in spec/fixtures/cpu: `proc_cpuinfo_linux.txt` is the first four processor blocks of a
 # `/proc/cpuinfo` captured on a 48-core AMD EPYC Linux host, `sys_cpu_present.txt` is that host's
@@ -343,6 +345,126 @@ RSpec.describe System::CPU do
         present(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
 
         expect(described_class.usable).to eq(4)
+      end
+    end
+  end
+
+  # The CPU time a cgroup allows, which a container states beside the CPUs installed: `--cpus=1.5` writes a quota
+  # rather than a set, and a pool sized from the installed count over-forks there.
+  describe '.quota' do
+    def present(answers = {})
+      described_class.adapter = CpuFixtureAdapter.new({ :linux => true }.merge(answers))
+    end
+
+    after { described_class.adapter = described_class::Adapter.new }
+
+    # A cgroup tree under a temporary root, with `files` written as `[path, contents]` pairs relative to it, and the
+    # cgroup this process is in named as `/proc/self/cgroup` names it. The presented host is built the way the memory
+    # examples build one: a temporary tree in the shape the hierarchy is mounted in, rather than this runner's own.
+    def cgroup_tree(files, path:)
+      root = Dir.mktmpdir('cgroups')
+      files.each { |file, contents| write(root, file, contents) }
+      present(:cgroup_v2_root => root, :cgroup_v1_root => File.join(root, 'cpu,cpuacct'),
+              :process_cgroups => "0::#{path}\n")
+      root
+    end
+
+    def write(root, file, contents)
+      full = File.join(root, file)
+      FileUtils.mkdir_p(File.dirname(full))
+      File.write(full, contents)
+    end
+
+    it 'answers the quota a version 2 cgroup states, as CPUs' do
+      cgroup_tree([['cpu.max', "150000 100000\n"]], :path => '/')
+
+      expect(described_class.quota).to eq(1.5)
+    end
+
+    it 'answers no quota where every cgroup in the chain states max' do
+      cgroup_tree([['cpu.max', "max 100000\n"], ['a/b/cpu.max', "max 100000\n"]], :path => '/a/b')
+
+      expect(described_class.quota).to be_nil
+    end
+
+    it 'takes the smallest quota in the chain above the cgroup this process is in' do
+      cgroup_tree([['a/b/cpu.max', "max 100000\n"], ['a/cpu.max', "50000 100000\n"],
+                   ['cpu.max', "400000 100000\n"]], :path => '/a/b')
+
+      expect(described_class.quota).to eq(0.5)
+    end
+
+    # Version 1 states the two figures in two files, under the combined `cpu,cpuacct` mount or the `cpu` mount alone.
+    it 'answers the version 1 quota over its period' do
+      %w[cpu,cpuacct cpu].each do |mount|
+        root = Dir.mktmpdir('cgroups')
+        write(root, File.join(mount, 'cpu.cfs_quota_us'), "200000\n")
+        write(root, File.join(mount, 'cpu.cfs_period_us'), "100000\n")
+        present(:cgroup_v2_root => nil, :cgroup_v1_root => File.join(root, mount),
+                :process_cgroups => "11:cpu,cpuacct:/docker/abc\n")
+
+        expect(described_class.quota).to eq(2.0), "under #{mount}"
+      end
+    end
+
+    it 'answers no quota where version 1 states -1' do
+      root = Dir.mktmpdir('cgroups')
+      write(root, 'cpu,cpuacct/cpu.cfs_quota_us', "-1\n")
+      write(root, 'cpu,cpuacct/cpu.cfs_period_us', "100000\n")
+      present(:cgroup_v2_root => nil, :cgroup_v1_root => File.join(root, 'cpu,cpuacct'),
+              :process_cgroups => "11:cpu,cpuacct:/docker/abc\n")
+
+      expect(described_class.quota).to be_nil
+    end
+
+    # A file the kernel wrote an empty string to, a word where a number belongs, and a period that cannot be divided
+    # by are all a host stating nothing this reads, and none of them is an exception a caller has to catch.
+    it 'answers no quota where the files say nothing it can read' do
+      [{ 'cpu.max' => '' }, { 'cpu.max' => "abc 100000\n" }, { 'cpu.max' => "150000 0\n" }].each do |files|
+        cgroup_tree(files, :path => '/')
+
+        expect(described_class.quota).to be_nil, "for #{files.inspect}"
+      end
+    end
+
+    it 'answers no quota off Linux' do
+      adapter = present(:linux => false, :process_cgroups => "0::/\n")
+
+      expect(described_class.quota).to be_nil
+      expect(adapter.asked).not_to include(:process_cgroups)
+    end
+
+    # The quota is read on every call, as `usable` is, because a limit can be changed while a process runs.
+    it 'reads the quota again on every call' do
+      root = cgroup_tree({ 'cpu.max' => "150000 100000\n" }, :path => '/')
+
+      expect(described_class.quota).to eq(1.5)
+
+      File.write(File.join(root, 'cpu.max'), "300000 100000\n")
+
+      expect(described_class.quota).to eq(3.0)
+    end
+  end
+
+  describe '.available' do
+    def present(answers = {})
+      described_class.adapter = CpuFixtureAdapter.new({ :linux => true }.merge(answers))
+    end
+
+    after { described_class.adapter = described_class::Adapter.new }
+
+    it 'rounds the quota up for available, never above usable and never below one' do
+      {
+        [1.5, 4] => 2,
+        [0.5, 4] => 1,
+        [8.0, 2] => 2,
+        [2.0, 4] => 2,
+        [nil, 3] => 3
+      }.each do |(quota, usable), expected|
+        present(:nprocessors => usable)
+        allow(described_class).to receive(:quota).and_return(quota)
+
+        expect(described_class.available).to eq(expected), "for quota #{quota.inspect} and usable #{usable}"
       end
     end
   end

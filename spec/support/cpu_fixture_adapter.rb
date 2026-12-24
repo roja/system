@@ -19,7 +19,11 @@ class CpuFixtureAdapter < System::CPU::Adapter
     :processor_frequency => nil,
     :apple_silicon => nil,
     :machine => nil,
-    :windows_architecture => nil
+    :windows_architecture => nil,
+    :linux => nil,
+    :process_cgroups => nil,
+    :cgroup_v2_root => nil,
+    :cgroup_v1_root => nil
   }.freeze
 
   def initialize(answers = {})
@@ -76,6 +80,22 @@ class CpuFixtureAdapter < System::CPU::Adapter
 
   def windows_architecture
     ask(:windows_architecture)
+  end
+
+  def linux?
+    ask(:linux)
+  end
+
+  def process_cgroups
+    ask(:process_cgroups)
+  end
+
+  def cgroup_v2_root
+    ask(:cgroup_v2_root)
+  end
+
+  def cgroup_v1_root
+    ask(:cgroup_v1_root)
   end
 
   private

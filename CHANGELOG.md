@@ -10,6 +10,12 @@ Additions only: every call the release before this one answers keeps its answer.
 
 ### Added
 
+- **`System::CPU.quota` and `System::CPU.available`** answer the CPU time a cgroup allows this process and the number of
+  workers to size a pool from. A container started with `--cpus=1.5` states a quota rather than a set of CPUs, and
+  `quota` answers it as a Float (1.5 there, and nil where no quota is set or the host is not Linux), while `available`
+  answers the quota rounded up, never above `System::CPU.usable` and never below 1, or `usable` where there is no quota.
+  Both are read on every call, because a limit can be changed while a process runs. `System::CPU.count` and
+  `System::CPU.usable` keep their answers.
 - **`System::CPU.architecture`** answers the machine's architecture as one Symbol, so a build that picks binaries by
   architecture does not have to fold the spellings its platform uses by hand: `x86_64`, `amd64`, `x64` and Windows'
   code 9 answer `:x86_64`, `aarch64`, `arm64` and code 12 answer `:arm64`, the 32-bit x86 and ARM families answer

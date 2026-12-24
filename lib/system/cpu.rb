@@ -4,6 +4,7 @@ require 'system'
 require 'system/cpu/adapter'
 require 'system/cpu/core'
 require 'system/cpu/counters'
+require 'system/cpu/quota'
 
 class System
   # Information about the current CPU(s) running on the current system.

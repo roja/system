@@ -104,12 +104,32 @@ RSpec.describe 'the container check', :slow do
     expect(output).to include('installed 1 is fewer than the cpuset')
   end
 
-  # A check is worth what its passing case is worth: these are the four figures a container capped at 256 MiB and given
-  # two CPUs answers, and the three refusals above are the faults' only if this one passes.
+  # A check is worth what its passing case is worth: these are the figures a container capped at 256 MiB and given two
+  # CPUs answers, and the refusals above are the faults' only if this one passes. A job started with
+  # `--cpuset-cpus=0-1` and no `--cpus` states no quota, because the cpuset is the only limit it was given.
   it 'passes on a host that answers the limit and the cpuset, and prints the figures it read' do
     output, status = check('capped')
 
     expect(status).to be_success, output
-    expect(output).to include('total 268435456, available 163577856, limit 268435456, cpus installed 8, usable 2')
+    expect(output).to include('total 268435456, available 163577856, limit 268435456, cpus installed 8, usable 2, ' \
+                              'quota nil, available cpus 2')
+  end
+
+  # The same job with a `--cpus=1.5` added: the container states a quota rather than a set, and the worker count is the
+  # quota rounded up rather than the cpuset or the installed count.
+  it 'passes on a container started with a quota, and prints the quota it read' do
+    output, status = check('quota')
+
+    expect(status).to be_success, output
+    expect(output).to include('quota 1.5, available cpus 2')
+  end
+
+  # The reading the quota check exists for: a library that answers a quota the container's own cgroup does not state
+  # would size a pool from a limit nobody set, so the check names both figures rather than printing one.
+  it 'refuses a host whose quota differs from the one the cgroup states, naming both figures' do
+    output, status = check('quota_mismatch')
+
+    expect(status).not_to be_success
+    expect(output).to include('quota 1.5 differs from the nil the cgroup states')
   end
 end

@@ -462,6 +462,78 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::CPU.usable).to eq(Integer(platform_usable_count[/\d+/]))
   end
 
+  # What a cgroup states as a CPU quota, read here rather than through the library. Version 2 holds `"<quota> <period>"`
+  # in `cpu.max`, or `max` for no limit, along the path `/proc/self/cgroup` names on its `0::` line; version 1 holds two
+  # files, with `-1` for no limit, under the `cpu,cpuacct` or `cpu` mount. A parent's limit binds its children, so the
+  # smallest quota in the chain is the answer, and version 2 is asked first.
+  def platform_cpu_quota
+    return unless System::OS.linux?
+
+    path = File.read('/proc/self/cgroup')[/^0::(.*)$/, 1]
+
+    (path && version_two_quota(path)) || version_one_quota
+  rescue SystemCallError
+    nil
+  end
+
+  # `cat` reads the file as the kernel wrote it, in a shell, so the figure compared is the host's own and not a second
+  # parse of the same file.
+  def cat(path)
+    tool('sh', '-c', "cat #{path} 2>/dev/null")
+  end
+
+  def version_two_quota(path)
+    chain(path).filter_map do |directory|
+      quota, period = cat(File.join(directory, 'cpu.max')).split
+      next if quota.nil? || quota == 'max'
+
+      quota.to_f / Integer(period)
+    end.min
+  end
+
+  def version_one_quota
+    path = cpu_controller_path
+    root = %w[/sys/fs/cgroup/cpu,cpuacct /sys/fs/cgroup/cpu].find { |candidate| File.directory?(candidate) }
+    return unless path && root
+
+    chain(path, root).filter_map { |directory| version_one_share(directory) }.min
+  end
+
+  # The path on the line of `/proc/self/cgroup` whose controllers name `cpu`.
+  def cpu_controller_path
+    line = File.read('/proc/self/cgroup').lines.find do |candidate|
+      candidate.split(':', 3)[1].to_s.split(',').include?('cpu')
+    end
+    return unless line
+
+    line.split(':', 3)[2].to_s.strip
+  end
+
+  # Version 1 states no limit as -1, which is not a figure to divide.
+  def version_one_share(directory)
+    quota = cat(File.join(directory, 'cpu.cfs_quota_us')).strip
+    period = cat(File.join(directory, 'cpu.cfs_period_us')).strip
+    return unless quota.match?(/\A\d+\z/) && period.match?(/\A\d+\z/) && Integer(period).positive?
+
+    quota.to_f / Integer(period)
+  end
+
+  def chain(path, root = '/sys/fs/cgroup')
+    parts = path.to_s.split('/').reject(&:empty?)
+
+    parts.length.downto(0).map { |depth| File.join(root, *parts.first(depth)) }
+  end
+
+  # The quota is the host's, and the count a caller sizes a pool from is it rounded up, kept to the cpuset and never
+  # below one. A host that states no quota answers nil there and the cpuset here.
+  it 'reports the CPU quota the cgroup states' do
+    quota = platform_cpu_quota
+    usable = Integer(platform_usable_count[/\d+/])
+
+    expect(System::CPU.quota).to eq(quota)
+    expect(System::CPU.available).to eq(quota ? quota.ceil.clamp(1, usable) : usable)
+  end
+
   # The list is one entry per CPU the platform reports, which is the one part of it every platform can state.
   it 'reports one core for each CPU the platform reports' do
     expect(System::CPU.cores.length).to eq(Integer(platform_count[/\d+/]))

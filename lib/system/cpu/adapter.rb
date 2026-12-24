@@ -4,6 +4,62 @@ require 'system'
 
 class System
   class CPU
+    # The platform facts a cgroup read needs: whether this host keeps one, which cgroup this process is in, and where
+    # each version of the hierarchy is mounted. They sit in a module rather than in {Adapter} because the quota reader
+    # asks for them, and because {Adapter} is already at the length a class may run to.
+    #
+    # @api private
+    # @since 2.1.0
+    module CgroupFacts
+      # Where a Linux host states which cgroup this process is in, one line per hierarchy.
+      SELF_CGROUP = '/proc/self/cgroup'
+
+      # Where a version 2 host keeps the cgroup hierarchy, and where a version 1 host keeps the one the CPU controller
+      # is in: the combined `cpu,cpuacct` mount, or the `cpu` mount on a host that keeps the two apart.
+      CGROUP_V2 = '/sys/fs/cgroup'
+      CGROUP_V1 = '/sys/fs/cgroup/cpu,cpuacct'
+      CGROUP_V1_ALONE = '/sys/fs/cgroup/cpu'
+
+      # Whether this host is Linux, which is the one platform that states a cgroup CPU quota. Every other host answers
+      # nil rather than reading a tree it does not keep.
+      #
+      # @return [true, false]
+      # @since 2.1.0
+      def linux?
+        System::OS.linux?
+      end
+
+      # The text of `/proc/self/cgroup`, which names the cgroup this process is in, one line per hierarchy. A host
+      # that keeps no such file is a host with no cgroup, and an empty text leaves only the root to read.
+      #
+      # @return [String]
+      # @since 2.1.0
+      def process_cgroups
+        File.read(SELF_CGROUP)
+      rescue SystemCallError
+        ''
+      end
+
+      # Where a version 2 host keeps the hierarchy.
+      #
+      # @return [String, nil] nil where this host keeps none.
+      # @since 2.1.0
+      def cgroup_v2_root
+        CGROUP_V2 if File.directory?(CGROUP_V2)
+      end
+
+      # Where a version 1 host keeps the CPU controller's hierarchy: the combined `cpu,cpuacct` mount, or the `cpu`
+      # mount where a host keeps the two controllers in directories of their own.
+      #
+      # @return [String, nil] nil where this host keeps neither.
+      # @since 2.1.0
+      def cgroup_v1_root
+        return CGROUP_V1 if File.directory?(CGROUP_V1)
+
+        CGROUP_V1_ALONE if File.directory?(CGROUP_V1_ALONE)
+      end
+    end
+
     # The platform facts {CPU.count} consults, one method per source. The default reads the real host; a spec
     # replaces it with one whose answers it chooses, so every path is exercised on every runner.
     #
@@ -11,6 +67,8 @@ class System
     #
     # @since 1.0.0
     class Adapter
+      include CgroupFacts
+
       # The names platforms state for a machine, folded to the one name a caller compares against. The spellings differ
       # between the tools that state them: uname answers `x86_64` on Linux and `amd64` on the BSDs, macOS answers
       # `arm64`, and Windows names the same machine `AMD64`.

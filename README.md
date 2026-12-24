@@ -39,7 +39,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install** (KiB installed): 130 KiB installed, with nothing else to install.
+- **nothing extra to install** (KiB installed): 137 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -83,9 +83,11 @@ System::OS.linux?   # => Is the host's OS named Linux? Also windows?, solaris?, 
 System::OS.unix?    # => Is the host's OS derived from UNIX?
 System::OS.distribution        # => The distribution os-release names, :ubuntu or :alpine, or nil where none is kept
 System::OS.like?(:debian)      # => Does the distribution, or a family it follows, name debian?
-System::CPU.count   # => Number of CPUs installed, including individual cores
-System::CPU.usable  # => Number this process may use, which is fewer where it was pinned to a subset
-System::CPU.cores   # => Each core's index and, where the platform states them, its package and live speed
+System::CPU.count        # => Number of CPUs installed, including individual cores
+System::CPU.usable       # => Number this process may use, which is fewer where it was pinned to a subset
+System::CPU.quota        # => CPU time a cgroup allows as a Float, 1.5 for a container started with --cpus=1.5, or nil
+System::CPU.available    # => Workers to size a pool from: the quota rounded up, kept to the usable count, and at least 1
+System::CPU.cores        # => Each core's index and, where the platform states them, its package and live speed
 System::CPU.architecture # => The machine's architecture as a Symbol, :x86_64 or :arm64 for most, or nil
 
 System::Memory.total_bytes     # => Bytes this process can be given: the host's memory, or a container's limit
@@ -106,7 +108,11 @@ fewer under `taskset`, a container or a JVM limit. `System::CPU.cores` lists the
 core's package, physical core and live speed, Windows names each processor in its `Processor Information` counter set
 and states its speed there, and macOS states a speed for the package and none for a core, so a core answers what its
 platform states and nothing it does not. No core answers a cache, because all three platforms keep one per sharing
-group or per socket rather than per core. `System::CPU.architecture` is the machine's architecture, not the one Ruby
+group or per socket rather than per core. `System::CPU.quota` is the CPU time a cgroup allows, as a
+share of one CPU, so a container started with `--cpus=1.5` answers 1.5 and a host that states no quota answers nil; it is
+read on every call because a limit can change while a process runs. `System::CPU.available` is the figure to size a
+thread pool from: the quota rounded up, never above the usable count and never below one, and the usable count where no
+quota is set. `System::CPU.architecture` is the machine's architecture, not the one Ruby
 was built for, so an x86_64 Ruby under Rosetta on an Apple silicon Mac answers `:arm64`, which is the hardware its
 binaries run on. `System::OS.distribution` comes from the host's `os-release` file, the one Linux distributions keep
 and FreeBSD has kept since 13, and the ID it states is passed through rather than mapped, so a distribution this
