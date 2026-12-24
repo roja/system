@@ -34,6 +34,14 @@ Additions only: every call the release before this one answers keeps its answer.
   code, because an x64 process emulated on Windows on Arm is told `AMD64` by `PROCESSOR_ARCHITECTURE`. The answer is
   kept, because the machine does not change while a process runs, and reading it builds no core list and reads no
   `/proc/cpuinfo`.
+- **`System::CPU.translated?`** answers whether this process runs under the platform's translation of another
+  architecture: `true` for an x86_64 Ruby under Rosetta 2 on an Apple silicon Mac or an x64 Ruby on Windows on Arm,
+  `false` where the process runs natively, and `nil` where the platform states nothing this library can read. macOS
+  states it through `sysctl.proc_translated`, and a child started by a translated process is translated too, so the
+  answer is the process's. Windows answers true where `System::CPU.architecture` is `:arm64` and Ruby was built for x86
+  or x64, which is what an emulated interpreter there is. Linux and the BSDs answer nil rather than false, because
+  user-mode emulation reports the emulated machine to `uname` and nothing states the translation. The answer is kept,
+  because a process does not start or stop being translated while it runs. `System::CPU.architecture` keeps its answer.
 - **`System::OS.distribution`, `System::OS.distribution_like` and `System::OS.like?`** name the distribution a Linux
   host runs and the families it follows, from the `os-release` file every distribution keeps: `:ubuntu` on Ubuntu and
   `[:debian]` for the family it names, `:rocky` on Rocky Linux with `[:rhel, :centos, :fedora]`, `:freebsd` on FreeBSD

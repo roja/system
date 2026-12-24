@@ -262,6 +262,50 @@ RSpec.describe System::CPU do
     end
   end
 
+  # Whether this process is the platform's translation of another architecture. macOS states it through one sysctl,
+  # Windows through the machine and this Ruby's build, and every other host states nothing this library can read.
+  describe '.translated?' do
+    after { described_class.adapter = described_class::Adapter.new }
+
+    def presented(answers = {})
+      described_class.adapter = CpuFixtureAdapter.new(answers)
+    end
+
+    it 'answers translated where the platform says this process is emulated' do
+      {
+        { :mac => true, :proc_translated => "1\n" } => true,
+        { :mac => true, :proc_translated => "0\n" } => false,
+        { :mac => true, :proc_translated => nil } => false,
+        { :windows => true, :machine => 'arm64', :host_cpu => 'x86_64' } => true,
+        { :windows => true, :machine => 'arm64', :host_cpu => 'aarch64' } => false,
+        { :windows => true, :machine => 'x86_64', :host_cpu => 'x86_64' } => false,
+        {} => nil
+      }.each do |answers, expected|
+        presented(answers)
+
+        expect(described_class.translated?).to eq(expected), "for #{answers.inspect}"
+      end
+    end
+
+    # User-mode emulation reports the emulated machine to `uname`, so a host that is neither a Mac nor Windows states
+    # nothing this reads, and the answer is nil rather than a guessed false.
+    it 'asks no translation tool on a host that states none' do
+      adapter = presented
+
+      expect(described_class.translated?).to be_nil
+      expect(adapter.asked).not_to include(:proc_translated, :host_cpu)
+    end
+
+    # Whether a process is translated does not change while it runs, so a second call asks the platform nothing.
+    it 'answers from memory after the first call' do
+      adapter = presented(:mac => true, :proc_translated => "1\n")
+
+      2.times { expect(described_class.translated?).to be(true) }
+
+      expect(adapter.asked.count(:proc_translated)).to eq(1)
+    end
+  end
+
   # The figure a caller sizes work per core from, counted once across sockets and hardware threads. Each platform
   # states it in its own place, so every one is answered by a presented host rather than assumed from the runner.
   describe '.physical' do

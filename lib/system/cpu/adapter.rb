@@ -5,6 +5,77 @@ require 'system/cpu/topology_facts'
 
 class System
   class CPU
+    # The platform facts whether this process is translated needs: whether this host is a Mac or Windows, the one
+    # sysctl a Mac states it with, and the architecture this Ruby was built for, which Windows compares with the
+    # machine. They sit in a module rather than in {Adapter} for the same reason the cgroup facts do, and because the
+    # answer is kept in the adapter that includes them.
+    #
+    # @api private
+    # @since 2.1.0
+    module TranslationFacts
+      # Whether this is a Mac, which is the one host that states whether the running process is translated.
+      #
+      # @return [true, false]
+      def mac?
+        System::OS.osx? || System::OS.darwin?
+      end
+
+      # Whether this host is Windows, which is the other host that can tell a translated process from a native one.
+      #
+      # @return [true, false]
+      def windows?
+        System::OS.windows?
+      end
+
+      # What `sysctl -n sysctl.proc_translated` prints on a Mac: `1` where this process runs under Rosetta 2 and `0`
+      # where it runs natively. An Intel Mac has no such key, and the tool fails rather than printing a figure. A
+      # child started by a translated process is translated too, because macOS hands it the architecture of its
+      # parent, so this answers for the process rather than for the tool.
+      #
+      # @return [String, nil] nil on a host that keeps no such key, which is every host but a Mac.
+      def proc_translated
+        return unless mac?
+
+        Helpers::Child.run('sysctl', '-n', 'sysctl.proc_translated')
+      end
+
+      # The architecture this Ruby was built for, as `RbConfig` names it. It is not the machine, which is what
+      # {architecture} answers, so the two differing is how Windows on Arm says this interpreter is emulated.
+      #
+      # @return [String, nil]
+      def host_cpu
+        RbConfig::CONFIG['host_cpu']
+      end
+
+      # Whether this process runs under the platform's translation of another architecture.
+      #
+      # A Mac states it through `sysctl.proc_translated`, and the answer is kept, because a process does not start or
+      # stop being translated while it runs. It is kept here rather than on {CPU} so that handing this adapter's
+      # answers to {CPU.adapter=} hands the memo over with them.
+      #
+      # @return [true, false, nil]
+      # @since 2.1.0
+      def translated?
+        return @translated if @translated_known
+
+        @translated_known = true
+        @translated = emulated?
+      end
+
+      private
+
+      # A Mac states it itself; Windows answers from its machine and this Ruby's own, where a process built for x86
+      # or x64 on an ARM64 machine is the one Windows translates; and every other host states nothing this reads, so
+      # it answers nil rather than a false the platform never said.
+      def emulated?
+        if mac?
+          proc_translated.to_s.strip == '1'
+        elsif windows?
+          architecture == :arm64 && %i[x86 x86_64].include?(Adapter.name_for(host_cpu))
+        end
+      end
+    end
+
     # The platform facts a cgroup read needs: whether this host keeps one, which cgroup this process is in, and where
     # each version of the hierarchy is mounted. They sit in a module rather than in {Adapter} because the quota reader
     # asks for them, and because {Adapter} is already at the length a class may run to.
@@ -70,6 +141,7 @@ class System
     class Adapter
       include CgroupFacts
       include TopologyFacts
+      include TranslationFacts
 
       # The names platforms state for a machine, folded to the one name a caller compares against. The spellings differ
       # between the tools that state them: uname answers `x86_64` on Linux and `amd64` on the BSDs, macOS answers

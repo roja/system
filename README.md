@@ -40,7 +40,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install** (KiB installed): 152 KiB installed, with nothing else to install.
+- **nothing extra to install** (KiB installed): 156 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -93,6 +93,7 @@ System::CPU.quota        # => CPU time a cgroup allows as a Float, 1.5 for a con
 System::CPU.available    # => Workers to size a pool from: the quota rounded up, kept to the usable count, and at least 1
 System::CPU.cores        # => Each core's index and, where the platform states them, its package and live speed
 System::CPU.architecture # => The machine's architecture as a Symbol, :x86_64 or :arm64 for most, or nil
+System::CPU.translated?  # => Whether this process is emulated, true under Rosetta 2 or on Windows on Arm, or nil
 
 System::Memory.total_bytes     # => Bytes this process can be given: the host's memory, or a container's limit
 System::Memory.available_bytes # => Memory a process can still be given, in bytes, or nil where the host cannot say

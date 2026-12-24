@@ -73,6 +73,23 @@ class System
         adapter.architecture
       end
 
+      # Whether this process runs under the platform's translation of another architecture, which is slower and picks
+      # an emulated binary where a native one exists.
+      #
+      # macOS answers through `sysctl.proc_translated`: true for an x86_64 Ruby under Rosetta 2 on an Apple silicon
+      # Mac and false on a native one, including an Intel Mac, which has no such key. A child started by a translated
+      # process is translated too, because macOS hands it its parent's architecture, so this answers for the process.
+      # Windows answers true where {architecture} is `:arm64` and this Ruby was built for x86 or x64, which is what an
+      # emulated interpreter on Windows on Arm is. Linux and the BSDs answer nil rather than false: user-mode
+      # emulation there reports the emulated machine to `uname`, and the platform states nothing this library can
+      # read. The answer is kept, because a process is translated or it is not, and does not change while it runs.
+      #
+      # @return [true, false, nil] nil where the platform states nothing this library can read.
+      # @since 2.1.0
+      def translated?
+        adapter.translated?
+      end
+
       # The number of CPUs installed on this host, including individual cores.
       #
       # This is what the machine has rather than what this process may use: a process pinned to a subset of the CPUs

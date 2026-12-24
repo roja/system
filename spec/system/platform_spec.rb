@@ -495,6 +495,37 @@ RSpec.describe 'the platform the suite runs on' do
     expect(System::CPU.architecture).to eq(architecture_of_name(stated))
   end
 
+  # Whether this process is emulated, as the platform states it. macOS keeps `sysctl.proc_translated` for exactly this
+  # question. Windows names the machine in a processor's `Architecture` code and names the process's own architecture
+  # in `PROCESSOR_ARCHITECTURE`, so a process on an ARM64 machine whose architecture is not ARM64 is the emulated one;
+  # `PROCESSOR_ARCHITEW6432` names the native machine for a process the platform translates. Linux and the BSDs report
+  # the emulated machine to `uname` and state nothing else, so they answer nil.
+  #
+  # The translated cell, `An x64 Ruby on Windows on Arm`, answers true; every other Windows and macOS cell answers
+  # false, and every Linux and BSD cell answers nil.
+  def powershell(script)
+    tool('powershell', '-NoProfile', '-NonInteractive', '-Command', script)
+  end
+
+  def platform_translated?
+    if System::OS.osx?
+      tool('sysctl', '-n', 'sysctl.proc_translated').strip == '1'
+    elsif System::OS.windows?
+      machine = powershell('(Get-CimInstance Win32_Processor).Architecture').to_i
+      own = powershell('$env:PROCESSOR_ARCHITECTURE').to_s.strip
+      native = powershell('$env:PROCESSOR_ARCHITEW6432').to_s.strip
+      machine == 12 && own.match?(/\A(AMD64|x86)\z/i) && native.match?(/\AARM64\z/i)
+    end
+  end
+
+  it 'reports whether this process is translated, as the platform states' do
+    if System::OS.linux? || (System::OS.unix? && !System::OS.osx?)
+      expect(System::CPU.translated?).to be_nil
+    else
+      expect(System::CPU.translated?).to eq(platform_translated?)
+    end
+  end
+
   it 'reports the usable CPU count the platform reports' do
     expect(System::CPU.usable).to eq(Integer(platform_usable_count[/\d+/]))
   end

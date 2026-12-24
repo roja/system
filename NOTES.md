@@ -59,7 +59,7 @@ The gem those two comparisons speak of is the one build this project has, and it
 
 ```sh
 $ ruby script/build_gem.rb
-built: pkg/system-2.1.0.gem 47616 bytes sha256 858c640f… RubyGems 3.6.9
+built: pkg/system-2.1.0.gem 48640 bytes sha256 e59dd6ac… RubyGems 3.6.9
 ```
 
 The bytes above are what any build of the commit being released answers, and `spec/system/notes_spec.rb` holds them

@@ -21,6 +21,10 @@ class CpuFixtureAdapter < System::CPU::Adapter
     :physical_sysctl => nil,
     :windows_physical => nil,
     :apple_silicon => nil,
+    :proc_translated => nil,
+    :host_cpu => nil,
+    :mac => nil,
+    :windows => nil,
     :machine => nil,
     :windows_architecture => nil,
     :linux => nil,
@@ -91,6 +95,12 @@ class CpuFixtureAdapter < System::CPU::Adapter
 
   def apple_silicon
     ask(:apple_silicon)
+  end
+
+  # The facts whether this process is translated consults: the platform, the one sysctl a Mac states it with, and the
+  # architecture this Ruby was built for.
+  %i[mac? windows? proc_translated host_cpu].each do |source|
+    define_method(source) { ask(source.to_s.delete('?').to_sym) }
   end
 
   def machine
