@@ -262,6 +262,78 @@ RSpec.describe System::CPU do
     end
   end
 
+  # The figure a caller sizes work per core from, counted once across sockets and hardware threads. Each platform
+  # states it in its own place, so every one is answered by a presented host rather than assumed from the runner.
+  describe '.physical' do
+    def stated(answers = {})
+      described_class.adapter = CpuFixtureAdapter.new(answers)
+    end
+
+    after { described_class.adapter = described_class::Adapter.new }
+
+    # A core id is unique only within its socket, so counting distinct core ids on this host would answer 2 where the
+    # six blocks state four cores, and counting the blocks would answer 8 logical CPUs.
+    it 'counts each physical core once, across sockets and threads' do
+      stated(:proc_cpuinfo => fixture('proc_cpuinfo_two_sockets_smt.txt'))
+
+      expect(described_class.physical).to eq(4)
+    end
+
+    # The topology the captured hosts state, read from their text rather than from this library's parse.
+    it 'counts the cores the captured Linux host states' do
+      stated(:proc_cpuinfo => fixture('proc_cpuinfo_linux.txt'))
+      expect(described_class.physical).to eq(4)
+
+      stated(:proc_cpuinfo => fixture('proc_cpuinfo_second_package.txt'))
+      expect(described_class.physical).to eq(2)
+    end
+
+    # An arm64 kernel writes neither `physical id` nor `core id` into `/proc/cpuinfo`, and each CPU's own directory
+    # under sysfs states them instead. A host that keeps no such directory either states no count.
+    it 'reads the topology from sysfs where /proc/cpuinfo names no core' do
+      stated(:linux => true,
+             :proc_cpuinfo => fixture('proc_cpuinfo_linux_no_processor_line.txt'),
+             :sysctl => '18',
+             :cpu_topology => ->(index) { [0, index] })
+
+      expect(described_class.physical).to eq(18)
+
+      stated(:linux => true, :proc_cpuinfo => fixture('proc_cpuinfo_linux_no_processor_line.txt'), :sysctl => '18')
+
+      expect(described_class.physical).to be_nil
+    end
+
+    it 'answers the physical cores sysctl states on a Mac' do
+      stated(:physical_sysctl => "8\n")
+
+      expect(described_class.physical).to eq(8)
+    end
+
+    it 'answers kern.smp.cores on FreeBSD' do
+      stated(:physical_sysctl => "4\n")
+
+      expect(described_class.physical).to eq(4)
+    end
+
+    it 'answers the cores Windows states, summed over sockets' do
+      stated(:unix => false, :windows_physical => "12\r\n")
+      expect(described_class.physical).to eq(12)
+
+      stated(:unix => false, :windows_physical => '')
+      expect(described_class.physical).to be_nil
+    end
+
+    # The number of cores does not change while a process runs, so a second call asks the platform nothing.
+    it 'answers from memory after the first call' do
+      adapter = stated(:physical_sysctl => "8\n")
+
+      2.times { expect(described_class.physical).to eq(8) }
+
+      expect(adapter.asked.count(:proc_cpuinfo)).to eq(1)
+      expect(adapter.asked.count(:physical_sysctl)).to eq(1)
+    end
+  end
+
   # The fixtures prove the parsers. This proves the real adapter reaches the source the host actually has, which no
   # fixture example can: an adapter that never read its file would pass every one of them.
   describe 'the source this host answers from' do

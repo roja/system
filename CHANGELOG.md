@@ -10,6 +10,14 @@ Additions only: every call the release before this one answers keeps its answer.
 
 ### Added
 
+- **`System::CPU.physical`** answers the number of physical cores installed, counted once each across sockets and
+  hardware threads, where `System::CPU.count` answers every logical CPU. Thread-pool sizing and benchmark code often
+  wants the core count, and a Linux `core id` is unique only within its socket, so the answer counts distinct
+  `(physical id, core id)` pairs in the `/proc/cpuinfo` the count and the core list already read, falling back to
+  each CPU's sysfs topology where the kernel writes neither field and to `nil` where no source states the number.
+  macOS answers `hw.physicalcpu`, FreeBSD `kern.smp.cores` and Windows the sum of each socket's `NumberOfCores`. The
+  answer is nil rather than raised where the platform states none, and is kept because cores do not change while a
+  process runs. `System::CPU.count`, `usable` and `cores` keep their answers.
 - **`System::CPU.quota` and `System::CPU.available`** answer the CPU time a cgroup allows this process and the number of
   workers to size a pool from. A container started with `--cpus=1.5` states a quota rather than a set of CPUs, and
   `quota` answers it as a Float (1.5 there, and nil where no quota is set or the host is not Linux), while `available`

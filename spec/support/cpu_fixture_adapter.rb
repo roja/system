@@ -17,6 +17,9 @@ class CpuFixtureAdapter < System::CPU::Adapter
     :sysctl => nil,
     :number_of_processors => nil,
     :processor_frequency => nil,
+    :cpu_topology => nil,
+    :physical_sysctl => nil,
+    :windows_physical => nil,
     :apple_silicon => nil,
     :machine => nil,
     :windows_architecture => nil,
@@ -68,6 +71,22 @@ class CpuFixtureAdapter < System::CPU::Adapter
 
   def processor_frequency
     ask(:processor_frequency)
+  end
+
+  # The topology is stated per CPU, so an answer may be a callable taking the CPU's index rather than one pair for
+  # every CPU.
+  def cpu_topology(index)
+    @asked << :cpu_topology
+    answer = @answers.fetch(:cpu_topology)
+    answer.respond_to?(:call) ? answer.call(index) : answer
+  end
+
+  def physical_sysctl
+    ask(:physical_sysctl)
+  end
+
+  def windows_physical
+    ask(:windows_physical)
   end
 
   def apple_silicon

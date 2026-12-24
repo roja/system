@@ -40,7 +40,7 @@ does not reach.
 <!-- claims:start -->
 - **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
-- **nothing extra to install** (KiB installed): 144 KiB installed, with nothing else to install.
+- **nothing extra to install** (KiB installed): 152 KiB installed, with nothing else to install.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
@@ -67,6 +67,7 @@ require "system"
 
 System::OS.name    # => :linux, :osx, :windows, :bsd, :solaris, :darwin, :aix, :irix, :hpux or :unknown
 System::CPU.count  # => the number of CPUs installed, cores included
+System::CPU.physical # => the number of physical cores, counted once each; nil where the platform states none
 System::CPU.usable # => the number this process may use
 System::CPU.cores  # => one entry per core, each with its index and, where the platform states them, its package,
                    #    physical core and live speed
@@ -86,6 +87,7 @@ System::OS.distribution        # => The distribution os-release names, :ubuntu o
 System::OS.like?(:debian)      # => Does the distribution, or a family it follows, name debian?
 System::OS.version             # => The operating system's product version as a String, "24.04" or "15.2", or nil
 System::CPU.count        # => Number of CPUs installed, including individual cores
+System::CPU.physical     # => Number of physical cores, counted once across sockets and threads, or nil
 System::CPU.usable       # => Number this process may use, which is fewer where it was pinned to a subset
 System::CPU.quota        # => CPU time a cgroup allows as a Float, 1.5 for a container started with --cpus=1.5, or nil
 System::CPU.available    # => Workers to size a pool from: the quota rounded up, kept to the usable count, and at least 1
@@ -106,7 +108,9 @@ System::Environment.language                   # => The language the locale name
 ```
 
 The OS name is a Symbol, so `System::OS.name == System::OS::OSX` and a `case` over the names both work.
-`System::CPU.count` is the CPUs installed; `System::CPU.usable` is how many this process may actually use, which is
+`System::CPU.count` is the CPUs installed; `System::CPU.physical` counts cores, not threads, once each across the
+sockets a machine has and the hardware threads a core presents, and answers nil where the platform states no core
+count. `System::CPU.usable` is how many this process may actually use, which is
 fewer under `taskset`, a container or a JVM limit. `System::CPU.cores` lists them one at a time: Linux states each
 core's package, physical core and live speed, Windows names each processor in its `Processor Information` counter set
 and states its speed there, and macOS states a speed for the package and none for a core, so a core answers what its

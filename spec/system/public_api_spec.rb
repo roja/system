@@ -23,7 +23,7 @@ RSpec.describe 'the public API' do
                        dragonfly? flavour freebsd? hpux? irix? like? linux? list name netbsd? openbsd? osx? solaris?
                        unix? unknown? version windows?],
       System::OS::Types => %i[== === flavour list os_name to_sym],
-      System::CPU => %i[adapter adapter= architecture available cores count quota usable],
+      System::CPU => %i[adapter adapter= architecture available cores count physical quota usable],
       System::Memory => %i[adapter adapter= available_bytes total_bytes],
       System::Uptime => %i[adapter adapter= seconds],
       System::LoadAverage => %i[adapter adapter= fifteen_minutes five_minutes one_minute],

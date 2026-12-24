@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'system'
+require 'system/cpu/topology_facts'
 
 class System
   class CPU
@@ -68,6 +69,7 @@ class System
     # @since 1.0.0
     class Adapter
       include CgroupFacts
+      include TopologyFacts
 
       # The names platforms state for a machine, folded to the one name a caller compares against. The spellings differ
       # between the tools that state them: uname answers `x86_64` on Linux and `amd64` on the BSDs, macOS answers

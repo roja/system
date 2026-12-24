@@ -18,6 +18,7 @@ EXAMPLE_CLAIMS = {
   'System::OS.linux?' => [-> { System::OS.linux? }, [true, false]],
   'System::OS.unix?' => [-> { System::OS.unix? }, [true, false]],
   'System::CPU.count' => [-> { System::CPU.count }, [Integer]],
+  'System::CPU.physical' => [-> { System::CPU.physical }, [Integer, nil]],
   'System::CPU.usable' => [-> { System::CPU.usable }, [Integer]],
   'System::CPU.quota' => [-> { System::CPU.quota }, [Float, nil]],
   'System::CPU.available' => [-> { System::CPU.available }, [Integer]],

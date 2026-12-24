@@ -2,9 +2,12 @@
 
 require 'system'
 require 'system/cpu/adapter'
+require 'system/cpu/blocks'
 require 'system/cpu/core'
 require 'system/cpu/counters'
+require 'system/cpu/physical'
 require 'system/cpu/quota'
+require 'system/cpu/topology_facts'
 
 class System
   # Information about the current CPU(s) running on the current system.
@@ -29,6 +32,9 @@ class System
               'Runtime.availableProcessors'
 
     class << self
+      include Blocks
+      include Physical
+
       # The object that answers each platform fact {count} consults. Replace it to present another host, which is how
       # every path is exercised on every runner.
       #
@@ -45,6 +51,8 @@ class System
         @adapter = new_adapter
         @count = nil
         @cores = nil
+        @physical = nil
+        @physical_known = false
         @cpuinfo_known = false
         @cpuinfo = nil
       end
@@ -79,6 +87,29 @@ class System
       # @since 0.1.1
       def count
         @count ||= probe
+      end
+
+      # The number of physical cores installed on this host, counted once each across the sockets and hardware
+      # threads a processor presents, where {count} answers every logical CPU. This is the figure a caller sizes a
+      # thread pool or a benchmark run from when it wants work per core rather than per hardware thread.
+      #
+      # Linux counts the distinct `(physical id, core id)` pairs in the one `/proc/cpuinfo` read {count} and {cores}
+      # already take, and falls back to each CPU's sysfs topology where the kernel writes neither field (arm64 kernels
+      # write neither); macOS answers `hw.physicalcpu`, FreeBSD `kern.smp.cores` and Windows the sum of each socket's
+      # `NumberOfCores`. The number of cores does not change while a process runs, so the first answer is kept, and
+      # replacing {adapter} clears it.
+      #
+      # This answers nil rather than raising where the platform states no core count: {count} raises because callers
+      # divide by it, while this is a second figure beside it.
+      #
+      # @return [Integer, nil] nil on a host that states no physical core count.
+      # @raise [Helpers::Child::TimedOut] when a tool it runs overruns the deadline it was given.
+      # @since 2.1.0
+      def physical
+        return @physical if @physical_known
+
+        @physical_known = true
+        @physical = probe_physical
       end
 
       # The number of CPUs this process may use, which is fewer than {count} where the process is pinned to a subset.
@@ -167,27 +198,6 @@ class System
         blocks.length == count ? blocks : []
       rescue UnknownCount
         []
-      end
-
-      def core_from(block, position)
-        Core.new(
-          :index => integer_in(block, 'processor') || position,
-          :core_id => integer_in(block, 'core id'),
-          :physical_id => integer_in(block, 'physical id'),
-          :mhz => float_in(block, 'cpu MHz')
-        )
-      end
-
-      # A fact a block states as one whole number, or nil where it states none.
-      def integer_in(block, name)
-        value = block[/^#{Regexp.escape(name)}\s*:\s*(\d+)/, 1]
-        value&.to_i
-      end
-
-      # A fact a block states as a decimal, which is how the kernel states a live speed.
-      def float_in(block, name)
-        value = block[/^#{Regexp.escape(name)}\s*:\s*([\d.]+)/, 1]
-        value&.to_f
       end
 
       # The kernel also lists which CPUs it has, as one set of numbers and ranges, and a kernel whose `/proc/cpuinfo`

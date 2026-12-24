@@ -196,6 +196,17 @@ RSpec.describe 'System::CPU.cores' do
     expect(System::CPU.cores.length).to eq(4)
   end
 
+  # The physical count reads the same text for its topology, so a caller who asks for all three pays one read.
+  it 'reads /proc/cpuinfo once for the count, the list and the physical cores' do
+    System::CPU.adapter = SingleReadAdapter.new(
+      :proc_cpuinfo => fixture('proc_cpuinfo_linux.txt')
+    )
+
+    expect(System::CPU.count).to eq(4)
+    expect(System::CPU.cores.length).to eq(4)
+    expect(System::CPU.physical).to eq(4)
+  end
+
   it 'reads /proc/cpuinfo once when the list is asked for first' do
     System::CPU.adapter = SingleReadAdapter.new(
       :proc_cpuinfo => fixture('proc_cpuinfo_linux.txt')

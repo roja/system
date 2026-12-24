@@ -572,6 +572,39 @@ RSpec.describe 'the platform the suite runs on' do
   end
 
   # The list is one entry per CPU the platform reports, which is the one part of it every platform can state.
+  # The physical core count the platform states, read from the tool that states it: lscpu's topology on Linux, where
+  # the number of distinct (CORE, SOCKET) pairs is the count even though lscpu renumbers the cores; the cores macOS
+  # states in its hardware profile; kern.smp.cores on FreeBSD; and the per-socket `NumberOfCores` sum on Windows. A
+  # Linux host with no lscpu, which is the Alpine image, states none this way and is skipped by name.
+  it 'reports the physical cores the platform reports' do
+    if System::OS.linux?
+      rows = lscpu_rows
+      skip 'this host has no lscpu, so it states no per-CPU topology' if rows.nil? || rows.empty?
+
+      pairs = rows.map { |fields| [fields[1], fields[2]] }.uniq
+
+      expect(System::CPU.physical).to eq(pairs.length)
+    elsif System::OS.osx?
+      line = tool('system_profiler', 'SPHardwareDataType')[/Total Number of Cores:\s*(\d+)/, 1]
+      skip 'system_profiler states no core count' unless line
+
+      expect(System::CPU.physical).to eq(Integer(line))
+    elsif System::OS.windows?
+      expect(System::CPU.physical).to eq(Integer(windows_physical))
+    else
+      skip 'only FreeBSD states kern.smp.cores' unless System::OS.freebsd?
+
+      expect(System::CPU.physical).to eq(Integer(tool('sysctl', '-n', 'kern.smp.cores')))
+    end
+  end
+
+  # The physical cores Windows installs, one figure per socket, summed.
+  def windows_physical
+    query = '(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum'
+
+    tool('powershell', '-NoProfile', '-NonInteractive', '-Command', query)
+  end
+
   it 'reports one core for each CPU the platform reports' do
     expect(System::CPU.cores.length).to eq(Integer(platform_count[/\d+/]))
   end
