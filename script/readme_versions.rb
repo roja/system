@@ -99,7 +99,9 @@ class ReadmeVersions
       raise "#{version} is not a file this check can read, so the version this tree builds cannot be named" unless
         version.file?
 
-      found = version.read[CURRENT, 1]
+      # The version file is the tree's own UTF-8 text, and a bare C locale would read a comment or a string outside
+      # ASCII as an invalid byte sequence before the version is found.
+      found = version.read(:encoding => Encoding::UTF_8)[CURRENT, 1]
       raise "#{version} states no VERSION, so the version this tree builds cannot be named" if found.nil?
 
       found
@@ -118,7 +120,9 @@ class ReadmeVersions
                                      "https://rubygems.org/api/v1/versions/#{@gem_name}.json")
     raise "the query for #{@gem_name} failed: #{output.lines.first}" unless status.success?
 
-    output
+    # RubyGems answers UTF-8, and under a bare C locale the captured string is tagged US-ASCII, which makes a gem name
+    # or an entry with letters outside ASCII an invalid byte sequence rather than text.
+    output.dup.force_encoding(Encoding::UTF_8)
   end
 
   # The versions an answer names. An answer that is not the list the query asked for refuses rather than passing, since
@@ -156,7 +160,9 @@ begin
       options[:published] = list.split(',').map(&:strip)
     end
     parser.on('--published-answer FILE', 'a file holding what RubyGems answers, in place of the query') do |file|
-      options[:answer] = Pathname.new(file).read
+      # RubyGems answers UTF-8, and a recorded answer is that text; read with the process encoding, an author's name
+      # outside ASCII is an invalid byte sequence under a bare C locale rather than a name.
+      options[:answer] = Pathname.new(file).read(:encoding => Encoding::UTF_8)
     end
     parser.on('--gem NAME', 'the name the query is made under') { |name| options[:gem_name] = name }
   end.parse!

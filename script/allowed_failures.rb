@@ -76,7 +76,7 @@ class AllowedFailures
   # The run's own conclusion and its jobs, from the JSON a run answers with. A run that states no job, or that names no
   # conclusion, is refused rather than read as green.
   def read
-    text = piped? ? $stdin.read : File.read(@source)
+    text = piped? ? given : File.read(@source, :encoding => Encoding::UTF_8)
     raise NOTHING if text.strip.empty?
 
     document = JSON.parse(text)
@@ -88,6 +88,15 @@ class AllowedFailures
 
   def piped?
     @source.nil? || @source == '-'
+  end
+
+  # The run a caller piped in, read as UTF-8 whatever the caller's locale says: a job's name is the workflow's own
+  # text, so a name with letters outside ASCII is a name like any other, and a bare C locale would read those bytes as
+  # US-ASCII and refuse the run. The standard input takes `set_encoding` rather than a read option, and it is set before
+  # the read so the bytes are tagged as they arrive.
+  def given
+    $stdin.set_encoding(Encoding::UTF_8)
+    $stdin.read
   end
 
   # One line per job, saying which of the two things happened: the run hid the failure, or the run was red already.

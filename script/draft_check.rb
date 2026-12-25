@@ -238,7 +238,10 @@ class DraftCheck
       output, status = Open3.capture2e('gh', 'api', "repos/#{@repo}/releases?per_page=100")
       raise Unreadable, "gh api failed:\n#{output}" unless status.success?
 
-      JSON.parse(output)
+      # What `gh` prints is the API's own JSON, which is UTF-8; under a bare C locale a captured string is tagged
+      # US-ASCII, and a release body with letters outside ASCII would be refused as an invalid byte sequence rather
+      # than read.
+      JSON.parse(output.dup.force_encoding(Encoding::UTF_8))
     rescue JSON::ParserError => e
       raise Unreadable, "the answer is not a list of releases (#{e.message}):\n#{output}"
     end
@@ -286,9 +289,9 @@ if $PROGRAM_NAME == __FILE__
   draft = begin
     if releases
       DraftCheck::Drafts.new(:repo => repo, :tag => tag,
-                             :releases => JSON.parse(Pathname.new(releases).read)).latest
+                             :releases => JSON.parse(Pathname.new(releases).read(:encoding => Encoding::UTF_8))).latest
     elsif file
-      JSON.parse(Pathname.new(file).read)
+      JSON.parse(Pathname.new(file).read(:encoding => Encoding::UTF_8))
     else
       DraftCheck::Drafts.new(:repo => repo, :tag => tag).latest
     end
