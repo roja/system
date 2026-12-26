@@ -8,11 +8,12 @@ require 'rbconfig'
 require 'tmpdir'
 
 # A gem ships `lib/`, `LICENSE` and `README.md`, so the README a reader installs with it is the copy they read, and a
-# reference in that copy to a file the gem does not carry is a dead end where they are standing. Four of them were
-# found in the copy that ships by reading a build rather than the checkout, so the reading is this check's, and a check
-# is worth what the faults it refuses are worth: these examples hand it a README whose one link resolves, one whose
-# links do not, a header whose `srcset` list and markdown title would be lost by a plain scan for a URL, a gem carrying
-# no README at all, and a tree whose gemspec cannot be named.
+# reference in that copy to a file the gem does not carry is a dead end where they are standing. Four such references
+# were in the copy that ships, found by reading a build rather than the checkout, and the README now points at the
+# repository for them, so the reading is this check's and the tree it reads is one it passes. A check is worth what the
+# faults it refuses are worth: these examples hand it a README whose one link resolves, one whose links do not, a
+# header whose `srcset` list and markdown title would be lost by a plain scan for a URL, a gem carrying no README at
+# all, and a tree whose gemspec cannot be named.
 RSpec.describe 'the README links check', :slow do
   # The tree the check in this checkout belongs to.
   def repository
@@ -115,17 +116,16 @@ RSpec.describe 'the README links check', :slow do
   end
 
   # The reading that found this issue, taken the way a contributor takes it, and held to the tree rather than to a
-  # fixture: every path it names is one the gem does not carry, and every relative reference the README makes to a file
-  # the gem does carry is left alone.
-  it 'names this tree\'s own references outside the gem, and nothing that the gem carries' do
+  # fixture: this tree's README points at the repository for everything the gem does not carry, so the check answers in
+  # silence. The set the shortest scan finds is stated beside it, so a reference edited back to a dead end fails here
+  # rather than only in the release procedure.
+  it 'passes in silence on this tree, whose README points at the repository for what the gem does not carry' do
     output, status = check
 
-    expect([0, 1]).to include(status.exitstatus), output
+    expect(status.exitstatus).to eq(0), output
+    expect(output).to be_empty
     expect(carried).not_to be_empty
-    named(output).each { |path| expect(carried).not_to include(path) }
-
-    # Whatever the README links to and the gem leaves out is the set this check exists to name.
-    expect(named(output)).to include(*linked) unless linked.empty?
+    expect(linked).to be_empty
   end
 
   # The files the gem carries, asked of the gemspec rather than of git, because that list is the one a build packs and
@@ -135,11 +135,20 @@ RSpec.describe 'the README links check', :slow do
     @carried ||= Gem::Specification.load(repository.join('system.gemspec').to_s).files
   end
 
-  # The files this tree's README links to and the gem does not carry, read from the README by the shortest scan that
-  # answers it rather than by this check's own reader, so the example is not the check agreeing with itself. The
+  # The relative references this tree's README makes to a file the gem does not carry, read from the README by the
+  # shortest scan that answers it rather than by this check's own reader, so the example is not the check agreeing with
+  # itself. It reads the markdown links and the HTML attributes alike, and drops the URLs that name another host. The
   # encoding is named because the README holds bytes outside ASCII and the C locale hands a reader US-ASCII instead.
   def linked
-    @linked ||= repository.join('README.md').read(:encoding => Encoding::UTF_8).scan(/\]\(([^)#\s]+)/).flatten
-                          .grep_v(/\A[a-z][a-z0-9+.-]*:/) - carried
+    @linked ||= stated.reject(&:empty?) - carried
+  end
+
+  # Every reference the README makes, cut to the path it names: one URL out of a `srcset` entry or a markdown target,
+  # with the shape that names another scheme, host or fragment already taken off.
+  def stated
+    body = repository.join('README.md').read(:encoding => Encoding::UTF_8)
+    marks = body.scan(/\]\(([^)#\s]+)/).flatten + body.scan(/\b(?:href|src|srcset)="([^"]*)"/).flatten
+    marks.flat_map { |value| value.split(',') }.map { |value| value.strip.split(/\s+/).first.to_s }
+         .grep_v(%r{\A(?:[a-z][a-z0-9+.-]*:|//|#)})
   end
 end

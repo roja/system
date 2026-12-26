@@ -26,10 +26,9 @@ adds the slower ones.
   `@since` and `@deprecated` names a version in it, and the version is above the last one published on RubyGems
 * `ruby script/draft_check.rb` passes: the draft release this repository carries states the gem the tree builds, in its
   body and in the file attached to it
-* `ruby script/readme_links.rb` answers: it names every reference `README.md` makes to a file the gem does not carry,
-  which in the copy a reader installs is a dead end where they are standing. The four it names today are known and wait
-  on a decision about what the gem should ship; a fifth is a release blocker, so read what it names rather than its exit
-  code
+* `ruby script/readme_links.rb` answers in silence: it names every reference `README.md` makes to a file the gem does
+  not carry, which in the copy a reader installs is a dead end where they are standing, and silence means every
+  reference resolves. A line is a release blocker, so read what it names rather than its exit code
 * `ruby script/build_gem.rb` writes the file that release states, into `pkg/`: it builds the commit rather than the
   working copy, and its one line names the digest the release body carries
 * A new Ruby minor's cell in `.github/workflows/ci.yml` and the newest version in the README's support line move in
@@ -59,7 +58,7 @@ The gem those two comparisons speak of is the one build this project has, and it
 
 ```sh
 $ ruby script/build_gem.rb
-built: pkg/system-2.1.0.gem 48640 bytes sha256 3a0fc90c… RubyGems 3.6.9
+built: pkg/system-2.1.0.gem 48640 bytes sha256 fd6ad58e… RubyGems 3.6.9
 ```
 
 The bytes above are what any build of the commit being released answers, and `spec/system/notes_spec.rb` holds them

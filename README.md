@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-    <img src="docs/assets/logo.svg" alt="system" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/roja/system/main/docs/assets/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/roja/system/main/docs/assets/logo.svg" alt="system" width="360">
   </picture>
 </p>
 <p align="center">
@@ -19,8 +19,9 @@ Ryan Scott Lewis and I wrote it in 2010, because my research needed a program to
 how much it could ask of it. It sat quietly for years while people kept finding it, so this release brings it up to date
 and finally builds the memory, uptime, load and disk parts the old README promised. Nothing was published between 0.1.3
 and this release, so a program still on 0.1.3 moves here in one step, replacing the four calls this release removes,
-because each was a second name for a method that already answers. [The changelog](CHANGELOG.md) lists what went, and
-every place an answer changed.
+because each was a second name for a method that already answers.
+[The changelog](https://github.com/roja/system/blob/main/CHANGELOG.md) lists what went, and every place an answer
+changed.
 
 ## Status
 
@@ -44,7 +45,7 @@ does not reach.
 <!-- claims:end -->
 
 The measurements behind those figures, and what each was compared against, are in
-[docs/evidence.md](docs/evidence.md).
+[docs/evidence.md](https://github.com/roja/system/blob/main/docs/evidence.md).
 
 ## Quick start
 
