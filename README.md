@@ -38,7 +38,7 @@ An interpreter that cannot `require` this library cannot load it at all, which i
 does not reach.
 
 <!-- claims:start -->
-- **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on every system CI runs.
+- **the right answer on every supported OS and Ruby**: Every answer matches what the platform's own tools say, on Linux, macOS and Windows, in each of the 15 cells CI runs.
 - **cheap enough to call anywhere** (microseconds a call, once required): Quick: once loaded, a call costs well under a microsecond.
 - **nothing extra to install** (KiB installed): 156 KiB installed, with nothing else to install.
 <!-- claims:end -->

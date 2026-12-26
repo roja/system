@@ -12,6 +12,21 @@ require 'spec_helper'
 # added without the figure moving. And every job that runs the whole suite is either one of those cells or named in the
 # paragraph, so a job that runs the same examples under another interpreter or locale cannot sit outside a figure that
 # claims to say what it leaves out.
+#
+# The claim sentence the README renders beside the figure is read the same way. It says what the figure is a figure of,
+# and a sentence whose scope is not the matrix's is a reader told one thing and shown another: "every system CI runs"
+# covers the FreeBSD job, which is evidence for the code and no cell in the count. So the systems the sentence names
+# and the count it states are held to the matrix here, beside the paragraph that states the same population.
+
+# The word a reader knows each runner by, which is what the sentence names where the matrix names an image.
+SYSTEMS = {
+  'ubuntu' => 'Linux',
+  'macos' => 'macOS',
+  'windows' => 'Windows'
+}.freeze
+
+# The rendered claim, as the README carries it: the claim's title, then the sentence beside it.
+CLAIM = /^- \*\*the right answer on every supported OS and Ruby\*\*: (.*)$/
 
 # The words the page names each job by, for the jobs that run the whole suite without being one of the cells. A job
 # missing from here is a fault of its own rather than an exemption, so a job added to a workflow is reported until
@@ -36,6 +51,63 @@ RSpec.describe 'the population the evidence page states' do
   # Both files are UTF-8 by definition, whatever locale the suite runs under.
   def page
     @page ||= File.read(root.join('docs', 'evidence.md'), :encoding => Encoding::UTF_8)
+  end
+
+  # The file the sentence is rendered into, which is the one a reader installs.
+  def readme
+    @readme ||= File.read(root.join('README.md'), :encoding => Encoding::UTF_8)
+  end
+
+  # The sentence the README carries beside the claim's title, as the systems it names and the count it states.
+  def claim(text = readme)
+    stated = text[CLAIM, 1]
+    return if stated.nil?
+
+    counted = stated.match(/(\d+) cells/)
+    {
+      :systems => SYSTEMS.values.select { |system| stated.include?(system) },
+      :counted => counted ? counted[1].to_i : nil,
+      :text => stated
+    }
+  end
+
+  # The faults the sentence leaves against the matrix, in the order a reader would meet them. The systems are read by a
+  # reader's word rather than a runner's, and the count is the matrix's own product, so the sentence states a
+  # population the workflows answer rather than one the sentence assumes.
+  def claim_faults(text = readme, carried = workflows)
+    stated = claim(text)
+    cells = matrix(carried)
+    return ['states no sentence beside the right-answer claim, so nothing says what the figure covers'] if stated.nil?
+    return ['carries no job stating both an `os` and a `ruby` matrix, so there are no cells to count'] if cells.nil?
+
+    claim_systems_fault(stated, cells) + claim_count_fault(stated, cells) + claim_scope_fault(stated, cells)
+  end
+
+  def claim_systems_fault(stated, cells)
+    expected = cells['os'].map do |runner|
+      SYSTEMS.find { |token, _| runner.start_with?(token) }&.last || runner
+    end
+    return [] if stated[:systems].sort == expected.sort
+
+    ["names #{stated[:systems].sort.join(', ')} and the matrix runs #{expected.sort.join(', ')}"]
+  end
+
+  def claim_count_fault(stated, cells)
+    product = cells['os'].length * cells['ruby'].length
+    return [] if stated[:counted] == product
+
+    ["states #{stated[:counted].inspect} cells, where the matrix runs #{cells['os'].length} platforms on " \
+     "#{cells['ruby'].length} Rubies, which is #{product}"]
+  end
+
+  # A phrase the page uses for a job it leaves out may not stand in the sentence: a sentence naming the three systems
+  # and FreeBSD would pass the set comparison above, since FreeBSD is no runner in the matrix.
+  def claim_scope_fault(stated, _cells)
+    NAMED.values.filter_map do |words|
+      next unless stated[:text].include?(words)
+
+      "names #{words}, which the page leaves out of the figure as a job rather than a cell"
+    end
   end
 
   def workflows
@@ -218,5 +290,25 @@ RSpec.describe 'the population the evidence page states' do
   it 'reads every workflow the repository carries, not only the one that runs the matrix' do
     expect(whole_suite_ids).to include('ci.yml:locale', 'ci.yml:jruby', 'ci.yml:jruby-macos')
     expect(jobs.keys).to include('ci.yml:freebsd')
+  end
+
+  it 'states the scope of the figure the sentence beside it renders' do
+    expect(claim_faults).to be_empty, claim_faults.join("\n")
+  end
+
+  it 'refuses a sentence that names no system the matrix runs' do
+    planted = Plant.plant(readme, 'on Linux, macOS and Windows, in each of the 15 cells CI runs', 'on every system')
+    expect(claim_faults(planted)).to include(a_string_matching(/names  and the matrix runs Linux, Windows, macOS/))
+  end
+
+  it 'refuses a sentence whose count the matrix does not run' do
+    expect(claim_faults(Plant.plant(readme, 'the 15 cells', 'the 12 cells')))
+      .to include(a_string_matching(/states 12 cells/))
+  end
+
+  # The phrase a reader would carry over from the page's exclusions: FreeBSD runs the suite and is no cell in it.
+  it 'refuses a sentence naming a job the page leaves out of the figure' do
+    planted = Plant.plant(readme, 'in each of the 15 cells CI runs', 'in each of the 15 cells CI runs, FreeBSD too')
+    expect(claim_faults(planted)).to include(a_string_matching(/names FreeBSD/))
   end
 end
