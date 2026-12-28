@@ -86,6 +86,11 @@ jobs:
       - name: Check the size the README states against the built gem
         run: ruby script/size_check.rb
 
+      # The README a reader installs with the gem is the copy they read, so a reference in it to a file the gem does
+      # not carry is a dead end where they are standing. A line from this step names one; silence is the pass.
+      - name: Check every file the README points at against the files the gem carries
+        run: ruby script/readme_links.rb
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
